@@ -197,7 +197,21 @@ final class CoreMLTextEngine: TextEngine {
     static let toolRounds = 6
     static let toolCalls = 10
     static let toolContext = 4096
-    static let toolHistory = 4
+    static let toolHistoryCharacters = 6000
+
+    static func toolHistory(_ history: [ChatTurn]) -> [ChatTurn] {
+        var kept: [ChatTurn] = []
+        var characters = 0
+        for turn in history.reversed() {
+            characters += turn.text.count
+            guard characters <= toolHistoryCharacters else { break }
+            kept.insert(turn, at: 0)
+        }
+        if kept.first?.role == .assistant {
+            kept.removeFirst()
+        }
+        return kept
+    }
 
     private func toolReply(to prompt: String, history: [ChatTurn], options: TextOptions) -> AsyncThrowingStream<String, Error> {
         let core = core
@@ -206,7 +220,7 @@ final class CoreMLTextEngine: TextEngine {
         let onTool = options.onTool
         let calendar = Calendar.current
         let system = LFMPrompt.toolSystem(tools: tools, now: .now, calendar: calendar)
-        let recent = Array(history.suffix(Self.toolHistory))
+        let recent = Self.toolHistory(history)
         let cancelled = OSAllocatedUnfairLock(initialState: false)
         running = cancelled
         return AsyncThrowingStream { continuation in

@@ -1,0 +1,74 @@
+import Foundation
+
+nonisolated enum ToolTier: Int, Sendable, Comparable {
+    case helper
+    case read
+    case change
+    case outward
+    case internet
+
+    static func < (left: ToolTier, right: ToolTier) -> Bool {
+        left.rawValue < right.rawValue
+    }
+}
+
+nonisolated struct ToolParameter: Sendable {
+    let name: String
+    let type: String
+    let description: String
+    var required = true
+}
+
+nonisolated struct ToolResult: Sendable, Equatable {
+    let text: String
+    let summary: String
+    var ok = true
+}
+
+nonisolated protocol AssistantTool: Sendable {
+    var name: String { get }
+    var description: String { get }
+    var parameters: [ToolParameter] { get }
+    var tier: ToolTier { get }
+    func run(_ arguments: [String: String], now: Date, calendar: Calendar) async -> ToolResult
+}
+
+nonisolated extension AssistantTool {
+    var schemaLine: String {
+        let properties = parameters.map { "\(ToolJSON.string($0.name)): {\"type\": \(ToolJSON.string($0.type)), \"description\": \(ToolJSON.string($0.description))}" }
+        let required = parameters.filter(\.required).map { ToolJSON.string($0.name) }
+        let schema = "{\"type\": \"object\", \"properties\": {\(properties.joined(separator: ", "))}, \"required\": [\(required.joined(separator: ", "))]}"
+        return "{\"name\": \(ToolJSON.string(name)), \"description\": \(ToolJSON.string(description)), \"parameters\": \(schema)}"
+    }
+}
+
+nonisolated enum ToolJSON {
+    static func string(_ text: String) -> String {
+        var result = "\""
+        for scalar in text.unicodeScalars {
+            switch scalar {
+            case "\"": result += "\\\""
+            case "\\": result += "\\\\"
+            case "\n": result += "\\n"
+            case "\r": result += "\\r"
+            case "\t": result += "\\t"
+            case "\u{08}": result += "\\b"
+            case "\u{0C}": result += "\\f"
+            default:
+                if scalar.value < 0x20 {
+                    result += String(format: "\\u%04x", scalar.value)
+                } else {
+                    result.unicodeScalars.append(scalar)
+                }
+            }
+        }
+        return result + "\""
+    }
+}
+
+nonisolated struct ToolActivity: Codable, Equatable, Sendable, Identifiable {
+    var id = UUID()
+    let tool: String
+    let summary: String
+    let ok: Bool
+}

@@ -33,6 +33,8 @@ enum DebugEval {
         let error: String?
         let weights: String
         let device: String
+        var tools: [String]?
+        var day: String?
     }
 
     private static let logger = Logger(subsystem: "QuietGPT", category: "eval")
@@ -53,6 +55,7 @@ enum DebugEval {
         var penalty: Float?
         var minP: Float?
         var thinking: Bool?
+        var tools: Bool?
         var sets: [String]?
     }
 
@@ -176,8 +179,14 @@ enum DebugEval {
             var reply = ""
             var metrics = EngineMetrics()
             var failure: String?
+            var steps: [String]?
             do {
-                (reply, metrics) = try await engine.complete(system: system, history: history, prompt: prompt, kind: item.kind)
+                if tuning?.tools == true, let engine = engine as? CoreMLTextEngine, !ToolRouter.tools(for: prompt).isEmpty {
+                    (reply, steps) = try await toolReply(engine: engine, prompt: prompt, history: history)
+                    metrics.thermal = EngineMetrics.thermal()
+                } else {
+                    (reply, metrics) = try await engine.complete(system: system, history: history, prompt: prompt, kind: item.kind)
+                }
             } catch {
                 failure = String(describing: error)
             }
@@ -196,7 +205,9 @@ enum DebugEval {
                 thermal: metrics.thermal,
                 error: failure,
                 weights: engine.evalWeights,
-                device: deviceName()
+                device: deviceName(),
+                tools: steps,
+                day: ToolText.label(started, calendar: .current)
             )
             if let line = try? encoder.encode(record) {
                 lines.append(line)
@@ -205,6 +216,17 @@ enum DebugEval {
             }
             logger.notice("Eval \(name, privacy: .public) \(index + 1)/\(items.count) \(item.id, privacy: .public): \(metrics.summary, privacy: .public)")
         }
+    }
+
+    private static func toolReply(engine: CoreMLTextEngine, prompt: String, history: [ChatTurn]) async throws -> (String, [String]) {
+        let steps = OSAllocatedUnfairLock(initialState: [String]())
+        var options = TextOptions(thinking: true, tools: ToolRouter.tools(for: prompt))
+        options.onTool = { activity in steps.withLock { $0.append("\(activity.tool)\(activity.ok ? "" : " (failed)"): \(activity.summary)") } }
+        var reply = ""
+        for try await text in engine.reply(to: prompt, in: UUID(), history: history, options: options) {
+            reply = text
+        }
+        return (reply, steps.withLock { $0 })
     }
 
     fileprivate static func stop(_ reason: String) {

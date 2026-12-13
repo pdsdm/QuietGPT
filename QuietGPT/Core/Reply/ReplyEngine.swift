@@ -46,6 +46,10 @@ final class ReplyEngine {
         engine.supportsThinking
     }
 
+    var supportsTools: Bool {
+        engine.supportsTools
+    }
+
     var readiness: TextReadiness {
         engine.readiness
     }

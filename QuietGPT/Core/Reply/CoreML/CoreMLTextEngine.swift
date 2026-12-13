@@ -89,6 +89,10 @@ final class CoreMLTextEngine: TextEngine {
         true
     }
 
+    var supportsTools: Bool {
+        true
+    }
+
     var readiness: TextReadiness {
         if Self.loaded.withLock({ $0 }) { return .ready }
         return FileManager.default.fileExists(atPath: Self.setupMarker.path) ? .loading : .setup
@@ -128,6 +132,9 @@ final class CoreMLTextEngine: TextEngine {
     }
 
     func reply(to prompt: String, in conversationID: UUID, history: [ChatTurn], options: TextOptions) -> AsyncThrowingStream<String, Error> {
+        if !options.tools.isEmpty {
+            return toolReply(to: prompt, history: history, options: options)
+        }
         let core = core
         let thinking = options.thinking
         let onThought = options.onThought
@@ -183,6 +190,120 @@ final class CoreMLTextEngine: TextEngine {
             }
             continuation.onTermination = { _ in
                 cancelled.withLock { $0 = true }
+            }
+        }
+    }
+
+    static let toolRounds = 6
+    static let toolCalls = 10
+    static let toolContext = 4096
+    static let toolHistory = 4
+
+    private func toolReply(to prompt: String, history: [ChatTurn], options: TextOptions) -> AsyncThrowingStream<String, Error> {
+        let core = core
+        let tools = options.tools
+        let onThought = options.onThought
+        let onTool = options.onTool
+        let calendar = Calendar.current
+        let system = LFMPrompt.toolSystem(tools: tools, now: .now, calendar: calendar)
+        let recent = Array(history.suffix(Self.toolHistory))
+        let cancelled = OSAllocatedUnfairLock(initialState: false)
+        running = cancelled
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                let loop = UUID()
+                var full = LFMPrompt.text(system: system, history: recent, prompt: prompt, thinking: true)
+                var next = ""
+                var thoughts: [String] = []
+                var shown = ""
+                var used = 0
+                var acted = false
+                var final: String?
+                do {
+                    for round in 0..<Self.toolRounds {
+                        let earlier = thoughts.filter { !$0.isEmpty }
+                        let raw = try await Self.round(core: core, conversation: loop, round: round, system: system, full: full, next: next, cancelled: cancelled) { text in
+                            if let onThought {
+                                let thought = LFMPrompt.thought(text)
+                                onThought((earlier + [thought]).filter { !$0.isEmpty }.joined(separator: "\n\n"))
+                            }
+                            let visible = LFMPrompt.clean(LFMPrompt.beforeToolCall(text), thinking: true, final: false, prompt: prompt)
+                            if !visible.isEmpty, visible != shown {
+                                shown = visible
+                                continuation.yield(visible)
+                            }
+                        }
+                        try Task.checkCancellation()
+                        thoughts.append(LFMPrompt.thought(raw))
+                        let calls = LFMPrompt.toolCalls(in: raw)
+                        guard !calls.isEmpty else {
+                            final = LFMPrompt.clean(raw, thinking: true, final: true, prompt: prompt)
+                            break
+                        }
+                        var results: [String] = []
+                        for call in calls {
+                            guard used < Self.toolCalls else {
+                                results.append("Tool limit reached. Do not call more tools. Reply to the user now.")
+                                continue
+                            }
+                            used += 1
+                            guard let tool = tools.first(where: { $0.name == call.name }) else {
+                                results.append("There is no tool named \(call.name).")
+                                continue
+                            }
+                            let result = await tool.run(call.arguments, now: .now, calendar: calendar)
+                            if result.ok, tool.tier >= .change { acted = true }
+                            onTool?(ToolActivity(tool: call.name, summary: result.summary, ok: result.ok))
+                            results.append(result.text)
+                        }
+                        next = LFMPrompt.toolResults(results, thinking: true)
+                        full += raw + next
+                    }
+                } catch TextEngineError.tooLong {
+                    final = String(localized: "This needs more steps than I can take in one reply. Try a shorter request.")
+                } catch {
+                    continuation.finish(throwing: error)
+                    return
+                }
+                let answer = final ?? String(localized: "I could not finish this in a few steps. Try a simpler request.")
+                continuation.yield(ToolGuard.checked(answer, acted: acted))
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in
+                cancelled.withLock { $0 = true }
+                task.cancel()
+            }
+        }
+    }
+
+    nonisolated private static func round(core: CoreMLCore, conversation: UUID, round: Int, system: String, full: String, next: String, cancelled: OSAllocatedUnfairLock<Bool>, yield: @escaping @Sendable (String) -> Void) async throws -> String {
+        try await withCheckedThrowingContinuation { continuation in
+            core.queue.async {
+                do {
+                    var raw = ""
+                    var sampler = CoreMLSampler()
+                    let metrics = try core.generate(
+                        conversation: conversation,
+                        turns: round * 2,
+                        prefix: LFMPrompt.prefix(system: system),
+                        full: { _ in full },
+                        next: next,
+                        maxTokens: LFMPrompt.thinkingTokens,
+                        thinkBudget: LFMPrompt.thinkBudget,
+                        contextLimit: toolContext,
+                        sampler: &sampler,
+                        isCancelled: { cancelled.withLock { $0 } }
+                    ) { text in
+                        raw = text
+                        yield(text)
+                    }
+                    markLoaded()
+                    logger.notice("Core ML tool round \(round + 1): \(metrics.summary, privacy: .public)")
+                    continuation.resume(returning: raw)
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+                core.adapt()
             }
         }
     }

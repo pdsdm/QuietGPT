@@ -715,6 +715,7 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
         next: String,
         maxTokens: Int,
         thinkBudget: Int = 0,
+        contextLimit: Int = .max,
         sampler: inout CoreMLSampler,
         isCancelled: () -> Bool,
         yield: (String) -> Void
@@ -733,7 +734,7 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
         if reuse {
             let added = try tokenize(next)
             let total = cached.count + added.count
-            if total + room(context) > context, let bigger = sizes.first(where: { total + room($0) <= $0 }) {
+            if total + room(context) > context, let bigger = sizes.first(where: { total + room($0) <= $0 }), bigger <= contextLimit {
                 try resize(to: bigger)
             }
             if total + room(context) <= context {
@@ -750,6 +751,9 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
             let count = tokens.count
             if count + room(context) > context {
                 let bigger = sizes.first(where: { count + room($0) <= $0 }) ?? sizes[sizes.count - 1]
+                if bigger > contextLimit {
+                    throw TextEngineError.tooLong
+                }
                 if bigger > context {
                     pos = 0
                     try resize(to: bigger)

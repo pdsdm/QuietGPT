@@ -28,6 +28,10 @@ final class FallbackTextEngine: TextEngine {
         current.supportsThinking
     }
 
+    var supportsTools: Bool {
+        current.supportsTools
+    }
+
     var readiness: TextReadiness {
         current === main ? main.readiness : .ready
     }

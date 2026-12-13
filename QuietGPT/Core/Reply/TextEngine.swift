@@ -18,6 +18,8 @@ enum TextReadiness: Equatable {
 struct TextOptions {
     var thinking = false
     var onThought: (@Sendable (String) -> Void)?
+    var tools: [any AssistantTool] = []
+    var onTool: (@Sendable (ToolActivity) -> Void)?
 }
 
 @MainActor
@@ -25,6 +27,7 @@ protocol TextEngine: AnyObject {
     var isAvailable: Bool { get }
     var unavailableReply: String { get }
     var supportsThinking: Bool { get }
+    var supportsTools: Bool { get }
     var readiness: TextReadiness { get }
     func prepare()
     func reply(to prompt: String, in conversationID: UUID, history: [ChatTurn], options: TextOptions) -> AsyncThrowingStream<String, Error>
@@ -34,6 +37,7 @@ protocol TextEngine: AnyObject {
 
 extension TextEngine {
     var supportsThinking: Bool { false }
+    var supportsTools: Bool { false }
     var readiness: TextReadiness { .ready }
 }
 

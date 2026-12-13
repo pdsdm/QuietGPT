@@ -53,6 +53,7 @@ enum DebugEval {
         var penalty: Float?
         var minP: Float?
         var thinking: Bool?
+        var sets: [String]?
     }
 
     static var tuning: Run?
@@ -126,7 +127,7 @@ enum DebugEval {
             defer { tuning = nil }
             let begin = Date()
             let batteryStart = device.batteryLevel
-            for set in plan.sets {
+            for set in current.sets ?? plan.sets {
                 let variant = current.variant ?? (name == "apple" ? "apple" : "lfm")
                 let label = engine.evalLabel + (current.label.map { "-" + $0 } ?? "")
                 await run(engine: engine, set: set, source: "eval-\(variant)-\(set).json", label: label)

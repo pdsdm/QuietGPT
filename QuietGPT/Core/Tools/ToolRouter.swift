@@ -17,6 +17,8 @@ nonisolated enum ToolRouter {
         #"\b(split|divide|share|tip|dividir|repartir|propina|entre \d+ personas|between \d+ people)\b.*\d|\d.*\b(split|divide|tip|dividir|repartir|propina)\b"#,
         #"\b(how much|cuanto|cuanta|quant|quanta)\b.*\d+([.,]\d+)?\s*(eur|euros|dollars|usd|€|\$)|\d+([.,]\d+)?\s*(eur|euros|dollars|€).*\b(how much|left|total|cuanto|queda|quant|queda)\b"#,
         #"\b\d+([.,]\d+)?\s*(km|kms|kilometers|kilometres|kilometros|miles|millas|mi|kg|kgs|kilos|lb|lbs|pounds|libras|oz|ounces|onzas|grams|gramos|cm|mm|inches|pulgadas|feet|ft|pies|celsius|fahrenheit|c|f|liters|litres|litros|gallons|galones|cups|tazas|mph|kmh|km h)\b.*\b(to|in|into|a|en|how many|cuantos|cuantas|quants|quantes|is|son|es)\b"#,
+        #"\b(how many|cuantos|cuantas|quants|quantes) (km|kilometers|kilometres|kilometros|quilometres|miles|millas|milles|kg|kilos|pounds|libras|lliures|ounces|onzas|grams|gramos|grams|cm|inches|pulgadas|feet|pies|liters|litres|litros|gallons|galones|cups|tazas|degrees|grados|graus)\b.*\d"#,
+        #"\b(weekday|day of the week|dia de la semana|dia de la setmana)\b|\b(what|which|que|quin|quina)\b.*\b\d{4}-\d{2}-\d{2}\b"#,
         #"\b(convert|conversion|convierte|convertir|pasar a|converteix)\b"#,
     ].compactMap { try? NSRegularExpression(pattern: $0, options: [.caseInsensitive]) }
 
@@ -31,7 +33,7 @@ nonisolated enum ToolRouter {
 
     static func normalized(_ prompt: String) -> String {
         let folded = prompt.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: nil).lowercased()
-        return folded.replacingOccurrences(of: "[’'`]", with: " ", options: .regularExpression)
+        return folded.replacingOccurrences(of: "[’'`]", with: " ", options: .regularExpression).replacingOccurrences(of: "°", with: " ")
     }
 
     static func needsTools(_ prompt: String) -> Bool {

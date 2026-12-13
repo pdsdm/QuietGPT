@@ -3,6 +3,7 @@ import SwiftUI
 struct StreamingMessage: View {
     let text: String
     var thought = ""
+    var tools: [ToolActivity] = []
     let isThinking: Bool
     var readiness = TextReadiness.ready
     @Binding var thoughtOpen: Bool
@@ -16,6 +17,9 @@ struct StreamingMessage: View {
             VStack(alignment: .leading, spacing: 10) {
                 if !thought.isEmpty {
                     ThoughtBox(text: thought, isLive: text.isEmpty, expanded: $thoughtOpen)
+                }
+                if !tools.isEmpty {
+                    ToolSteps(steps: tools)
                 }
                 if isThinking && text.isEmpty {
                     if thought.isEmpty {

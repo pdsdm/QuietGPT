@@ -16,6 +16,7 @@ final class ChatController {
     private(set) var phase: Phase = .idle
     private(set) var streamingText = ""
     private(set) var streamingThought = ""
+    private(set) var streamingTools: [ToolActivity] = []
     private(set) var readiness: TextReadiness = .ready
     var thoughtOpen = false
     private(set) var openThoughts: Set<UUID> = []
@@ -79,6 +80,7 @@ final class ChatController {
         draft = ""
         streamingText = ""
         streamingThought = ""
+        streamingTools = []
         thoughtOpen = false
         phase = .thinking
         readiness = engine.readiness
@@ -87,6 +89,18 @@ final class ChatController {
         let token = UUID()
         reply = (token, conversation.id)
         var options = TextOptions(thinking: thinks && canThink)
+        if engine.supportsTools {
+            options.tools = ToolRouter.tools(for: prompt)
+        }
+        if !options.tools.isEmpty {
+            options.thinking = true
+            options.onTool = { [weak self] activity in
+                Task { @MainActor in
+                    guard let self, self.reply?.token == token else { return }
+                    self.streamingTools.append(activity)
+                }
+            }
+        }
         if options.thinking {
             options.onThought = { [weak self] thought in
                 Task { @MainActor in
@@ -174,6 +188,7 @@ final class ChatController {
         liveMetrics = nil
         streamingText = ""
         streamingThought = ""
+        streamingTools = []
         phase = .idle
     }
 
@@ -200,7 +215,7 @@ final class ChatController {
         let final = text.isEmpty ? (fallback ?? "") : text
         let thought = streamingThought.trimmingCharacters(in: .whitespacesAndNewlines)
         if !final.isEmpty {
-            let message = Message(role: .assistant, text: final, thought: thought.isEmpty ? nil : thought)
+            let message = Message(role: .assistant, text: final, thought: thought.isEmpty ? nil : thought, tools: streamingTools)
             if thoughtOpen, message.thought != nil {
                 openThoughts.insert(message.id)
             }
@@ -214,6 +229,7 @@ final class ChatController {
         liveMetrics = nil
         streamingText = ""
         streamingThought = ""
+        streamingTools = []
         phase = .idle
         task = nil
         completedReplies += 1

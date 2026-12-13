@@ -25,6 +25,7 @@ struct AssistantBox<Content: View>: View {
 struct AssistantMessage: View {
     let text: String
     var thought: String?
+    var tools: [ToolActivity] = []
     var thoughtOpen = false
     var isLatest = false
     var onRegenerate: (() -> Void)?
@@ -39,6 +40,9 @@ struct AssistantMessage: View {
                 VStack(alignment: .leading, spacing: 10) {
                     if let thought, !thought.isEmpty {
                         ThoughtBox(text: thought, isLive: false, expanded: Binding(get: { expanded ?? thoughtOpen }, set: { expanded = $0 }))
+                    }
+                    if !tools.isEmpty {
+                        ToolSteps(steps: tools)
                     }
                     MarkdownView(text: text)
                 }

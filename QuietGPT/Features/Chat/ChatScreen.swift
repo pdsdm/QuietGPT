@@ -161,6 +161,7 @@ struct ChatScreen: View {
                                 AssistantMessage(
                                     text: message.text,
                                     thought: message.thought,
+                                    tools: message.tools,
                                     thoughtOpen: controller.openThoughts.contains(message.id),
                                     isLatest: message.id == lastAssistant && !controller.isResponding,
                                     onRegenerate: controller.regenerate
@@ -174,7 +175,7 @@ struct ChatScreen: View {
                     }
                 }
                 if controller.isResponding {
-                    StreamingMessage(text: controller.streamingText, thought: controller.streamingThought, isThinking: controller.phase == .thinking, readiness: controller.readiness, thoughtOpen: $controller.thoughtOpen)
+                    StreamingMessage(text: controller.streamingText, thought: controller.streamingThought, tools: controller.streamingTools, isThinking: controller.phase == .thinking, readiness: controller.readiness, thoughtOpen: $controller.thoughtOpen)
                         .transition(.asymmetric(
                             insertion: .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.96, anchor: .bottomLeading)),
                             removal: .identity

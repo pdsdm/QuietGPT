@@ -56,6 +56,22 @@ nonisolated enum ToolText {
         return Int(trimmed) ?? Double(trimmed).flatMap { $0.rounded() == $0 ? Int($0) : nil }
     }
 
+    static let dayPhrases = [
+        "day after tomorrow", "pasado manana", "dema passat", "day before yesterday", "abans d ahir", "next week", "proxima semana", "semana que viene", "setmana que ve", "propera setmana",
+        "this weekend", "weekend", "fin de semana", "cap de setmana", "tomorrow", "manana", "dema", "yesterday", "anteayer", "ayer", "ahir", "today", "tonight", "hoy", "avui",
+    ] + dayWords.flatMap { $0 }
+
+    static func dayHints(in prompt: String, now: Date, calendar: Calendar) -> [String] {
+        var text = " " + fold(prompt) + " "
+        var hints: [String] = []
+        for phrase in dayPhrases where text.contains(" \(phrase) ") {
+            guard let date = resolve(phrase, now: now, calendar: calendar) else { continue }
+            hints.append("\(phrase) = \(label(date, calendar: calendar))")
+            text = text.replacingOccurrences(of: " \(phrase) ", with: " | ")
+        }
+        return hints
+    }
+
     static func resolve(_ input: String, now: Date, calendar: Calendar) -> Date? {
         let today = calendar.startOfDay(for: now)
         let folded = fold(input)

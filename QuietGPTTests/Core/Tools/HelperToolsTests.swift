@@ -69,6 +69,12 @@ struct HelperToolsTests {
         #expect(await run(UnitTool(), ["value": "5", "from": "km", "to": "kg"]).ok == false)
     }
 
+    @Test func findsDayWordsInAMessage() {
+        #expect(ToolText.dayHints(in: "¿Qué fecha es pasado mañana?", now: now, calendar: calendar) == ["pasado manana = Sunday 2026-11-15"])
+        #expect(ToolText.dayHints(in: "Dinner on Monday or tomorrow?", now: now, calendar: calendar) == ["tomorrow = Saturday 2026-11-14", "monday = Monday 2026-11-16"])
+        #expect(ToolText.dayHints(in: "What is 15% of 80?", now: now, calendar: calendar).isEmpty)
+    }
+
     @Test func tellsTheTimeNow() async {
         #expect(await run(CurrentTimeTool(), [:]).text == "Friday 2026-11-13, 10:00")
     }

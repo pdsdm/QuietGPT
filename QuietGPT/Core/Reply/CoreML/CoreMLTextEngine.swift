@@ -219,7 +219,7 @@ final class CoreMLTextEngine: TextEngine {
         let onThought = options.onThought
         let onTool = options.onTool
         let calendar = Calendar.current
-        let system = LFMPrompt.toolSystem(tools: tools, now: .now, calendar: calendar)
+        let system = LFMPrompt.toolSystem(tools: tools, prompt: prompt, now: .now, calendar: calendar)
         let recent = Self.toolHistory(history)
         let cancelled = OSAllocatedUnfairLock(initialState: false)
         running = cancelled

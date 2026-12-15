@@ -6,7 +6,7 @@
 
 **Private AI for iPhone. Your words stay on your iPhone.**
 
-A chat and a keyboard that run on the Apple Neural Engine. Rewrite any message with your own rules, in one tap, in any app. No account, no cloud, no tracking.
+A chat, a calendar and a keyboard that run on the Apple Neural Engine. Rewrite any message with your own rules, in one tap, in any app. No account, no cloud, no tracking.
 
 [Neural Engine](#runs-on-the-apple-neural-engine) · [Get the app](#get-the-app) · [Features](#features) · [Privacy](#privacy) · [Build from source](#build-from-source) · [Contributing](#contributing)
 
@@ -34,7 +34,7 @@ Most AI apps send your words to a server. QuietGPT does not. The AI runs on your
 - **Runs on the Neural Engine.** Replies come from the part of the chip made for AI work, not from the GPU. [We measured it](#runs-on-the-apple-neural-engine).
 - **Your rules, each time.** You write the rules once. QuietGPT follows them in each rewrite.
 - **In all apps.** Use the keyboard. You do not copy and paste between apps.
-- **Works offline.** QuietGPT works in Airplane Mode.
+- **Works offline.** The chat, the calendar and the keyboard work in Airplane Mode. Only the web agent uses the internet, and only when you turn it on.
 - **Free and open source.** No account and no subscription. MIT license for the code.
 
 ## Runs on the Apple Neural Engine
@@ -102,7 +102,21 @@ This recording comes from the first chat engine, Apple Foundation Models, which 
 ### Chat
 
 - **Private chat.** Replies stream on the iPhone. Markdown, lists and code blocks have their own styles.
+- **Thought step.** QuietGPT can think before it replies. You can open the thought, or turn the step off.
+- **Helper tools.** For dates, times, sums and units, the app calculates the answer, not the chat engine. A small box above the reply shows each step, for example `14:50 - 25 min = 14:25`. The chat gets these tools only when your message needs them. In our test, they answered 26 of 26 tasks in English, Spanish and Catalan.
+- **Honest replies.** If a reply says that QuietGPT set a reminder or sent a message, and no tool did it, the app shows an honest reply in its place.
 - **Chats.** QuietGPT keeps your chats on the iPhone. You can search them.
+
+### Calendar
+
+- **Your week.** A row of days with an ASCII meter that shows how full each day is. Swipe to go to another week.
+- **Your day.** A timeline with your events, all-day events, a line for the time now and your free time from 08:00 to 22:00.
+- **Events.** Tap an event to see it. Tap + to make an event in the iOS editor.
+- **On this iPhone.** QuietGPT reads your calendar with EventKit. Your events do not leave the iPhone.
+
+### Web agent
+
+- **Web pages.** The web agent works on a web page for you. Open it from the Privacy tab. It uses the internet only when you turn it on.
 
 ### Protection
 
@@ -162,8 +176,10 @@ Real replies need iPhone 15 Pro or later. Keyboard rewrites also need Apple Inte
 | Chats | SwiftData in a private app folder, with `NSFileProtectionComplete`. iCloud Backup and computer backups do not include this folder, so chats do not move to a new iPhone |
 | Rules, styles and people | The app group on the iPhone, shared with the keyboard. Backups do not include this settings folder |
 | Style packs | On the iPhone, until you send the file. A pack does not include your people |
+| Calendar events | QuietGPT reads them with EventKit on the iPhone. It does not keep a copy |
+| Web agent pages | The web agent loads them from the internet, only when you turn it on |
 
-QuietGPT has no account, no analytics and no ads. Its only third-party parts are the LFM3 files and llama.cpp, and they do not use the network. The keyboard does not ask for full access. **Delete all data** in the Privacy tab removes chats, rules, people and styles. Read the [privacy policy](PRIVACY.md).
+QuietGPT has no account, no analytics and no ads. Its only third-party parts are the LFM3 files and llama.cpp, and they do not use the network. The web agent is the only part that uses the internet. The keyboard does not ask for full access. **Delete all data** in the Privacy tab removes chats, rules, people and styles. Read the [privacy policy](PRIVACY.md).
 
 ### What the Privacy tab measures
 
@@ -180,11 +196,19 @@ To check network activity on the iPhone, go to Settings > Privacy & Security > A
 
 ### Check it yourself
 
-Turn on Airplane Mode and send a message. Or search the source for network code. This command prints nothing:
+Turn on Airplane Mode and send a message. Or search the source for network code:
 
 ```sh
-grep -rE 'URLSession|import Network|https?://' QuietGPT QuietGPTKeyboard Rewrite --include='*.swift'
+grep -rlE 'URLSession|import Network|WKWebView|https?://' QuietGPT QuietGPTKeyboard Rewrite --include='*.swift'
 ```
+
+The command prints only these files:
+
+| File | Why |
+|---|---|
+| `QuietGPT/Core/Agent/AgentBrowser.swift`, `QuietGPT/Features/Agent/AgentScreen.swift` | The web agent |
+| `QuietGPT/Core/Reply/Llama/WeightStore.swift` | A download for debug builds only |
+| `QuietGPT/Features/Privacy/PrivacyScreen.swift` | The link to the source code |
 
 The Monitor panel also shows live network use for the full iPhone.
 
@@ -196,6 +220,8 @@ The Monitor panel also shows live network use for the full iPhone.
 | **Rewrite** | `Rewriter` adds your style, rules and base instructions to the text. It streams the result. All targets use this shared code. |
 | **Chat** | `ReplyEngine` streams each reply to the chat screen. SwiftData keeps the chat. |
 | **Chat engine** | `CoreMLTextEngine` runs LFM3-1.7B with Core ML on the ANE. `FallbackTextEngine` uses Apple Foundation Models during the first setup. |
+| **Tools** | `ToolRouter` gives the helper tools only to messages that need them. The engine writes a tool call, the app runs the tool and sends the result back, for up to 6 rounds. `ToolGuard` stops false "done" replies. |
+| **Calendar** | `CalendarStore` reads events with EventKit. `CalendarMath` finds busy and free time. |
 | **Apple Foundation Models** | The system framework for the keyboard. It runs on the iPhone, and iOS manages the download. |
 | **Apple Neural Engine** | The hardware that does the AI work. See the [report](docs/neural-engine/README.md). |
 
@@ -213,6 +239,8 @@ The Monitor panel also shows live network use for the full iPhone.
 | "QuietGPT can't rewrite this one" | The system refused this text. Try another style. |
 | The keyboard is not in the list | Add it. See [Quick start](#quick-start), step 2. |
 | Xcode shows a signing error | Create `Config/Local.xcconfig`. See [Build from source](#build-from-source), step 2. |
+| The Calendar tab says "Calendar access is off" | Go to Settings > Apps > QuietGPT > Calendars and choose Full Access. |
+| The chat says "I can't do that from here yet" | The chat can calculate dates, times, sums and units. It can't change your calendar, reminders, alarms or messages yet. |
 | The simulator gives no replies | Use [`-QuietGPTSimulate YES`](#debug-launch-options) if the simulator has no Apple Intelligence. |
 
 ## Build from source
@@ -259,7 +287,8 @@ Debug builds read these launch arguments:
 
 | Argument | Result |
 |---|---|
-| `-QuietGPTTab chat\|chats\|keyboard\|privacy` | Opens a tab |
+| `-QuietGPTTab chat\|chats\|calendar\|keyboard\|privacy` | Opens a tab |
+| `-QuietGPTSeedCalendar YES` | Adds sample events, in the simulator only |
 | `-QuietGPTPrompt "text"` | Sends a message on launch |
 | `-QuietGPTSimulate YES` | Streams a sample reply, for the simulator |
 | `-QuietGPTMonitor YES` | Opens the monitor panel |
@@ -294,8 +323,8 @@ swift scripts/make-icon.swift QuietGPT/Resources/Assets.xcassets/AppIcon.appicon
 | Folder | Content |
 |---|---|
 | `QuietGPT/App` | App entry, root view, tab bar, lock flow, settings keys, debug launch options |
-| `QuietGPT/Features` | One folder for each screen: `Chat`, `History`, `Keyboard`, `Voice`, `Privacy`, `Onboarding`, `Lock`, `Splash`, `Monitor`, `StoreFailure` |
-| `QuietGPT/Core` | `ReplyEngine` and reply metrics, SwiftData objects, Markdown parser |
+| `QuietGPT/Features` | One folder for each screen: `Chat`, `History`, `Calendar`, `Agent`, `Keyboard`, `Voice`, `Privacy`, `Onboarding`, `Lock`, `Splash`, `Monitor`, `StoreFailure` |
+| `QuietGPT/Core` | `ReplyEngine` and reply metrics, helper tools and router (`Tools`), calendar data (`Calendar`), web agent (`Agent`), SwiftData objects, Markdown parser |
 | `QuietGPT/DesignSystem` | Palettes, type styles, motion, components, the live ASCII background |
 | `QuietGPT/Resources` | Asset catalog with the app icon and accent color |
 | `Rewrite` | `Rewriter`, styles, style packs, brand font and keyboard colors. The app and the keyboard use this code |
@@ -309,6 +338,8 @@ swift scripts/make-icon.swift QuietGPT/Resources/Assets.xcassets/AppIcon.appicon
 
 ## Roadmap
 
+- **Calendar, reminders, contacts and alarms in the chat.** The chat reads your events, reminders and contacts. Before each change, it shows a card with Allow and Cancel.
+- **Messages, calls and maps.** The chat prepares a message, and you tap Send in the iOS sheet.
 - **Voice.** Voice comes in a future update. `VoiceScreen` is in the source, but the app does not show it.
 
 ## Contributing

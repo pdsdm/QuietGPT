@@ -1,0 +1,157 @@
+import Foundation
+
+nonisolated struct NewsFeedTool: AssistantTool {
+    static let toolName = "news_headlines"
+    let name = Self.toolName
+    let description = "Read today's headlines from public news feeds."
+    let parameters = [ToolParameter(name: "query", type: "string", description: "The topic of the news.")]
+    let tier = ToolTier.internet
+
+    struct Headline: Equatable, Sendable {
+        var title = ""
+        var link = ""
+        var detail = ""
+        var date: Date?
+    }
+
+    private static let feeds: [String: [String]] = [
+        "es": ["https://feeds.bbci.co.uk/mundo/rss.xml", "https://rss.dw.com/xml/rss-sp-all", "https://www.france24.com/es/rss"],
+        "en": ["https://feeds.bbci.co.uk/news/rss.xml", "https://feeds.bbci.co.uk/news/technology/rss.xml", "https://rss.dw.com/xml/rss-en-all"],
+        "fr": ["https://www.franceinfo.fr/titres.rss", "https://www.france24.com/fr/rss"],
+        "de": ["https://www.tagesschau.de/infoservices/alle-meldungen-100~rss2.xml"],
+    ]
+    private static let newsWords = #"\b(noticia|noticias|novedades|titulares|actualidad|que ha pasado|que pasa hoy|news|headlines|what happened today|noticies|titulars|novetats|actualites|nouvelles|infos|nachrichten|schlagzeilen)\b"#
+
+    private let fetch: @Sendable (URLRequest) async throws -> (Data, URLResponse)
+
+    init(fetch: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse) = { try await ToolHTTP.load($0) }) {
+        self.fetch = fetch
+    }
+
+    static func asksNews(_ prompt: String) -> Bool {
+        ToolRouter.normalized(prompt).range(of: newsWords, options: .regularExpression) != nil
+    }
+
+    func step(_ arguments: [String: String], context: ToolContext) async -> ToolStep {
+        let query = arguments["query"] ?? ""
+        let proposal = ToolProposal(tool: name, title: String(localized: "Read news headlines"), lines: [String(localized: "Your question is not sent. The app reads public news feeds.")])
+        return .proposal(proposal) {
+            await read(query, now: context.now)
+        }
+    }
+
+    private func read(_ query: String, now: Date) async -> ToolResult {
+        let language = WikipediaSearchTool.language(of: query)
+        let feeds = Self.feeds[language == "ca" ? "es" : language] ?? Self.feeds["en"] ?? []
+        let found = await withTaskGroup(of: (Int, [Headline]).self) { group in
+            for (index, feed) in feeds.enumerated() {
+                group.addTask { (index, await load(feed)) }
+            }
+            var lists: [(Int, [Headline])] = []
+            for await list in group { lists.append(list) }
+            return lists.sorted { $0.0 < $1.0 }.map(\.1)
+        }
+        let recent = found.map { list in
+            list.filter { headline in headline.date.map { now.timeIntervalSince($0) < 3 * 86400 } ?? false }
+        }
+        let all = recent.flatMap(\.self)
+        guard !all.isEmpty else {
+            return ToolResult(text: "The news feeds did not answer. Tell the user you could not read today's news.", summary: String(localized: "News feeds failed"), ok: false)
+        }
+        let topics = Self.topics(in: query)
+        let matches = all.filter { Self.matches($0, topics: topics) }
+        let chosen: [Headline]
+        var text: String
+        if !matches.isEmpty {
+            chosen = Array(matches.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }.prefix(6))
+            text = "Recent news about the topic. List each one with its date and publisher."
+        } else {
+            chosen = (0..<3).flatMap { row in recent.compactMap { $0.indices.contains(row) ? $0[row] : nil } }.prefix(6).map(\.self)
+            text = topics.isEmpty
+                ? "The main news now. List each one with its date and publisher."
+                : "There is no recent news about the topic in these feeds. Say this first. Then list these main headlines."
+        }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        var urls: [URL] = []
+        for headline in chosen {
+            guard let link = URL(string: headline.link), link.scheme == "https", let host = link.host(), !urls.contains(link) else { continue }
+            let date = headline.date.map(formatter.string(from:)) ?? ""
+            let publisher = host.replacingOccurrences(of: "www.", with: "")
+            text += "\n\n\(ToolHTTP.untrustedText(headline.title, limit: 200)) (\(publisher), \(date))\n\(ToolHTTP.untrustedText(headline.detail, limit: 300))"
+            urls.append(link)
+        }
+        return ToolResult(text: text, summary: String(localized: "Read \(urls.count) headlines"), sources: urls)
+    }
+
+    static func topics(in query: String) -> [String] {
+        let general: Set<String> = ["mundo", "world", "importantes", "principales", "ultimas", "ultima", "recientes", "main", "top", "important", "semana", "week", "pasado", "happened", "mon", "darreres", "quelles", "quels", "sont", "les", "des", "aujourd", "hui", "dernieres", "monde", "jour", "was", "sind", "die", "der", "das", "gibt", "es", "heute", "welt", "neuesten", "aktuellen"]
+        let words = ToolRouter.normalized(WikipediaSearchTool.keywords(in: query)).split(separator: " ").map(String.init)
+        return words.filter { !asksNews($0) && !general.contains($0) && !$0.allSatisfy(\.isNumber) }
+    }
+
+    static func matches(_ headline: Headline, topics: [String]) -> Bool {
+        guard !topics.isEmpty else { return false }
+        let words = ToolRouter.normalized(headline.title + " " + headline.detail).split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
+        if topics.contains(where: { $0.hasPrefix("artificia") }), words.contains(where: { ["ia", "ai", "openai", "chatgpt"].contains($0) }) { return true }
+        return topics.allSatisfy { topic in words.contains { $0.hasPrefix(topic.prefix(6)) } }
+    }
+
+    private func load(_ feed: String) async -> [Headline] {
+        guard let url = URL(string: feed) else { return [] }
+        var request = URLRequest(url: url, timeoutInterval: 10)
+        request.setValue("QuietGPT/1.0 (iOS app)", forHTTPHeaderField: "User-Agent")
+        guard let (data, response) = try? await fetch(request), (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 2_000_000 else { return [] }
+        return Self.parse(data)
+    }
+
+    static func parse(_ data: Data) -> [Headline] {
+        let reader = FeedReader()
+        let parser = XMLParser(data: data)
+        parser.shouldResolveExternalEntities = false
+        parser.delegate = reader
+        parser.parse()
+        return reader.headlines
+    }
+
+    private final class FeedReader: NSObject, XMLParserDelegate {
+        var headlines: [Headline] = []
+        private var current: Headline?
+        private var text = ""
+        private let formatter: DateFormatter = {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
+            return formatter
+        }()
+
+        func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?, attributes: [String: String]) {
+            if name == "item" { current = Headline() }
+            text = ""
+        }
+
+        func parser(_ parser: XMLParser, foundCharacters string: String) {
+            text += string
+        }
+
+        func parser(_ parser: XMLParser, foundCDATA block: Data) {
+            text += String(decoding: block, as: UTF8.self)
+        }
+
+        func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) {
+            let value = text.replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
+            switch name {
+            case "title": current?.title = value
+            case "link": current?.link = value
+            case "description": current?.detail = value
+            case "pubDate": current?.date = formatter.date(from: value)
+            case "item":
+                if let current, !current.title.isEmpty { headlines.append(current) }
+                current = nil
+            default: break
+            }
+            text = ""
+        }
+    }
+}

@@ -75,7 +75,7 @@ nonisolated struct ToolCredential {
 
 nonisolated struct WebSearchTool: AssistantTool {
     static let toolName = "web_search"
-    static let searchNames = [toolName, "mcp_web_search_exa", "mcp_web_search", WikipediaSearchTool.toolName]
+    static let searchNames = [toolName, "mcp_web_search_exa", "mcp_web_search", NewsFeedTool.toolName, WikipediaSearchTool.toolName]
 
     static func arguments(query: String, for parameters: [ToolParameter]) -> [String: String] {
         var arguments = ["query": query]

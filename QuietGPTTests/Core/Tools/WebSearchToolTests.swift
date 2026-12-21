@@ -150,6 +150,41 @@ struct WebSearchToolTests {
         #expect(WikipediaSearchTool.name(in: "Quién es el Presidente de España") == "España")
     }
 
+    @Test func newsFindsTheTopicInTheFeeds() async {
+        #expect(NewsFeedTool.asksNews("Qué noticias hay hoy sobre inteligencia artificial"))
+        #expect(!NewsFeedTool.asksNews("Cuántos habitantes tiene París"))
+        #expect(NewsFeedTool.topics(in: "Qué noticias hay hoy").isEmpty)
+        #expect(NewsFeedTool.topics(in: "Quelles sont les nouvelles").isEmpty)
+        #expect(NewsFeedTool.topics(in: "Was sind die Nachrichten heute").isEmpty)
+        let tool = NewsFeedTool { request in
+            let xml = """
+            <rss><channel><title>Feed</title>
+            <item><title><![CDATA[La IA llega a las escuelas]]></title><link>https://news.test/ia</link><description>Un plan nuevo.</description><pubDate>Mon, 21 Dec 2026 08:00:00 GMT</pubDate></item>
+            <item><title>Elecciones</title><link>https://news.test/e</link><description>Resultados.</description><pubDate>Mon, 21 Dec 2026 09:00:00 GMT</pubDate></item>
+            <item><title>IA antigua</title><link>https://news.test/old</link><description>Vieja.</description><pubDate>Fri, 10 Jun 2022 01:05:00 +0200</pubDate></item>
+            </channel></rss>
+            """
+            return (Data(xml.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        let context = ToolContext(now: Self.date(2026, 12, 22), calendar: .current, data: MockPhoneData(.init()))
+        guard case .proposal(_, let topic) = await tool.step(["query": "Qué noticias hay hoy sobre inteligencia artificial"], context: context),
+              case .proposal(_, let general) = await tool.step(["query": "Qué noticias hay hoy"], context: context) else {
+            Issue.record("No proposal")
+            return
+        }
+        #expect(await topic().sources.map(\.absoluteString) == ["https://news.test/ia"])
+        #expect(await general().sources.count == 2)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["LIVE_SEARCH"] == "1"), arguments: ["Qué noticias hay hoy", "Qué noticias hay hoy sobre inteligencia artificial", "What is in the news today", "Quelles sont les nouvelles", "Was sind die Nachrichten heute"])
+    func liveNews(question: String) async {
+        let context = ToolContext(now: .now, calendar: .current, data: MockPhoneData(.init()))
+        guard case .proposal(_, let apply) = await NewsFeedTool().step(["query": question], context: context) else { return }
+        let result = await apply()
+        print("NEWS \(question) | \(result.sources.count) | \(result.text.replacingOccurrences(of: "\n", with: " ").prefix(400))")
+        #expect(result.sources.count > 0)
+    }
+
     @Test func wikipediaReportsItsLimit() async {
         let tool = WikipediaSearchTool { request in
             (Data(), HTTPURLResponse(url: request.url!, statusCode: 429, httpVersion: nil, headerFields: nil)!)

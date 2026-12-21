@@ -11,6 +11,9 @@ struct PrivacyScreen: View {
     @State private var confirmingDelete = false
     @State private var showingAgent = false
     @State private var appeared = false
+    @State private var access: [PhoneAccess: LivePhoneData.Status] = [:]
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
 
     private var network: NetworkWatch { .shared }
 
@@ -74,6 +77,9 @@ struct PrivacyScreen: View {
                     }
 
                     networkCard
+                        .padding(.top, 12)
+
+                    accessCard
                         .padding(.top, 12)
 
                     card {
@@ -159,7 +165,13 @@ struct PrivacyScreen: View {
                 .presentationDragIndicator(.visible)
         }
         .sensoryFeedback(.warning, trigger: confirmingDelete) { _, new in new }
-        .onAppear { appeared = true }
+        .onAppear {
+            appeared = true
+            refreshAccess()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { refreshAccess() }
+        }
         .onDisappear { appeared = false }
     }
 
@@ -196,6 +208,65 @@ struct PrivacyScreen: View {
                     .padding(.bottom, 13)
             }
         }
+    }
+
+    private static let accessRows: [(access: PhoneAccess, title: LocalizedStringKey)] = [
+        (.calendar, "Calendar"),
+        (.reminders, "Reminders"),
+        (.contacts, "Contacts"),
+        (.alarms, "Alarms"),
+    ]
+
+    private var accessCard: some View {
+        card {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("What the chat can use")
+                    .font(QuietGPTFont.footnote)
+                    .foregroundStyle(palette.text2)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 13)
+                    .padding(.bottom, 3)
+                ForEach(Self.accessRows, id: \.access) { row in
+                    accessRow(row.title, status: access[row.access] ?? .notAsked)
+                }
+                Text("The chat asks the first time it needs each one, and every change waits for your Allow. Nothing leaves this iPhone.")
+                    .font(QuietGPTFont.footnote)
+                    .foregroundStyle(palette.text2)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 2)
+                if access.values.contains(.denied), let settings = URL(string: UIApplication.openSettingsURLString) {
+                    Button("Change in Settings") { openURL(settings) }
+                        .buttonStyle(QuietButtonStyle())
+                        .padding(.horizontal, 16)
+                }
+                Spacer().frame(height: access.values.contains(.denied) ? 4 : 13)
+            }
+        }
+    }
+
+    private func accessRow(_ title: LocalizedStringKey, status: LivePhoneData.Status) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(title)
+                .font(QuietGPTFont.callout)
+                .foregroundStyle(palette.text)
+            Spacer(minLength: 0)
+            Group {
+                switch status {
+                case .allowed: Text("allowed")
+                case .denied: Text("off")
+                case .notAsked: Text("not asked")
+                }
+            }
+            .font(QuietGPTFont.mono)
+            .foregroundStyle(status == .allowed ? palette.local : palette.text3)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 9)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func refreshAccess() {
+        access = Dictionary(uniqueKeysWithValues: PhoneAccess.allCases.map { ($0, LivePhoneData.status($0)) })
     }
 
     private func networkRow(_ title: LocalizedStringKey, value: String) -> some View {

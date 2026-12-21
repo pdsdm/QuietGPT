@@ -160,4 +160,11 @@ struct LFMPromptTests {
         #expect(text.components(separatedBy: "21 December 2026").count == 2)
         #expect(text.contains("The time now is 12:00."))
     }
+
+    @Test func dropsTheClosingOfferAfterAChart() {
+        let reply = "París tiene menos habitantes.\n\n```chart\n{\"type\":\"bar\",\"title\":\"París\",\"labels\":[\"2002\",\"2026\"],\"series\":[{\"name\":\"Habitantes\",\"values\":[2145472,2047602]}]}\n```\n\n¿Te interesa saber la densidad?"
+        let clean = LFMPrompt.clean(reply, thinking: false, final: true)
+        #expect(clean.hasSuffix("```"))
+        #expect(clean.contains("\"values\":[2145472,2047602]"))
+    }
 }

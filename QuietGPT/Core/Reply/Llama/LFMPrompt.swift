@@ -30,7 +30,7 @@ nonisolated enum LFMPrompt {
     ```chart
     {"type":"line","title":"Monthly sales","unit":"€","labels":["Jan","Feb","Mar"],"series":[{"name":"Sales","values":[12,19,15]}],"note":"Example only"}
     ```
-    Never invent chart numbers; use only numbers stated in the answer. For a comparison, give the absolute and percent change in the text.
+    Never invent chart numbers; use only numbers stated in the answer. Do not calculate a difference or a percent yourself: the app shows the exact change under a bar chart of two values.
     """#
 
     static func dateLine(_ now: Date, calendar: Calendar) -> String {
@@ -75,7 +75,7 @@ nonisolated enum LFMPrompt {
     )
     private static let sentenceBreak = try! NSRegularExpression(pattern: #"(?<=[.!?])\s+"#)
     private static let offer = try! NSRegularExpression(
-        pattern: #"(let me know|anything else|would you like|do you want|want me to|need (any )?(more )?help|how can i help|can i help|shall i|quieres|necesitas|te gustaría|puedo ayudarte|vols|t'ajudo|souhaitez|möchtest|vuoi|quer)"#,
+        pattern: #"(let me know|anything else|would you like|do you want|want me to|te interesa|le interesa|t'interessa|need (any )?(more )?help|how can i help|can i help|shall i|quieres|necesitas|te gustaría|puedo ayudarte|vols|t'ajudo|souhaitez|möchtest|vuoi|quer)"#,
         options: .caseInsensitive
     )
 
@@ -110,7 +110,7 @@ nonisolated enum LFMPrompt {
             text = reply
         }
         var result = text.replacingOccurrences(of: "<think>", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if result.range(of: #"(?im)^[ \t]*```chart[ \t]*$"#, options: .regularExpression) != nil { return result }
+        if result.range(of: #"(?im)^[ \t]*```chart[ \t]*$"#, options: .regularExpression) != nil { return final ? withoutOffer(result) : result }
         result = replace(lineSignature, in: result, with: "")
         result = replace(dashSignature, in: result, with: "")
         result = withoutTics(result, prompt: prompt)
@@ -273,7 +273,7 @@ nonisolated extension LFMPrompt {
         let webSearch = WebSearchTool.searchNames.contains { names.contains($0) }
         let connected = tools.contains { ($0 is MCPTool && !WebSearchTool.searchNames.contains($0.name)) || $0 is PublicLookupTool }
         if webSearch, searched {
-            phone.append("- The app already searched the web with the user's message. Answer from those excerpts only. Prefer the most recent figure, with its year and source name. If the question compares a past value with now, give both values, the change and a bar chart. State when a source is inconclusive. The app adds source links. Do not search again.")
+            phone.append("- The app already searched the web with the user's message. Answer from those excerpts only. Prefer the most recent figure, with its year and source name. If the question compares a past value with now, give both values and add a bar chart with those two values. State when a source is inconclusive. The app adds source links. Do not search again.")
         } else if webSearch {
             phone.append("- Use web_search before answering this request. The app asks the user to approve the exact public query. Use only its excerpts to verify current facts, state when a source is inconclusive, and attribute claims by source name. The app adds source links. Keep personal details and chat history out of the query. If the first query has no usable sources, try different public terms.")
         }

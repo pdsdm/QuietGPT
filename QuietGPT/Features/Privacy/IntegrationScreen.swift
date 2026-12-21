@@ -2,15 +2,36 @@ import SwiftUI
 
 struct IntegrationIcon: View {
     let symbol: String
+    var url: URL? = nil
     @Environment(\.palette) private var palette
 
     var body: some View {
+        Group {
+            if let url {
+                AsyncImage(url: url) { phase in
+                    if case .success(let image) = phase {
+                        image
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 38, height: 38)
+                            .clipShape(.rect(cornerRadius: 11))
+                    } else {
+                        symbolIcon
+                    }
+                }
+            } else {
+                symbolIcon
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var symbolIcon: some View {
         Image(systemName: symbol)
             .font(.system(size: 17, weight: .medium))
             .foregroundStyle(palette.accent)
             .frame(width: 38, height: 38)
             .background(palette.accent.opacity(0.13), in: .rect(cornerRadius: 11))
-            .accessibilityHidden(true)
     }
 }
 
@@ -79,7 +100,7 @@ struct IntegrationScreen: View {
 
     private func row(_ item: Integration) -> some View {
         HStack(spacing: 11) {
-            IntegrationIcon(symbol: item.symbol)
+            IntegrationIcon(symbol: item.symbol, url: item.icon)
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.name).font(QuietGPTFont.callout)
                 Text(item.detail).font(QuietGPTFont.footnote).foregroundStyle(.secondary).lineLimit(2)
@@ -112,7 +133,7 @@ struct IntegrationScreen: View {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         results = []
         searchFailed = false
-        searching = term.count >= 2
+        searching = term.count >= 3
         guard searching else { return }
         do {
             try await Task.sleep(for: .milliseconds(350))

@@ -12,6 +12,7 @@ nonisolated struct Integration: Codable, Equatable, Identifiable, Sendable {
     let symbol: String
     let kind: Kind
     var endpoint: URL?
+    var icon: URL? = nil
 
     static var exa: Self {
         Self(id: "exa", name: "Exa", detail: String(localized: "Find web sources and recent information"), symbol: "globe", kind: .mcp, endpoint: URL(string: "https://mcp.exa.ai/mcp"))
@@ -97,10 +98,15 @@ nonisolated enum IntegrationRegistry {
                     let url: String?
                     let headers: [Header]?
                 }
+                struct Icon: Decodable {
+                    let src: String
+                    let mimeType: String?
+                }
                 let name: String
                 let title: String?
                 let description: String
                 let remotes: [Remote]?
+                let icons: [Icon]?
             }
             let server: Server
         }
@@ -127,7 +133,13 @@ nonisolated enum IntegrationRegistry {
                 return url
             }.first
             guard let endpoint, endpoints.insert(endpoint).inserted else { return nil }
-            return Integration(id: server.name, name: server.title ?? server.name, detail: String(server.description.prefix(160)), symbol: "shippingbox", kind: .mcp, endpoint: endpoint)
+            let icon = server.icons?.lazy.compactMap { icon -> URL? in
+                guard let url = URL(string: icon.src), url.scheme == "https", icon.mimeType != "image/svg+xml",
+                      !icon.src.lowercased().hasSuffix(".svg")
+                else { return nil }
+                return url
+            }.first
+            return Integration(id: server.name, name: server.title ?? server.name, detail: String(server.description.prefix(160)), symbol: "shippingbox", kind: .mcp, endpoint: endpoint, icon: icon)
         }
     }
 }

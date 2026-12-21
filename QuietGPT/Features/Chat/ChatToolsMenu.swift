@@ -58,7 +58,7 @@ struct ChatToolsMenu: View {
             VStack(spacing: 10) {
                 ForEach(installed.items) { item in
                     Button { chooseIntegration(item) } label: {
-                        row(LocalizedStringKey(item.name), detail: LocalizedStringKey(item.detail), symbol: item.symbol)
+                        row(LocalizedStringKey(item.name), detail: LocalizedStringKey(item.detail), symbol: item.symbol, icon: item.icon)
                     }
                     .buttonStyle(.plain)
                 }
@@ -76,9 +76,9 @@ struct ChatToolsMenu: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func row(_ title: LocalizedStringKey, detail: LocalizedStringKey, symbol: String, disclosure: Bool = false) -> some View {
+    private func row(_ title: LocalizedStringKey, detail: LocalizedStringKey, symbol: String, icon: URL? = nil, disclosure: Bool = false) -> some View {
         HStack(spacing: 12) {
-            IntegrationIcon(symbol: symbol)
+            IntegrationIcon(symbol: symbol, url: icon)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(QuietGPTFont.headline).foregroundStyle(palette.text)
                 Text(detail).font(QuietGPTFont.footnote).foregroundStyle(palette.text2)

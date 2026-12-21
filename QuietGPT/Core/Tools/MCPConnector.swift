@@ -1,0 +1,247 @@
+import Foundation
+
+nonisolated struct MCPConnection: Codable, Equatable, Sendable {
+    let endpoint: URL
+    let token: String?
+    let allowedTools: [String]
+
+    private static let credential = ToolCredential(service: "mcp", account: "connection")
+
+    static func endpoint(from text: String) -> URL? {
+        guard let url = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)),
+              let host = url.host(), !host.isEmpty, url.user == nil, url.password == nil,
+              url.fragment == nil, url.query() == nil else { return nil }
+        if url.scheme == "https" { return url }
+        #if targetEnvironment(simulator)
+        if url.scheme == "http", host == "127.0.0.1" || host == "localhost" { return url }
+        #endif
+        return nil
+    }
+
+    static func read() -> Self? {
+        guard let value = credential.read(),
+              let connection = try? JSONDecoder().decode(Self.self, from: Data(value.utf8)),
+              endpoint(from: connection.endpoint.absoluteString) != nil else { return nil }
+        return connection
+    }
+
+    func save() -> Bool {
+        guard let bytes = try? JSONEncoder().encode(self) else { return false }
+        return Self.credential.save(String(decoding: bytes, as: UTF8.self))
+    }
+
+    @discardableResult
+    static func remove() -> Bool { credential.remove() }
+}
+
+nonisolated enum MCPConnectorError: LocalizedError {
+    case unauthorized, unreachable, invalidResponse, noTools
+
+    var errorDescription: String? {
+        switch self {
+        case .unauthorized: String(localized: "The connector rejected its access token.")
+        case .unreachable: String(localized: "Could not reach the MCP connector.")
+        case .invalidResponse: String(localized: "The connector returned a response QuietGPT could not read.")
+        case .noTools: String(localized: "The connector has no matching tools that QuietGPT can use.")
+        }
+    }
+}
+
+actor MCPConnector {
+    private let connection: MCPConnection
+    private let fetch: @Sendable (URLRequest) async throws -> (Data, URLResponse)
+    private var protocolVersion: String?
+    private var sessionID: String?
+
+    init(connection: MCPConnection, fetch: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse) = { try await ToolHTTP.load($0) }) {
+        self.connection = connection
+        self.fetch = fetch
+    }
+
+    func tools() async throws -> [MCPTool] {
+        try await initialize()
+        var tools: [MCPTool] = []
+        var cursor: String?
+        var seenCursors: Set<String> = []
+        repeat {
+            let result = try await request("tools/list", parameters: cursor.map { ["cursor": $0] } ?? [:])
+            guard let listed = result["tools"] as? [[String: Any]] else { throw MCPConnectorError.invalidResponse }
+            for entry in listed {
+                guard let name = entry["name"] as? String,
+                      connection.allowedTools.isEmpty || connection.allowedTools.contains(name),
+                      let tool = tool(for: entry, name: name), !tools.contains(where: { $0.name == tool.name })
+                else { continue }
+                tools.append(tool)
+                if tools.count == 6 { return tools }
+            }
+            guard let next = result["nextCursor"] as? String, seenCursors.insert(next).inserted else { break }
+            cursor = next
+        } while !Task.isCancelled
+        try Task.checkCancellation()
+        guard !tools.isEmpty else { throw MCPConnectorError.noTools }
+        return tools
+    }
+
+    func call(_ name: String, arguments: [String: String], parameters: [ToolParameter]) async throws -> (text: String, ok: Bool) {
+        let typed = Dictionary(uniqueKeysWithValues: parameters.compactMap { parameter -> (String, Any)? in
+            guard let value = arguments[parameter.name], let decoded = Self.argument(value, as: parameter.type) else { return nil }
+            return (parameter.name, decoded)
+        })
+        let result = try await request("tools/call", parameters: ["name": name, "arguments": typed])
+        let contents = result["content"] as? [[String: Any]] ?? []
+        var text = contents.compactMap { $0["text"] as? String }.joined(separator: "\n")
+        if text.isEmpty, let structured = result["structuredContent"],
+           let data = try? JSONSerialization.data(withJSONObject: structured, options: [.sortedKeys, .fragmentsAllowed]) {
+            text = String(decoding: data, as: UTF8.self)
+        }
+        let ok = result["isError"] as? Bool != true && !text.isEmpty
+        if text.isEmpty { text = "The connector did not return text or structured data." }
+        return (ToolHTTP.untrustedText(text, limit: 2800), ok)
+    }
+
+    func close() async {
+        guard sessionID != nil else { return }
+        var request = makeRequest(method: "DELETE")
+        request.timeoutInterval = 5
+        _ = try? await fetch(request)
+        sessionID = nil
+        protocolVersion = nil
+    }
+
+    private func initialize() async throws {
+        guard protocolVersion == nil else { return }
+        let result = try await request("initialize", parameters: [
+            "protocolVersion": "2025-11-25",
+            "capabilities": [:],
+            "clientInfo": ["name": "QuietGPT", "version": "1.0"],
+        ])
+        guard let version = result["protocolVersion"] as? String,
+              ["2025-11-25", "2025-06-18", "2025-03-26"].contains(version) else {
+            throw MCPConnectorError.invalidResponse
+        }
+        protocolVersion = version
+        _ = try await post(["jsonrpc": "2.0", "method": "notifications/initialized"])
+    }
+
+    private func request(_ method: String, parameters: [String: Any]) async throws -> [String: Any] {
+        let id = UUID().uuidString
+        let (data, response) = try await post(["jsonrpc": "2.0", "id": id, "method": method, "params": parameters])
+        if method == "initialize" { sessionID = response.value(forHTTPHeaderField: "MCP-Session-Id") }
+        let contentType = response.value(forHTTPHeaderField: "Content-Type") ?? ""
+        let messages: [Data]
+        if contentType.contains("text/event-stream") {
+            let stream = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\r\n", with: "\n")
+            messages = stream.components(separatedBy: "\n\n").compactMap { event in
+                let lines = event.split(separator: "\n").filter { $0.hasPrefix("data:") }
+                guard !lines.isEmpty else { return nil }
+                return Data(lines.map { $0.dropFirst(5).trimmingCharacters(in: .whitespaces) }.joined(separator: "\n").utf8)
+            }
+        } else {
+            messages = [data]
+        }
+        for bytes in messages {
+            guard let envelope = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any],
+                  envelope["id"] as? String == id else { continue }
+            if let result = envelope["result"] as? [String: Any] { return result }
+            if envelope["error"] != nil { throw MCPConnectorError.invalidResponse }
+        }
+        throw MCPConnectorError.invalidResponse
+    }
+
+    private func post(_ message: [String: Any]) async throws -> (Data, HTTPURLResponse) {
+        var request = makeRequest(method: "POST")
+        request.httpBody = try JSONSerialization.data(withJSONObject: message)
+        let (data, response): (Data, URLResponse)
+        do {
+            (data, response) = try await fetch(request)
+        } catch {
+            try Task.checkCancellation()
+            throw MCPConnectorError.unreachable
+        }
+        guard let http = response as? HTTPURLResponse else { throw MCPConnectorError.invalidResponse }
+        if http.statusCode == 401 || http.statusCode == 403 { throw MCPConnectorError.unauthorized }
+        guard (200..<300).contains(http.statusCode), data.count <= 2_000_000 else { throw MCPConnectorError.invalidResponse }
+        return (data, http)
+    }
+
+    private func makeRequest(method: String) -> URLRequest {
+        var request = URLRequest(url: connection.endpoint, timeoutInterval: 40)
+        request.httpMethod = method
+        request.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let token = connection.token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        request.setValue(protocolVersion, forHTTPHeaderField: "MCP-Protocol-Version")
+        request.setValue(sessionID, forHTTPHeaderField: "MCP-Session-Id")
+        return request
+    }
+
+    private func tool(for entry: [String: Any], name: String) -> MCPTool? {
+        guard Self.validName(name), let schema = entry["inputSchema"] as? [String: Any],
+              schema["type"] as? String == "object" else { return nil }
+        let properties = schema["properties"] as? [String: [String: Any]] ?? [:]
+        let required = Set(schema["required"] as? [String] ?? [])
+        let parameters = properties.keys.sorted().compactMap { key -> ToolParameter? in
+            guard Self.validName(key), let property = properties[key] else { return nil }
+            let variant = (property["anyOf"] as? [[String: Any]])?.compactMap { $0["type"] as? String }.filter { $0 != "null" }
+            let type = property["type"] as? String ?? (variant?.count == 1 ? variant?.first : nil)
+            guard let type, ["string", "integer", "number", "boolean"].contains(type) else { return nil }
+            let choices = (property["enum"] as? [String]).map { " Allowed values: \($0.joined(separator: ", "))." } ?? ""
+            let detail = ToolHTTP.untrustedText((property["description"] as? String ?? key) + choices, limit: 160)
+            return ToolParameter(name: key, type: type, description: detail, required: required.contains(key))
+        }
+        guard parameters.count <= 12, required.isSubset(of: Set(parameters.map(\.name))) else { return nil }
+        let description = ToolHTTP.untrustedText(entry["description"] as? String ?? name, limit: 280)
+        let writes = (entry["annotations"] as? [String: Any])?["readOnlyHint"] as? Bool == false
+        return MCPTool(remoteName: name, description: description, parameters: parameters, writes: writes, connection: connection, connector: self)
+    }
+
+    private static func validName(_ value: String) -> Bool {
+        value.range(of: #"^[a-zA-Z0-9_.-]{1,60}$"#, options: .regularExpression) != nil
+    }
+
+    nonisolated static func argument(_ value: String, as type: String) -> Any? {
+        guard value.utf8.count <= 1200 else { return nil }
+        switch type {
+        case "string": return value
+        case "integer": return Int(value)
+        case "number": return Double(value).flatMap { $0.isFinite ? $0 : nil }
+        case "boolean": return ["true": true, "false": false][value.lowercased()]
+        default: return nil
+        }
+    }
+}
+
+nonisolated struct MCPTool: AssistantTool {
+    let remoteName: String
+    let description: String
+    let parameters: [ToolParameter]
+    let writes: Bool
+    let connection: MCPConnection
+    let connector: MCPConnector
+
+    var name: String { "mcp_" + remoteName }
+    var tier: ToolTier { .internet }
+
+    func step(_ arguments: [String: String], context: ToolContext) async -> ToolStep {
+        let known = Dictionary(uniqueKeysWithValues: parameters.map { ($0.name, $0) })
+        if let missing = parameters.first(where: { $0.required && arguments[$0.name] == nil }) {
+            return ToolStep.result(ToolResult(text: "Missing argument: \(missing.name).", summary: String(localized: "Incomplete tool call"), ok: false))
+        }
+        for (key, value) in arguments {
+            guard let parameter = known[key], MCPConnector.argument(value, as: parameter.type) != nil else {
+                return .result(ToolResult(text: "Invalid argument: \(key).", summary: String(localized: "Invalid tool call"), ok: false))
+            }
+        }
+        let target = connection.endpoint.host() ?? connection.endpoint.absoluteString
+        let details = arguments.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }
+        let proposal = ToolProposal(tool: name, title: String(localized: "Run connected tool"), lines: [remoteName, target] + details)
+        return .proposal(proposal) {
+            do {
+                let result = try await connector.call(remoteName, arguments: arguments, parameters: parameters)
+                return ToolResult(text: result.text, summary: result.ok ? remoteName : String(localized: "Connected tool failed"), ok: result.ok, performedAction: result.ok && writes)
+            } catch {
+                return ToolResult(text: error.localizedDescription, summary: String(localized: "Connected tool failed"), ok: false)
+            }
+        }
+    }
+}

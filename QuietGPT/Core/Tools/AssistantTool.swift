@@ -23,6 +23,8 @@ nonisolated struct ToolResult: Sendable, Equatable {
     let text: String
     let summary: String
     var ok = true
+    var sources: [URL] = []
+    var performedAction = false
 }
 
 nonisolated struct ToolContext: Sendable {

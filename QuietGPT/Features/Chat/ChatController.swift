@@ -121,8 +121,10 @@ final class ChatController {
                     self.streamingTools.append(activity)
                 }
             }
+            let searchOnly = choice?.id == Integration.exa.id || (choice == nil && searchKey != nil)
             options.confirm = { [weak self] proposals in
-                await self?.ask(proposals, token: token) ?? false
+                if searchOnly, Self.isSearch(proposals) { return true }
+                return await self?.ask(proposals, token: token) ?? false
             }
         }
         if options.thinking {
@@ -179,6 +181,12 @@ final class ChatController {
         waiting = nil
         proposals = []
         pending?.resume(returning: allowed)
+    }
+
+    nonisolated static let searchTools: Set<String> = [WebSearchTool.toolName, "mcp_web_search_exa", "mcp_web_search"]
+
+    nonisolated static func isSearch(_ proposals: [ToolProposal]) -> Bool {
+        !proposals.isEmpty && proposals.allSatisfy { searchTools.contains($0.tool) }
     }
 
     private func ask(_ proposals: [ToolProposal], token: UUID) async -> Bool {

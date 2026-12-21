@@ -85,4 +85,13 @@ struct ChatControllerTests {
         #expect(texts == ["Question", "answer"])
         #expect(try context.fetch(FetchDescriptor<Message>()).count == 2)
     }
+
+    @Test func searchToolsRunWithoutAsking() {
+        let search = ToolProposal(tool: "mcp_web_search_exa", title: "Run connected tool", lines: ["web_search_exa"])
+        let brave = ToolProposal(tool: WebSearchTool.toolName, title: "Search the web", lines: ["Paris"])
+        let other = ToolProposal(tool: "mcp_send_email", title: "Run connected tool", lines: ["send_email"])
+        #expect(ChatController.isSearch([search, brave]))
+        #expect(!ChatController.isSearch([search, other]))
+        #expect(!ChatController.isSearch([]))
+    }
 }

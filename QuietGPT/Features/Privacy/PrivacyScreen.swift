@@ -54,13 +54,6 @@ struct PrivacyScreen: View {
                             settingsRow("MCPs & CLIs", detail: "Discover and install integrations", symbol: "powerplug")
                         }
                         .buttonStyle(.plain)
-                        Divider().overlay(palette.line)
-                        NavigationLink {
-                            LibraryScreen(library: .shared)
-                        } label: {
-                            settingsRow("Files", detail: "Add documents and set your profile", symbol: "folder")
-                        }
-                        .buttonStyle(.plain)
                     }
                     .padding(.top, 20)
 

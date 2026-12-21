@@ -2,12 +2,12 @@ import SwiftUI
 
 struct ChatScreen: View {
     @Bindable var controller: ChatController
-    var onShowChats: () -> Void
 
     @Environment(\.palette) private var palette
     @State private var greeted = false
     @State private var monitorShown = false
     @State private var showingTools = false
+    @State private var showingHistory = false
     @State private var searchesWeb = false
     @State private var selectedIntegration: Integration?
     @State private var readsLibrary = false
@@ -73,6 +73,20 @@ struct ChatScreen: View {
                 }
             )
         }
+        .sheet(isPresented: $showingHistory) {
+            HistoryScreen(
+                controller: controller,
+                onOpen: { conversation in
+                    controller.open(conversation)
+                    showingHistory = false
+                },
+                onNew: {
+                    controller.startNew()
+                    showingHistory = false
+                }
+            )
+            .presentationDragIndicator(.visible)
+        }
         .onChange(of: controller.conversation?.id) { resetTools() }
         #if DEBUG
         .onAppear {
@@ -84,16 +98,19 @@ struct ChatScreen: View {
 
     @ViewBuilder
     private var header: some View {
-        if controller.hasConversation, let conversation = controller.conversation {
-            HStack {
-                Button(action: onShowChats) {
-                    Image(systemName: "chevron.left")
-                }
-                .buttonStyle(CircleIconButtonStyle())
-                .accessibilityLabel("Chats")
+        HStack {
+            Button {
+                KeyboardDismissal.hide()
+                showingHistory = true
+            } label: {
+                Image(systemName: "clock.arrow.circlepath")
+            }
+            .buttonStyle(CircleIconButtonStyle())
+            .accessibilityLabel("Chats")
 
-                Spacer()
+            Spacer()
 
+            if controller.hasConversation, let conversation = controller.conversation {
                 VStack(spacing: 2) {
                     Text(conversation.title)
                         .font(QuietGPTFont.subheadline)
@@ -107,9 +124,11 @@ struct ChatScreen: View {
                     .foregroundStyle(palette.text2)
                 }
                 .transition(.blurReplace)
+            }
 
-                Spacer()
+            Spacer()
 
+            if controller.hasConversation {
                 Button {
                     controller.startNew()
                 } label: {
@@ -117,10 +136,11 @@ struct ChatScreen: View {
                 }
                 .buttonStyle(CircleIconButtonStyle())
                 .accessibilityLabel("New chat")
+                .transition(.blurReplace)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 4)
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 4)
     }
 
     private var welcome: some View {

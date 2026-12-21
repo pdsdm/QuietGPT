@@ -15,27 +15,48 @@ struct ChatChartView: View {
         return stride(from: 0, to: chart.labels.count, by: step).map { chart.labels[$0] }
     }
 
+    private var showsValues: Bool {
+        chart.type == .bar && chart.labels.count <= 8
+    }
+
+    private var pieValues: [Double] {
+        chart.series.first?.values ?? []
+    }
+
+    private var pieTotal: Double {
+        pieValues.reduce(0, +)
+    }
+
+    private var change: String? {
+        guard chart.type == .bar, chart.series.count == 1, chart.labels.count == 2 else { return nil }
+        let values = chart.series[0].values
+        let difference = values[1] - values[0]
+        let sign = difference < 0 ? "−" : "+"
+        let amount = compact(abs(difference))
+        guard values[0] != 0 else { return "\(sign)\(amount)" }
+        let percent = (abs(difference) / abs(values[0])).formatted(.percent.precision(.fractionLength(0...1)))
+        return "\(sign)\(amount) (\(sign)\(percent))"
+    }
+
+    private func compact(_ value: Double) -> String {
+        value.formatted(.number.notation(.compactName))
+    }
+
+    private func share(_ value: Double) -> String {
+        guard pieTotal > 0 else { return "" }
+        return (value / pieTotal).formatted(.percent.precision(.fractionLength(0...1)))
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(chart.title)
                 .font(QuietGPTFont.headline)
                 .foregroundStyle(palette.text)
             Chart {
-                ForEach(chart.series) { series in
-                    ForEach(chart.labels.indices, id: \.self) { index in
-                        let label = chart.labels[index]
-                        let value = series.values[index]
-                        switch chart.type {
-                        case .bar:
-                            BarMark(x: .value("Category", label), y: .value(valueLabel, value))
-                                .foregroundStyle(by: .value("Series", series.name))
-                                .position(by: .value("Series", series.name))
-                        case .line:
-                            LineMark(x: .value("Category", label), y: .value(valueLabel, value))
-                                .foregroundStyle(by: .value("Series", series.name))
-                                .symbol(by: .value("Series", series.name))
-                        }
-                    }
+                switch chart.type {
+                case .bar: barMarks
+                case .line: lineMarks
+                case .pie: pieMarks
                 }
             }
             .chartXScale(domain: chart.labels)
@@ -46,9 +67,14 @@ struct ChatChartView: View {
                 }
             }
             .chartYAxisLabel(valueLabel)
-            .chartLegend(chart.series.count > 1 ? .visible : .hidden)
-            .frame(height: 180)
+            .chartLegend(chart.series.count > 1 || chart.type == .pie ? .visible : .hidden)
+            .frame(height: chart.type == .pie ? 200 : 180)
             .accessibilityLabel(chart.title)
+            if let change {
+                Text(change)
+                    .font(QuietGPTFont.footnote)
+                    .foregroundStyle(palette.text2)
+            }
             if let note = chart.note, !note.isEmpty {
                 Text(note)
                     .font(QuietGPTFont.footnote)
@@ -58,5 +84,58 @@ struct ChatChartView: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.background, in: .rect(cornerRadius: Radius.medium))
+    }
+
+    @ChartContentBuilder
+    private var barMarks: some ChartContent {
+        ForEach(chart.series) { series in
+            ForEach(chart.labels.indices, id: \.self) { index in
+                let label = chart.labels[index]
+                let value = series.values[index]
+                BarMark(x: .value("Category", label), y: .value(valueLabel, value))
+                    .foregroundStyle(by: .value("Series", series.name))
+                    .position(by: .value("Series", series.name))
+                    .annotation(position: .top) {
+                        if showsValues {
+                            Text(compact(value))
+                                .font(QuietGPTFont.footnote)
+                                .foregroundStyle(palette.text2)
+                        }
+                    }
+            }
+        }
+    }
+
+    @ChartContentBuilder
+    private var lineMarks: some ChartContent {
+        ForEach(chart.series) { series in
+            ForEach(chart.labels.indices, id: \.self) { index in
+                let label = chart.labels[index]
+                let value = series.values[index]
+                LineMark(x: .value("Category", label), y: .value(valueLabel, value))
+                    .foregroundStyle(by: .value("Series", series.name))
+                    .symbol(by: .value("Series", series.name))
+            }
+        }
+    }
+
+    @ChartContentBuilder
+    private var pieMarks: some ChartContent {
+        ForEach(chart.labels.indices, id: \.self) { index in
+            let label = chart.labels[index]
+            let value = pieValues[index]
+            SectorMark(angle: .value(label, value), innerRadius: .ratio(0.55), angularInset: 1.5)
+                .foregroundStyle(by: .value("Category", label))
+                .annotation(position: .overlay) {
+                    if pieTotal > 0, value / pieTotal >= 0.05 {
+                        Text(share(value))
+                            .font(QuietGPTFont.footnote)
+                            .foregroundStyle(palette.text)
+                            .padding(.horizontal, 4)
+                            .background(palette.background, in: .capsule)
+                    }
+                }
+                .accessibilityLabel("\(label), \(compact(value)), \(share(value))")
+        }
     }
 }

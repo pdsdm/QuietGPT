@@ -237,17 +237,21 @@ private struct MarkdownTable: View {
     var body: some View {
         let rows = text.split(separator: "\n").map(String.init).filter { !MarkdownBlocks.isDivider($0) }.map(MarkdownBlocks.cells)
         let width = rows.map(\.count).max() ?? 0
+        let alignments: [Alignment] = (0..<width).map { Self.isNumeric(column: $0, in: rows) ? .trailing : .leading }
         ScrollView(.horizontal) {
-            Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 8) {
+            Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                     GridRow {
                         ForEach(0..<width, id: \.self) { column in
                             cell(column < row.count ? row[column] : "")
                                 .font(QuietGPTFont.callout)
-                                .fontWeight(index == 0 ? .semibold : .regular)
+                                .fontWeight(index == 0 ? .bold : .regular)
                                 .foregroundStyle(index == 0 ? palette.text : palette.text2)
                                 .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: 220, alignment: .leading)
+                                .frame(maxWidth: 220, alignment: alignments[column])
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 7)
+                                .background(index > 0 && index.isMultiple(of: 2) ? palette.line.opacity(0.35) : Color.clear)
                         }
                     }
                     if index == 0 {
@@ -258,9 +262,21 @@ private struct MarkdownTable: View {
                     }
                 }
             }
-            .padding(12)
+            .padding(.vertical, 4)
         }
         .scrollIndicators(.hidden)
+        .clipShape(.rect(cornerRadius: Radius.medium, style: .continuous))
         .background(palette.background, in: .rect(cornerRadius: Radius.medium, style: .continuous))
+    }
+
+    private static func isNumeric(column: Int, in rows: [[String]]) -> Bool {
+        let cells = rows.dropFirst().compactMap { row in column < row.count ? row[column] : nil }.filter { !$0.isEmpty }
+        return !cells.isEmpty && cells.allSatisfy(isNumber)
+    }
+
+    private static func isNumber(_ cell: String) -> Bool {
+        var text = cell.filter { !$0.isWhitespace }
+        if text.hasSuffix("%") { text.removeLast() }
+        return Double(text.replacingOccurrences(of: ",", with: ".")) != nil
     }
 }

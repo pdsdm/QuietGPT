@@ -66,4 +66,47 @@ struct MarkdownBlocksTests {
         let blocks = MarkdownBlocks.parse("3.14 is pi")
         #expect(blocks.map(\.kind) == [.paragraph])
     }
+
+    @Test func parsesPieChart() throws {
+        let chart = try #require(ChatChart.parse(#"{"type":"pie","title":"Mix","labels":["A","B","C"],"series":[{"name":"Share","values":[50,30,20]}]}"#))
+        #expect(chart.type == .pie)
+        #expect(chart.series == [ChatChart.Series(name: "Share", values: [50, 30, 20])])
+    }
+
+    @Test func rejectsPieWithTwoSeriesOrNegativeValues() {
+        let twoSeries = #"{"type":"pie","title":"Mix","labels":["A","B"],"series":[{"name":"x","values":[1,2]},{"name":"y","values":[1,2]}]}"#
+        let negative = #"{"type":"pie","title":"Mix","labels":["A","B"],"series":[{"name":"x","values":[-1,2]}]}"#
+        #expect(ChatChart.parse(twoSeries) == nil)
+        #expect(ChatChart.parse(negative) == nil)
+    }
+
+    @Test func acceptsCapitalizedTypeAndColumnAndAreaAliases() throws {
+        let bar = try #require(ChatChart.parse(#"{"type":"Bar","title":"Users","labels":["2024","2025"],"series":[{"name":"Users","values":[1,2]}]}"#))
+        let column = try #require(ChatChart.parse(#"{"type":"column","title":"Users","labels":["2024","2025"],"series":[{"name":"Users","values":[1,2]}]}"#))
+        let area = try #require(ChatChart.parse(#"{"type":"area","title":"Users","labels":["2024","2025"],"series":[{"name":"Users","values":[1,2]}]}"#))
+        #expect(bar.type == .bar)
+        #expect(column.type == .bar)
+        #expect(area.type == .line)
+    }
+
+    @Test func convertsNumericStringsInValues() throws {
+        let chart = try #require(ChatChart.parse(#"{"type":"bar","title":"Users","labels":["2024","2025","2026"],"series":[{"name":"Users","values":["2,1","2.5","2 165 423"]}]}"#))
+        #expect(chart.series.first?.values == [2.1, 2.5, 2_165_423])
+    }
+
+    @Test func rejectsUnreadableNumericStrings() {
+        let text = #"{"type":"bar","title":"Users","labels":["2024","2025"],"series":[{"name":"Users","values":["many",2]}]}"#
+        #expect(ChatChart.parse(text) == nil)
+    }
+
+    @Test func acceptsTopLevelValuesWithoutSeries() throws {
+        let chart = try #require(ChatChart.parse(#"{"type":"line","title":"Visits","labels":["Jan","Feb"],"values":[120,"155"]}"#))
+        #expect(chart.type == .line)
+        #expect(chart.series == [ChatChart.Series(name: "Visits", values: [120, 155])])
+    }
+
+    @Test func usesTitleAsNameWhenSingleSeriesHasNoName() throws {
+        let chart = try #require(ChatChart.parse(#"{"type":"bar","title":"Users","labels":["2024","2025"],"series":[{"values":[1,2]}]}"#))
+        #expect(chart.series.map(\.name) == ["Users"])
+    }
 }

@@ -10,6 +10,7 @@ struct MarkdownBlock: Identifiable, Equatable {
         case rule
         case numbered(String)
         case code(language: String)
+        case chart(ChatChart)
     }
 
     let id: Int
@@ -19,14 +20,14 @@ struct MarkdownBlock: Identifiable, Equatable {
 
     var streamsAsText: Bool {
         switch kind {
-        case .table, .rule: false
+        case .table, .rule, .chart: false
         default: true
         }
     }
 }
 
 enum MarkdownBlocks {
-    static func parse(_ source: String) -> [MarkdownBlock] {
+    static func parse(_ source: String, streaming: Bool = false) -> [MarkdownBlock] {
         var blocks: [MarkdownBlock] = []
         var paragraph: [String] = []
         var paragraphStart = 0
@@ -62,7 +63,12 @@ enum MarkdownBlocks {
 
             if trimmed.hasPrefix("```") {
                 if let lines = code {
-                    emit(.code(language: codeLanguage), lines.joined(separator: "\n"), at: codeStart)
+                    let text = lines.joined(separator: "\n")
+                    if codeLanguage.lowercased() == "chart", let chart = ChatChart.parse(text) {
+                        emit(.chart(chart), text, at: codeStart)
+                    } else {
+                        emit(.code(language: codeLanguage), text, at: codeStart)
+                    }
                     code = nil
                 } else {
                     flushParagraph()
@@ -101,7 +107,7 @@ enum MarkdownBlocks {
             }
         }
 
-        if let lines = code {
+        if let lines = code, !streaming || codeLanguage.lowercased() != "chart" {
             emit(.code(language: codeLanguage), lines.joined(separator: "\n"), at: codeStart)
         }
         flushParagraph()

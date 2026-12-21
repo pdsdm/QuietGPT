@@ -76,7 +76,7 @@ struct StreamingMessage: View {
 
     @ViewBuilder
     private var content: some View {
-        let blocks = MarkdownBlocks.parse(text)
+        let blocks = MarkdownBlocks.parse(text, streaming: true)
         VStack(alignment: .leading, spacing: 10) {
             ForEach(blocks) { block in
                 if block.id == blocks.last?.id, block.streamsAsText {
@@ -121,6 +121,8 @@ struct MarkdownBlockView: View {
 
     var body: some View {
         switch block.kind {
+        case .chart(let chart):
+            ChatChartView(chart: chart)
         case .code(let language):
             CodeBlock(code: block.text, language: language)
         case .heading(let level):
@@ -155,7 +157,11 @@ struct MarkdownBlockView: View {
         let string = AttributedString.inlineMarkdown(text)
         return string.runs.reduce(Text("")) { partial, run in
             let intent = run.inlinePresentationIntent ?? []
-            var piece = Text(AttributedString(string[run.range].characters))
+            var content = AttributedString(string[run.range].characters)
+            if let link = run.link, link.scheme == "https", link.host() != nil {
+                content.link = link
+            }
+            var piece = Text(content)
             if intent.contains(.code) {
                 piece = piece.font(.system(.callout, design: .monospaced)).foregroundStyle(palette.accentText)
             } else {
@@ -209,7 +215,7 @@ private struct BlockChrome: ViewModifier {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .fixedSize(horizontal: false, vertical: true)
-        case .paragraph, .heading, .table, .rule:
+        case .paragraph, .heading, .table, .rule, .chart:
             content
         }
     }

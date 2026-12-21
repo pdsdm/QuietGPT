@@ -26,6 +26,26 @@ struct MarkdownBlocksTests {
         #expect(blocks.first?.text == "let a")
     }
 
+    @Test func rendersACompleteChartAndWaitsForItsClosingFence() throws {
+        let partial = """
+        ```chart
+        {"type":"line","title":"Visits","labels":["Jan","Feb","Mar"],"series":[{"name":"Blog","values":[120,155,210]}]}
+        """
+        #expect(MarkdownBlocks.parse(partial, streaming: true).isEmpty)
+        let chart = try #require(MarkdownBlocks.parse(partial + "\n```", streaming: true).first)
+        guard case .chart(let data) = chart.kind else {
+            Issue.record("Expected a chart")
+            return
+        }
+        #expect(data.series.first?.values == [120, 155, 210])
+        #expect(!chart.streamsAsText)
+    }
+
+    @Test func invalidChartRemainsReadableAsCode() {
+        let blocks = MarkdownBlocks.parse("```chart\n{\"type\":\"bar\"}\n```")
+        #expect(blocks.first?.kind == .code(language: "chart"))
+    }
+
     @Test func tracksBlockStartOffsets() {
         let source = "Hello\n\n- item"
         let blocks = MarkdownBlocks.parse(source)

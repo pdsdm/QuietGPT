@@ -18,7 +18,7 @@ final class CalendarStore {
         case loaded
     }
 
-    let store = EKEventStore()
+    let store = LivePhoneData.events
     private(set) var access: Access = .unknown
     private(set) var state: State = .idle
     private(set) var items: [CalendarItem] = []

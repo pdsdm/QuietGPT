@@ -19,6 +19,7 @@ enum DebugLaunch {
         case tab = "QuietGPTTab"
         case simulate = "QuietGPTSimulate"
         case prompt = "QuietGPTPrompt"
+        case search = "QuietGPTSearch"
         case engine = "QuietGPTEngine"
         case weights = "QuietGPTWeights"
         case prompts = "QuietGPTPrompts"
@@ -53,7 +54,15 @@ enum DebugLaunch {
             controller.simulateReplies(with: sampleReply)
         }
         if let prompt = defaults.string(forKey: Key.prompt.rawValue), !prompt.isEmpty {
-            controller.send(prompt)
+            controller.send(prompt, searchWeb: defaults.bool(forKey: Key.search.rawValue))
+            Task { @MainActor in
+                while controller.completedReplies == 0 {
+                    try? await Task.sleep(for: .milliseconds(500))
+                }
+                let tools = controller.conversation?.orderedMessages.last?.tools.map(\.summary) ?? []
+                print("QUIETGPT TOOLS: \(tools)")
+                print("QUIETGPT REPLY BEGIN\n\(controller.conversation?.orderedMessages.last?.text ?? "")\nQUIETGPT REPLY END")
+            }
         }
         if DebugEval.isPlanned {
             tab = .keyboard

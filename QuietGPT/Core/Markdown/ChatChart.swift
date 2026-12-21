@@ -46,6 +46,42 @@ struct ChatChart: Equatable {
         return chart
     }
 
+    static func block(fromTableIn answer: String) -> String? {
+        let tables = MarkdownBlocks.parse(answer).filter { $0.kind == .table }
+        guard tables.count == 1, let rows = tables.first?.text.components(separatedBy: "\n"), rows.count >= 4, MarkdownBlocks.isDivider(rows[1]) else { return nil }
+        let header = MarkdownBlocks.cells(rows[0]).map(plain)
+        let body = rows.dropFirst(2).map { MarkdownBlocks.cells($0).map(plain) }
+        guard header.count == 2, body.allSatisfy({ $0.count == 2 }) else { return nil }
+        let labels = body.map { $0[0] }
+        let values = body.compactMap { number($0[1]) }
+        guard values.count == labels.count else { return nil }
+        let years = labels.allSatisfy { $0.count == 4 && Int($0) != nil }
+        let chart: [String: Any] = [
+            "type": years && labels.count > 2 ? "line" : "bar",
+            "title": header[1],
+            "labels": labels,
+            "series": [["name": header[1], "values": values] as [String: Any]],
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: chart, options: [.sortedKeys, .withoutEscapingSlashes]) else { return nil }
+        let text = String(decoding: data, as: UTF8.self)
+        return parse(text) == nil ? nil : "```chart\n\(text)\n```"
+    }
+
+    private static func plain(_ cell: String) -> String {
+        cell.replacingOccurrences(of: "**", with: "").trimmingCharacters(in: .whitespaces)
+    }
+
+    static func number(_ cell: String) -> Double? {
+        let text = String(cell.filter { !$0.isWhitespace && $0 != "\u{202F}" && $0 != "\u{00A0}" })
+        if text.range(of: #"^-?\d{1,3}([.,]\d{3})+$"#, options: .regularExpression) != nil {
+            let separators = Set(text.filter { $0 == "." || $0 == "," })
+            guard separators.count == 1 else { return nil }
+            return Double(text.filter { $0 != "." && $0 != "," })
+        }
+        guard text.range(of: #"^-?\d+([.,]\d+)?$"#, options: .regularExpression) != nil else { return nil }
+        return Double(text.replacingOccurrences(of: ",", with: "."))
+    }
+
     private static func valid(_ text: String, max: Int) -> Bool {
         text.count <= max && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }

@@ -109,4 +109,18 @@ struct MarkdownBlocksTests {
         let chart = try #require(ChatChart.parse(#"{"type":"bar","title":"Users","labels":["2024","2025"],"series":[{"values":[1,2]}]}"#))
         #expect(chart.series.map(\.name) == ["Users"])
     }
+
+    @Test func drawsAChartFromANumericTable() {
+        let answer = "Texto\n\n| Año | Habitantes |\n|---|---|\n| 2002 | 2 145 472 |\n| 2026 | **2.047.602** |"
+        guard case .chart(let chart)? = MarkdownBlocks.parse(ChatChart.block(fromTableIn: answer) ?? "").first?.kind else {
+            Issue.record("No chart")
+            return
+        }
+        #expect(chart.type == .bar)
+        #expect(chart.labels == ["2002", "2026"])
+        #expect(chart.series.first?.values == [2145472, 2047602])
+        #expect(ChatChart.block(fromTableIn: "| A | B |\n|---|---|\n| x | rojo |\n| y | 3 |") == nil)
+        #expect(ChatChart.number("2,5") == 2.5)
+        #expect(ChatChart.number("~2 millones") == nil)
+    }
 }

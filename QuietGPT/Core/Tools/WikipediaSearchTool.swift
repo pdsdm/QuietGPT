@@ -36,7 +36,7 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
         let joiners: Set<String> = ["de", "del", "of", "the", "la", "el", "les", "i", "y", "and"]
         let words = question.split(whereSeparator: \.isWhitespace).map { $0.trimmingCharacters(in: .punctuationCharacters) }
         func isName(_ word: String) -> Bool {
-            word.first?.isUppercase == true && !stopWords.contains(ToolRouter.normalized(word))
+            word.first?.isUppercase == true && !stopWords.contains(ToolRouter.normalized(word)) && offices(in: word + " de ").isEmpty
         }
         var names: [String] = []
         var current: [String] = []
@@ -82,7 +82,7 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
             var pages: [Response.Page] = []
             if Self.years(in: question).isEmpty || Self.asksPopulation(question), let name = Self.name(in: question),
                let page = try await article(name, language: language),
-               Self.topics(of: question, title: page.title).isEmpty || !Self.passages(in: page.extract ?? "", question: question, title: page.title, limit: 1800).isEmpty {
+               !Self.offices(in: question).isEmpty || Self.topics(of: question, title: page.title).isEmpty || !Self.passages(in: page.extract ?? "", question: question, title: page.title, limit: 1800).isEmpty {
                 pages = [page]
             }
             if pages.isEmpty {
@@ -108,21 +108,30 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
     private func answer(_ pages: [Response.Page], question: String, language: String) async -> ToolResult {
         var text = "Wikipedia (\(language)) articles. Give the year of each figure. If the year the user asks for is not here, say so and use the nearest year."
         var urls: [URL] = []
+        var chart: String?
         for page in pages {
             guard let link = page.fullurl.flatMap(URL.init(string:)), link.scheme == "https", link.host()?.hasSuffix("wikipedia.org") == true,
                   let extract = page.extract, !extract.isEmpty else { continue }
             var block = "\(ToolHTTP.untrustedText(page.title, limit: 120))\n\(link.absoluteString)"
             var item: URL?
+            var hasFigures = false
             if urls.isEmpty {
                 if Self.asksPopulation(question), let id = page.pageprops?.wikibase_item, let figures = try? await population(of: id, question: question) {
-                    block += "\nPopulation by year (Wikidata): \(figures)"
+                    block += "\n" + Self.summary(of: figures, question: question)
+                    chart = Self.chart(of: figures, title: page.title)
+                    hasFigures = true
                     item = URL(string: "https://www.wikidata.org/wiki/\(id)")
+                }
+                if let id = page.pageprops?.wikibase_item, let holders = try? await holders(of: id, question: question, language: language), !holders.isEmpty {
+                    block += "\nWho holds the office now (Wikidata): \(holders.joined(separator: "; ")). Answer with the name."
+                    item = URL(string: "https://www.wikidata.org/wiki/\(id)")
+                    hasFigures = true
                 }
                 let intro = extract.components(separatedBy: "\n==").first ?? extract
                 let opening = String(intro.prefix(600))
                 let rest = String(extract.dropFirst(opening.count))
-                let passages = Self.passages(in: rest, question: question, title: page.title, limit: 2000)
-                block += "\n" + ToolHTTP.untrustedText(passages.isEmpty ? String(intro.prefix(2400)) : opening, limit: 2400)
+                let passages = hasFigures ? "" : Self.passages(in: rest, question: question, title: page.title, limit: 2000)
+                block += "\n" + ToolHTTP.untrustedText(passages.isEmpty && !hasFigures ? String(intro.prefix(2400)) : opening, limit: 2400)
                 if !passages.isEmpty { block += "\n" + ToolHTTP.untrustedText(passages, limit: 2000) }
             } else {
                 block += "\n" + ToolHTTP.untrustedText(extract, limit: 400)
@@ -135,7 +144,7 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
         guard !urls.isEmpty else {
             return ToolResult(text: "Wikipedia had no article for these words. Tell the user what remains unverified.", summary: String(localized: "No sources found"), ok: false)
         }
-        return ToolResult(text: text, summary: String(localized: "Found \(urls.count) open sources"), sources: urls)
+        return ToolResult(text: text, summary: String(localized: "Found \(urls.count) open sources"), sources: urls, chart: chart)
     }
 
     private static let textLimit = 3800
@@ -205,7 +214,7 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
         return page
     }
 
-    private func population(of item: String, question: String) async throws -> String? {
+    private func population(of item: String, question: String) async throws -> [Int: Int]? {
         let response: Claims = try await load(host: "www.wikidata.org", items: [
             "action": "wbgetclaims", "format": "json", "entity": item, "property": "P1082",
         ])
@@ -221,7 +230,73 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
             kept.formUnion(figures.keys.sorted { (abs($0 - year), $0) < (abs($1 - year), $1) }.prefix(2))
         }
         guard !kept.isEmpty else { return nil }
-        return kept.sorted().map { "\($0): \(figures[$0] ?? 0)" }.joined(separator: "; ")
+        return figures.filter { kept.contains($0.key) }
+    }
+
+    static func offices(in question: String) -> [(property: String, title: String)] {
+        guard years(in: question).isEmpty else { return [] }
+        let text = ToolRouter.normalized(question)
+        func has(_ pattern: String) -> Bool { text.range(of: #"\b(\#(pattern))"#, options: .regularExpression) != nil }
+        if has("ceo\\b|consejero delegado|director ejecutivo|conseller delegat") { return [("P169", "chief executive")] }
+        if has("entrenador|entrenadora|coach|head coach") { return [("P286", "head coach")] }
+        if has("alcald|batlle|mayor of") { return [("P6", "mayor or head of government")] }
+        if has("president|primer ministr|prime minister|head of state|rey de|reina de|king of|queen of|rei d|jefe de") {
+            return [("P35", "head of state"), ("P6", "head of government"), ("P488", "president or chair")]
+        }
+        return []
+    }
+
+    private func holders(of item: String, question: String, language: String) async throws -> [String] {
+        var found: [(title: String, person: String, since: String?)] = []
+        for office in Self.offices(in: question) where office.property != "P488" || found.isEmpty {
+            guard let response: Claims = try? await load(host: "www.wikidata.org", items: [
+                "action": "wbgetclaims", "format": "json", "entity": item, "property": office.property,
+            ]) else { continue }
+            let current = (response.claims?[office.property] ?? []).filter { $0.rank != "deprecated" && $0.qualifiers?["P582"] == nil }
+            let claim = current.first { $0.rank == "preferred" } ?? current.max { ($0.start ?? "") < ($1.start ?? "") }
+            guard let claim, let person = claim.mainsnak.datavalue?.value.id else { continue }
+            found.append((office.title, person, claim.start.map { String($0.dropFirst().prefix(4)) }))
+        }
+        guard !found.isEmpty else { return [] }
+        let labels: Entities = try await load(host: "www.wikidata.org", items: [
+            "action": "wbgetentities", "format": "json", "ids": Set(found.map(\.person)).sorted().joined(separator: "|"),
+            "props": "labels", "languages": "\(language)|en|mul",
+        ])
+        return found.compactMap { office in
+            guard let names = labels.entities?[office.person]?.labels, let name = (names[language] ?? names["en"] ?? names["mul"])?.value else { return nil }
+            return "\(office.title): \(ToolHTTP.untrustedText(name, limit: 80))" + (office.since.map { " (since \($0))" } ?? "")
+        }
+    }
+
+    static func summary(of figures: [Int: Int], question: String) -> String {
+        func line(_ year: Int) -> String { "\(year): \(grouped(figures[year] ?? 0))" }
+        let known = figures.keys.sorted()
+        guard let last = known.last else { return "" }
+        var lines = ["Exact population by year (Wikidata): " + known.map(line).joined(separator: "; ") + "."]
+        for year in years(in: question) where figures[year] == nil {
+            let near = [known.last { $0 < year }, known.first { $0 > year }].compactMap(\.self).map(line).joined(separator: " and ")
+            lines.append("There is no figure for \(year). The nearest years are \(near).")
+        }
+        lines.append("For now, use the latest figure: \(line(last)). Use these exact figures, not rounded ones. The app shows a chart of them, so do not write a chart or a table.")
+        return lines.joined(separator: "\n")
+    }
+
+    private static func grouped(_ value: Int) -> String {
+        value.formatted(.number.grouping(.automatic).locale(Locale(identifier: "fr_FR"))).map { $0.isNumber || $0 == "-" ? String($0) : " " }.joined()
+    }
+
+    static func chart(of figures: [Int: Int], title: String) -> String? {
+        guard figures.count > 1 else { return nil }
+        let years = figures.keys.sorted()
+        let body: [String: Any] = [
+            "type": "line",
+            "title": String(localized: "Population: \(String(title.prefix(80)))"),
+            "labels": years.map(String.init),
+            "series": [["name": String(title.prefix(60)), "values": years.map { figures[$0] ?? 0 }] as [String: Any]],
+            "note": "Wikidata",
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: body, options: [.sortedKeys, .withoutEscapingSlashes]) else { return nil }
+        return "```chart\n\(String(decoding: data, as: UTF8.self))\n```"
     }
 
     private func load<Value: Decodable>(host: String, items: KeyValuePairs<String, String>) async throws -> Value {
@@ -268,11 +343,23 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
         let query: Query?
     }
 
+    private struct Entities: Decodable {
+        struct Entity: Decodable {
+            let labels: [String: Label]?
+        }
+        struct Label: Decodable {
+            let value: String
+        }
+        let entities: [String: Entity]?
+    }
+
     private struct Claims: Decodable {
         struct Claim: Decodable {
             let mainsnak: Snak
             let qualifiers: [String: [Snak]]?
             let rank: String?
+
+            var start: String? { qualifiers?["P580"]?.first?.datavalue?.value.time }
         }
         struct Snak: Decodable {
             let datavalue: DataValue?
@@ -283,15 +370,17 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
         struct Value: Decodable {
             let amount: String?
             let time: String?
+            let id: String?
 
             init(from decoder: Decoder) throws {
                 let container = try? decoder.container(keyedBy: CodingKeys.self)
                 amount = try? container?.decodeIfPresent(String.self, forKey: .amount)
                 time = try? container?.decodeIfPresent(String.self, forKey: .time)
+                id = try? container?.decodeIfPresent(String.self, forKey: .id)
             }
 
             private enum CodingKeys: String, CodingKey {
-                case amount, time
+                case amount, time, id
             }
         }
         let claims: [String: [Claim]]?

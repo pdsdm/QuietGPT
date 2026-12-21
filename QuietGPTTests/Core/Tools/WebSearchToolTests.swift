@@ -113,7 +113,11 @@ struct WebSearchToolTests {
         var used = 0
         let outcome = await CoreMLTextEngine.runCalls([LFMToolCall(name: tool.name, arguments: ["query": question])], tools: [tool], context: context, used: &used, confirm: { _ in true }, onTool: nil)
         #expect(outcome.sources.map { $0.host() } == ["es.wikipedia.org", "www.wikidata.org"])
-        #expect(outcome.results.first?.contains("1999: 2125246; 2025: 2089752") == true)
+        #expect(outcome.results.first?.contains("1999: 2 125 246; 2025: 2 089 752.") == true)
+        #expect(outcome.results.first?.contains("There is no figure for 2002. The nearest years are 1999: 2 125 246 and 2025: 2 089 752.") == true)
+        let chart = WikipediaSearchTool.chart(of: [1999: 2125246, 2025: 2089752], title: "París") ?? ""
+        guard case .chart(let parsed)? = MarkdownBlocks.parse(chart).first?.kind else { Issue.record("No chart"); return }
+        #expect(parsed.series.first?.values == [2125246, 2089752])
         #expect(outcome.results.first?.contains("2 249 975") == true)
         #expect((outcome.results.first?.count ?? Int.max) <= 3800)
     }
@@ -128,6 +132,15 @@ struct WebSearchToolTests {
         }
         let result = await Self.run(tool, "Quién ganó el mundial de fútbol de 2022")
         #expect(result.results.first?.contains("Argentina ganó la final") == true)
+    }
+
+    @Test func findsTheOfficeInTheQuestion() {
+        #expect(WikipediaSearchTool.offices(in: "Quién es el presidente de Francia ahora").map(\.property) == ["P35", "P6", "P488"])
+        #expect(WikipediaSearchTool.offices(in: "Who is the CEO of Microsoft").map(\.property) == ["P169"])
+        #expect(WikipediaSearchTool.offices(in: "Quién era presidente de Francia en 1990").isEmpty)
+        #expect(WikipediaSearchTool.offices(in: "Cuántos habitantes tiene París").isEmpty)
+        #expect(WikipediaSearchTool.name(in: "Who is the CEO of Microsoft") == "Microsoft")
+        #expect(WikipediaSearchTool.name(in: "Quién es el Presidente de España") == "España")
     }
 
     @Test func wikipediaReportsItsLimit() async {
@@ -146,17 +159,22 @@ struct WebSearchToolTests {
         return (outcome.results, outcome.sources)
     }
 
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["LIVE_SEARCH"] == "1"), arguments: [
-        ("Cuántos habitantes tenía París en 2002 vs ahora", "2089752"),
+    @Test(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LIVE_SEARCH"] == "1"), arguments: [
+        ("Quién es el presidente de España", "head of government: Pedro Sánchez"),
+        ("Cuántos habitantes tenía París en 2002 vs ahora", "2 089 752"),
         ("Quién ganó el mundial de fútbol de 2022", "Argentina"),
         ("How tall is the Eiffel Tower", "330 metres"),
         ("Quin any es va fundar el Barça", "1899"),
         ("Cuándo murió Antoni Gaudí", "1926"),
         ("Who founded Wikipedia", "Jimmy Wales"),
+        ("Quién es el presidente de Francia ahora", "head of state: "),
+        ("Who is the CEO of Microsoft", "Satya Nadella"),
     ])
     func liveOpenSources(question: String, answer: String) async {
+        try? await Task.sleep(for: .seconds(20))
         let outcome = await Self.run(WikipediaSearchTool(), question)
         let text = outcome.results.first ?? ""
+        print("LIVE \(question) | \(text.components(separatedBy: "\n").first { $0.contains("(Wikidata)") } ?? "-")")
         #expect(text.contains(answer), "\(question): \(text)")
     }
 

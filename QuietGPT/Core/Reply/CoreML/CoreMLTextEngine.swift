@@ -229,7 +229,7 @@ final class CoreMLTextEngine: TextEngine {
         let direct = options.directSearch.flatMap { query in
             tools.contains { WebSearchTool.searchNames.contains($0.name) } ? String(query.trimmingCharacters(in: .whitespacesAndNewlines).prefix(400)) : nil
         }
-        let system = LFMPrompt.addingLocalDocuments(options.localDocuments, to: LFMPrompt.toolSystem(tools: tools, prompt: prompt, now: context.now, calendar: context.calendar, searched: direct != nil))
+        let system = LFMPrompt.addingLocalDocuments(options.localDocuments, to: LFMPrompt.toolSystem(tools: direct == nil ? tools : tools.filter { !WebSearchTool.searchNames.contains($0.name) }, prompt: prompt, now: context.now, calendar: context.calendar, searched: direct != nil))
         let recent = Self.toolHistory(history, limit: Self.historyLimit(for: tools))
         let maxTokens = tools.contains { $0.tier == .internet } ? LFMPrompt.detailedTokens : LFMPrompt.thinkingTokens
         let cancelled = OSAllocatedUnfairLock(initialState: false)
@@ -245,9 +245,10 @@ final class CoreMLTextEngine: TextEngine {
                 var acted = false
                 var sources: [URL] = []
                 var final: String?
-                var callable = tools
+                let callable = direct == nil ? tools : tools.filter { !WebSearchTool.searchNames.contains($0.name) }
                 let searchTools = direct == nil ? [] : WebSearchTool.searchNames.compactMap { name in tools.first { $0.name == name } }
-                var searched: (call: String, text: String)?
+                var searched: String?
+                var chart: String?
                 for tool in searchTools {
                     guard let direct else { break }
                     let query = [WebSearchTool.toolName, WikipediaSearchTool.toolName].contains(tool.name) ? direct : WebSearchTool.query(for: direct, now: context.now)
@@ -258,14 +259,14 @@ final class CoreMLTextEngine: TextEngine {
                     }
                     onTool?(ToolActivity(tool: tool.name, summary: result.summary, ok: result.ok))
                     used = 1
-                    searched = ("</think><tool_call>\n<function=\(tool.name)>\n<parameter=query>\n\(query)\n</parameter>\n</function>\n</tool_call>", result.text)
+                    searched = result.text
+                    chart = result.chart
                     guard result.ok else { continue }
                     sources = result.sources.isEmpty ? WebSearchTool.links(in: result.text) : result.sources
-                    callable = tools.filter { !WebSearchTool.searchNames.contains($0.name) }
                     break
                 }
                 if let searched {
-                    full += searched.call + LFMPrompt.toolResults([searched.text], thinking: true)
+                    full = LFMPrompt.text(system: system, history: recent, prompt: LFMPrompt.webPrompt(prompt, results: searched), thinking: true)
                 }
                 do {
                     for round in 0..<Self.toolRounds {
@@ -299,7 +300,7 @@ final class CoreMLTextEngine: TextEngine {
                                 : String(localized: "Web search cancelled.")
                             break
                         }
-                        let results = outcome.results
+                        let results = direct != nil && callable.isEmpty ? calls.map { _ in "Do not call tools. Write the answer now from the web results." } : outcome.results
                         next = LFMPrompt.toolResults(results, thinking: true)
                         full += raw + next
                     }
@@ -311,7 +312,7 @@ final class CoreMLTextEngine: TextEngine {
                 }
                 let answer = final ?? String(localized: "I could not finish this in a few steps. Try a simpler request.")
                 let checked = ToolGuard.checked(answer, acted: acted)
-                continuation.yield(Self.answerWithSources(checked, sources: sources))
+                continuation.yield(Self.answerWithSources(direct == nil ? checked : Self.adding(chart, to: checked), sources: sources))
                 continuation.finish()
             }
             continuation.onTermination = { _ in
@@ -365,6 +366,11 @@ final class CoreMLTextEngine: TextEngine {
             sources += result.sources
         }
         return (results, acted, sources, declinedInternet)
+    }
+
+    static func adding(_ chart: String?, to answer: String) -> String {
+        guard !answer.contains("```chart"), let chart = chart ?? ChatChart.block(fromTableIn: answer) else { return answer }
+        return answer + "\n\n" + chart
     }
 
     static func answerWithSources(_ answer: String, sources: [URL]) -> String {

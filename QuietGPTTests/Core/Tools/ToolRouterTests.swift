@@ -33,4 +33,23 @@ struct ToolRouterTests {
     func keepsChatWithoutTools(_ prompt: String) {
         #expect(!ToolRouter.needsTools(prompt))
     }
+
+    private func names(_ prompt: String) -> Set<String> {
+        Set(ToolRouter.tools(for: prompt).map(\.name))
+    }
+
+    @Test func picksPhoneToolGroups() {
+        #expect(names("What do I have tomorrow?").contains("calendar_list_events"))
+        #expect(names("¿Qué tengo el viernes?").contains("calendar_list_events"))
+        #expect(names("Am I free on Monday afternoon?").contains("calendar_free_slots"))
+        #expect(names("Move my dentist appointment to Tuesday at 10").contains("calendar_move_event"))
+        #expect(names("Cancel the padel on Saturday").contains("calendar_delete_event"))
+        #expect(names("Remind me to call mum tomorrow at 9").contains("reminders_create"))
+        #expect(names("What are my reminders?").contains("reminders_list"))
+        #expect(names("Pon una alarma a las 7").contains("alarm_set"))
+        #expect(names("Set a timer for 10 minutes").contains("timer_start"))
+        #expect(names("What is Marc's phone number?").contains("contacts_find"))
+        #expect(!names("Remind me to call mum tomorrow at 9").contains("alarm_set"))
+        #expect(!names("What is 15% of 80?").contains("calendar_list_events"))
+    }
 }

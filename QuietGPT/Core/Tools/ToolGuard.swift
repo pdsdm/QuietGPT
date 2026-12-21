@@ -7,7 +7,7 @@ nonisolated enum ToolGuard {
     )
 
     static var honest: String {
-        String(localized: "I can't do that from here yet. In a chat, QuietGPT can work out dates, times, sums and units, but it can't change your calendar, reminders, alarms or messages.")
+        String(localized: "I did not do that, so nothing changed. QuietGPT changes your calendar, reminders and alarms only after you tap Allow, and it can't send messages or make calls yet.")
     }
 
     static func claimsAction(_ text: String) -> Bool {

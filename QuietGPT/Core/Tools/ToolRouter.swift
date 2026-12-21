@@ -29,6 +29,26 @@ nonisolated enum ToolRouter {
         #"\b(spent|gastado|gastat|from my calendar|del calendario|del calendari)\b"#,
     ].compactMap { try? NSRegularExpression(pattern: $0, options: [.caseInsensitive]) }
 
+    private static let phone: [NSRegularExpression] = [
+        #"\b(what do i have|what have i got|do i have (anything|any|a|an|plans|meetings|something)|am i (free|busy)|what s on|que tengo|tengo algo|tengo (alguna|algun)|estoy (libre|ocupad)|que tinc|tinc (algo|alguna|algun|res)|estic (lliure|ocupat))\b"#,
+        #"\b(free (time|slot|slots|hour|hours|afternoon|morning)|hueco|rato libre|hora libre|tarde libre|forat|estona lliure|hora lliure)\b"#,
+        #"\b(my|mis|mi|el meu|els meus|les meves|la meva) (day|week|agenda|schedule|meetings|appointments|events|alarms|dia|semana|agenda|reuniones|citas|eventos|alarmas|setmana|reunions|cites|esdeveniments|alarmes)\b"#,
+        #"\b(add|put|create|schedule|move|reschedule|push|cancel|delete|remove|clear|mark|complete|tick off)\b.*\b(event|events|meeting|appointment|dentist|doctor|dinner|lunch|reminder|reminders|alarm|timer|calendar)\b"#,
+        #"\b(anade|anademe|agrega|pon|ponme|crea|mueve|cambia|pasa|cancela|borra|elimina|quita|marca|afegeix|posa|posam|mou|canvia|passa|anul la|esborra|treu)\b.*\b(evento|reunion|cita|recordatorio|alarma|temporizador|calendario|dentista|medico|cena|comida|esdeveniment|reunio|recordatori|temporitzador|calendari|metge|sopar|dinar)\b"#,
+        #"\b(phone number|number for|number of|contact for|telefono de|numero de|contacto de|telefon de|contacte de)\b"#,
+        #"\b(wake me|alarm at|alarm for|timer|alarma a las|alarma para|temporizador|despiertame|alarma a les|temporitzador|desperta m)\b"#,
+        #"\b(plan my|organize my|organise my|planifica|organiza|organitza)\b"#,
+    ].compactMap { try? NSRegularExpression(pattern: $0, options: [.caseInsensitive]) }
+
+    private static func group(_ pattern: String) -> NSRegularExpression? {
+        try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
+    }
+
+    private static let calendarWords = group(#"\b(calendar|agenda|schedule|event|events|meeting|meetings|appointment|appointments|free|busy|what do i have|do i have|what have i got|what s on|my day|my week|plan|book|move|reschedule|push|cancel|delete|remove|dentist|doctor|dinner|lunch|calendario|evento|eventos|reunion|reuniones|cita|citas|libre|ocupad|que tengo|tengo|hueco|reserva|mueve|cambia|cancela|borra|elimina|quita|anul|esborra|treu|planifica|organiza|dentista|medico|cena|comida|calendari|esdeveniment|reunio|reunions|cites|lliure|ocupat|que tinc|tinc|forat|mou|canvia|organitza|metge|sopar|dinar)"#)
+    private static let reminderWords = group(#"\b(remind(?! me\W*(what|of|who|how|where|which|why))|reminder|reminders|to do|todo|task|tasks|recuerda|recordatorio|recordatorios|pendiente|pendientes|tarea|tareas|recorda|recordatori|recordatoris|tasca|tasques)"#)
+    private static let alarmWords = group(#"\b(alarm|alarms|wake|timer|alarma|alarmas|despiert|temporizador|alarmes|desperta|temporitzador)"#)
+    private static let contactWords = group(#"\b(contact|contacts|phone number|number for|number of|telefono|numero de|contacto|contacte|telefon)"#)
+
     private static let writing = try? NSRegularExpression(pattern: #"\b(write|rewrite|draft|shorten|polish|translate|make this|make it|escribe|escribeme|escribele|redacta|reescribe|traduce|acorta|escriu|reescriu|tradueix)\b"#, options: [.caseInsensitive])
 
     static func normalized(_ prompt: String) -> String {
@@ -40,10 +60,19 @@ nonisolated enum ToolRouter {
         let text = normalized(prompt)
         let range = NSRange(text.startIndex..., in: text)
         guard writing?.firstMatch(in: text, range: range) == nil else { return false }
-        return (patterns + actions).contains { $0.firstMatch(in: text, range: range) != nil }
+        return (patterns + actions + phone).contains { $0.firstMatch(in: text, range: range) != nil }
     }
 
     static func tools(for prompt: String) -> [any AssistantTool] {
-        needsTools(prompt) ? HelperTools.all : []
+        guard needsTools(prompt) else { return [] }
+        let text = normalized(prompt)
+        let range = NSRange(text.startIndex..., in: text)
+        func has(_ regex: NSRegularExpression?) -> Bool { regex?.firstMatch(in: text, range: range) != nil }
+        var tools = HelperTools.all
+        if has(calendarWords) { tools += PhoneTools.calendarRead + PhoneTools.calendarChange }
+        if has(reminderWords) { tools += PhoneTools.reminders }
+        if has(alarmWords) { tools += PhoneTools.alarms }
+        if has(contactWords) { tools += PhoneTools.contacts }
+        return tools
     }
 }

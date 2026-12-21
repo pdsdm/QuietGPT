@@ -33,7 +33,11 @@ nonisolated struct Integration: Codable, Equatable, Identifiable, Sendable {
 
     var connection: MCPConnection? {
         if kind == .savedBridge { return MCPConnection.read() }
-        guard kind == .mcp, let endpoint else { return nil }
+        guard kind == .mcp, var endpoint else { return nil }
+        if id == Self.exa.id, let key = ExaKey.read(), var parts = URLComponents(url: endpoint, resolvingAgainstBaseURL: false) {
+            parts.queryItems = [URLQueryItem(name: "exaApiKey", value: key)]
+            endpoint = parts.url ?? endpoint
+        }
         return MCPConnection(endpoint: endpoint, token: nil, allowedTools: id == "exa" ? ["web_search_exa", "web_search"] : [])
     }
 

@@ -266,7 +266,9 @@ nonisolated struct MCPTool: AssistantTool {
         return .proposal(proposal) {
             do {
                 let result = try await connector.call(remoteName, arguments: arguments, parameters: parameters)
-                return ToolResult(text: result.text, summary: result.ok ? remoteName : String(localized: "Connected tool failed"), ok: result.ok, performedAction: result.ok && writes)
+                let limited = !result.ok && result.text.localizedCaseInsensitiveContains("rate limit")
+                let summary = result.ok ? remoteName : limited ? String(localized: "Search limit reached") : String(localized: "Connected tool failed")
+                return ToolResult(text: result.text, summary: summary, ok: result.ok, performedAction: result.ok && writes)
             } catch {
                 return ToolResult(text: error.localizedDescription, summary: String(localized: "Connected tool failed"), ok: false)
             }

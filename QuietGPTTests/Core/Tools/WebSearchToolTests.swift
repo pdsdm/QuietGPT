@@ -87,6 +87,23 @@ struct WebSearchToolTests {
         #expect(WebSearchTool.arguments(query: "Paris", for: []) == ["query": "Paris"])
     }
 
+    @Test func wikipediaSearchesKeyWords() async {
+        #expect(WikipediaSearchTool.keywords(in: "Cuántos habitantes tenía París en 2002 vs ahora") == "habitantes París")
+        #expect(WikipediaSearchTool.language(of: "Cuántos habitantes tenía París en 2002 vs ahora") == "es")
+        let tool = WikipediaSearchTool { request in
+            #expect(request.url?.host() == "es.wikipedia.org")
+            #expect(request.url?.query()?.contains("gsrsearch=habitantes%20Par%C3%ADs") == true)
+            let json = #"{"query":{"pages":[{"title":"París","index":1,"extract":"París tiene 2 048 472 habitantes (2023).","fullurl":"https://es.wikipedia.org/wiki/Par%C3%ADs"}]}}"#
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(json.utf8), response)
+        }
+        let context = ToolContext(now: Self.date(2026, 12, 21), calendar: .current, data: MockPhoneData(.init()))
+        var used = 0
+        let outcome = await CoreMLTextEngine.runCalls([LFMToolCall(name: tool.name, arguments: ["query": "Cuántos habitantes tenía París en 2002 vs ahora"])], tools: [tool], context: context, used: &used, confirm: { _ in true }, onTool: nil)
+        #expect(outcome.sources.map(\.host) == ["es.wikipedia.org"])
+        #expect(outcome.results.first?.contains("2 048 472") == true)
+    }
+
     private static func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt

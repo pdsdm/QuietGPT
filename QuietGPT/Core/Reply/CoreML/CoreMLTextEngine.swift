@@ -246,7 +246,10 @@ final class CoreMLTextEngine: TextEngine {
                 var sources: [URL] = []
                 var final: String?
                 var callable = tools
-                if let direct, let tool = WebSearchTool.searchNames.lazy.compactMap({ name in tools.first { $0.name == name } }).first {
+                let searchTools = direct == nil ? [] : WebSearchTool.searchNames.compactMap { name in tools.first { $0.name == name } }
+                var searched: (call: String, text: String)?
+                for tool in searchTools {
+                    guard let direct else { break }
                     let query = tool.name == WebSearchTool.toolName ? direct : WebSearchTool.query(for: direct, now: context.now)
                     let result: ToolResult
                     switch await tool.step(WebSearchTool.arguments(query: query, for: tool.parameters), context: context) {
@@ -254,11 +257,15 @@ final class CoreMLTextEngine: TextEngine {
                     case .proposal(_, let apply): result = await apply()
                     }
                     onTool?(ToolActivity(tool: tool.name, summary: result.summary, ok: result.ok))
-                    sources = result.sources.isEmpty && result.ok ? WebSearchTool.links(in: result.text) : result.sources
-                    if result.ok { callable = tools.filter { !WebSearchTool.searchNames.contains($0.name) } }
                     used = 1
-                    full += "</think><tool_call>\n<function=\(tool.name)>\n<parameter=query>\n\(query)\n</parameter>\n</function>\n</tool_call>"
-                        + LFMPrompt.toolResults([result.text], thinking: true)
+                    searched = ("</think><tool_call>\n<function=\(tool.name)>\n<parameter=query>\n\(query)\n</parameter>\n</function>\n</tool_call>", result.text)
+                    guard result.ok else { continue }
+                    sources = result.sources.isEmpty ? WebSearchTool.links(in: result.text) : result.sources
+                    callable = tools.filter { !WebSearchTool.searchNames.contains($0.name) }
+                    break
+                }
+                if let searched {
+                    full += searched.call + LFMPrompt.toolResults([searched.text], thinking: true)
                 }
                 do {
                     for round in 0..<Self.toolRounds {

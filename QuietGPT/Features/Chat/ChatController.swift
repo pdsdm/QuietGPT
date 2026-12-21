@@ -109,8 +109,9 @@ final class ChatController {
             } else if connector == nil, !readLibrary, mentionedFiles.isEmpty {
                 options.tools = ToolRouter.tools(for: prompt)
             }
-            if choice?.id == Integration.exa.id {
+            if choice?.id == Integration.exa.id || (choice == nil && searchKey != nil) {
                 options.directSearch = prompt
+                options.tools.append(WikipediaSearchTool())
             }
             if !library.files.isEmpty, readLibrary || !mentionedFiles.isEmpty {
                 options.tools.append(LibraryReadTool(files: library.files))
@@ -145,7 +146,13 @@ final class ChatController {
             }
             do {
                 var requestOptions = options
-                if let connector { requestOptions.tools += try await connector.tools() }
+                if let connector {
+                    if requestOptions.directSearch != nil {
+                        requestOptions.tools += (try? await connector.tools()) ?? []
+                    } else {
+                        requestOptions.tools += try await connector.tools()
+                    }
+                }
                 try Task.checkCancellation()
                 let stream = engine.reply(to: prompt, in: conversation.id, history: history, options: requestOptions)
                 for try await text in stream {

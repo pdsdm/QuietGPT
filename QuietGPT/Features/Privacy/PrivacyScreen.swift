@@ -347,6 +347,7 @@ struct PrivacyScreen: View {
         StyleStore.reset()
         UserDefaults.standard.removeObject(forKey: SettingsKey.agentOnline)
         WebSearchKey.remove()
+        ExaKey.remove()
         MCPConnection.remove()
         MCPSignIn.removeAll()
         InstalledIntegrations.shared.removeAll()

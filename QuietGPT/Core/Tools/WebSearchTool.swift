@@ -10,6 +10,15 @@ nonisolated enum WebSearchKey {
     static func remove() -> Bool { credential.remove() }
 }
 
+nonisolated enum ExaKey {
+    private static let credential = ToolCredential(service: "web-search", account: "exa")
+
+    static func read() -> String? { credential.read() }
+    static func save(_ value: String) -> Bool { credential.save(value) }
+    @discardableResult
+    static func remove() -> Bool { credential.remove() }
+}
+
 nonisolated struct ToolCredential {
     let service: String
     let account: String
@@ -66,7 +75,7 @@ nonisolated struct ToolCredential {
 
 nonisolated struct WebSearchTool: AssistantTool {
     static let toolName = "web_search"
-    static let searchNames = [toolName, "mcp_web_search_exa", "mcp_web_search"]
+    static let searchNames = [toolName, "mcp_web_search_exa", "mcp_web_search", WikipediaSearchTool.toolName]
 
     static func arguments(query: String, for parameters: [ToolParameter]) -> [String: String] {
         var arguments = ["query": query]

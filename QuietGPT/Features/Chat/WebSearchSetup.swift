@@ -5,13 +5,21 @@ struct WebSearchSetup: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var key = ""
+    @State private var exaKey = ""
     @State private var hasKey = false
+    @State private var hasExaKey = false
     @State private var saveFailed = false
 
     private var trimmed: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    private var validKey: Bool {
-        !trimmed.isEmpty && trimmed.utf8.count <= 256 && trimmed.utf8.allSatisfy { (33...126).contains($0) }
+    private var trimmedExa: String { exaKey.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private func valid(_ text: String) -> Bool {
+        !text.isEmpty && text.utf8.count <= 256 && text.utf8.allSatisfy { (33...126).contains($0) }
+    }
+
+    private var canSave: Bool {
+        (trimmed.isEmpty || valid(trimmed)) && (trimmedExa.isEmpty || valid(trimmedExa)) && !(trimmed.isEmpty && trimmedExa.isEmpty)
     }
 
     var body: some View {
@@ -23,7 +31,24 @@ struct WebSearchSetup: View {
                         .autocorrectionDisabled()
                     Link("Get an API key from Brave", destination: URL(string: "https://api-dashboard.search.brave.com/")!)
                 } footer: {
-                    Text("Each search shows the query before sending it to Brave. The answer is generated on this iPhone.")
+                    Text("With a Brave key, QuietGPT sends your question to Brave Search. The answer is generated on this iPhone.")
+                }
+                Section {
+                    SecureField("Exa API key", text: $exaKey)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Link("Get a free API key from Exa", destination: URL(string: "https://dashboard.exa.ai/api-keys")!)
+                    if hasExaKey {
+                        Button("Remove Exa key", role: .destructive) {
+                            guard ExaKey.remove() else {
+                                saveFailed = true
+                                return
+                            }
+                            hasExaKey = false
+                        }
+                    }
+                } footer: {
+                    Text("Without a Brave key, QuietGPT searches with Exa. Exa's shared free use has a limit. A free Exa key gives you your own limit. If Exa can't answer, QuietGPT searches Wikipedia.")
                 }
                 if hasKey {
                     Button("Remove search key", role: .destructive) {
@@ -44,20 +69,27 @@ struct WebSearchSetup: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        guard WebSearchKey.save(trimmed) else {
+                        if !trimmed.isEmpty, !WebSearchKey.save(trimmed) {
                             saveFailed = true
                             return
                         }
-                        onChange(true)
+                        if !trimmedExa.isEmpty, !ExaKey.save(trimmedExa) {
+                            saveFailed = true
+                            return
+                        }
+                        onChange(!trimmed.isEmpty || hasKey)
                         dismiss()
                     }
-                    .disabled(!validKey)
+                    .disabled(!canSave)
                 }
             }
             .alert("Could not update the search key", isPresented: $saveFailed) {
                 Button("OK", role: .cancel) {}
             }
-            .task { hasKey = WebSearchKey.read() != nil }
+            .task {
+                hasKey = WebSearchKey.read() != nil
+                hasExaKey = ExaKey.read() != nil
+            }
         }
     }
 }

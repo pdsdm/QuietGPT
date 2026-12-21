@@ -109,6 +109,9 @@ final class ChatController {
             } else if connector == nil, !readLibrary, mentionedFiles.isEmpty {
                 options.tools = ToolRouter.tools(for: prompt)
             }
+            if choice?.id == Integration.exa.id {
+                options.directSearch = prompt
+            }
             if !library.files.isEmpty, readLibrary || !mentionedFiles.isEmpty {
                 options.tools.append(LibraryReadTool(files: library.files))
             }
@@ -183,10 +186,8 @@ final class ChatController {
         pending?.resume(returning: allowed)
     }
 
-    nonisolated static let searchTools: Set<String> = [WebSearchTool.toolName, "mcp_web_search_exa", "mcp_web_search"]
-
     nonisolated static func isSearch(_ proposals: [ToolProposal]) -> Bool {
-        !proposals.isEmpty && proposals.allSatisfy { searchTools.contains($0.tool) }
+        !proposals.isEmpty && proposals.allSatisfy { WebSearchTool.searchNames.contains($0.tool) }
     }
 
     private func ask(_ proposals: [ToolProposal], token: UUID) async -> Bool {

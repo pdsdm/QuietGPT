@@ -270,10 +270,10 @@ nonisolated extension LFMPrompt {
             phone.append("- If the user gave no time and no part of the day for a new event or an alarm, ask for the time and do not call the tool yet. For a part of the day such as morning or evening, or when the user asks you to plan, choose a free time in it. A reminder can have no date or time: then add it without them.")
             phone.append("- If a person, an event or a reminder matches more than one, ask the user which one, and do not act yet.")
         }
-        let webSearch = names.contains(WebSearchTool.toolName)
-        let connected = tools.contains { $0 is MCPTool || $0 is PublicLookupTool }
+        let webSearch = WebSearchTool.searchNames.contains { names.contains($0) }
+        let connected = tools.contains { ($0 is MCPTool && !WebSearchTool.searchNames.contains($0.name)) || $0 is PublicLookupTool }
         if webSearch, searched {
-            phone.append("- The app already searched the web with the user's message. Answer from those excerpts only. Prefer the most recent figure, with its year and source name. If the question compares a past value with now, give both values, the change and a bar chart. State when a source is inconclusive. The app adds source links. Call web_search again only if the excerpts have no usable sources.")
+            phone.append("- The app already searched the web with the user's message. Answer from those excerpts only. Prefer the most recent figure, with its year and source name. If the question compares a past value with now, give both values, the change and a bar chart. State when a source is inconclusive. The app adds source links. Do not search again.")
         } else if webSearch {
             phone.append("- Use web_search before answering this request. The app asks the user to approve the exact public query. Use only its excerpts to verify current facts, state when a source is inconclusive, and attribute claims by source name. The app adds source links. Keep personal details and chat history out of the query. If the first query has no usable sources, try different public terms.")
         }

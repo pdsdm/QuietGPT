@@ -227,7 +227,7 @@ final class CoreMLTextEngine: TextEngine {
         let confirm = options.confirm
         let context = ToolContext(now: options.now ?? .now, calendar: .current, data: options.data ?? LivePhoneData.shared)
         let direct = options.directSearch.flatMap { query in
-            tools.contains { $0.name == WebSearchTool.toolName } ? String(query.trimmingCharacters(in: .whitespacesAndNewlines).prefix(400)) : nil
+            tools.contains { WebSearchTool.searchNames.contains($0.name) } ? String(query.trimmingCharacters(in: .whitespacesAndNewlines).prefix(400)) : nil
         }
         let system = LFMPrompt.addingLocalDocuments(options.localDocuments, to: LFMPrompt.toolSystem(tools: tools, prompt: prompt, now: context.now, calendar: context.calendar, searched: direct != nil))
         let recent = Self.toolHistory(history, limit: Self.historyLimit(for: tools))
@@ -245,16 +245,19 @@ final class CoreMLTextEngine: TextEngine {
                 var acted = false
                 var sources: [URL] = []
                 var final: String?
-                if let direct, let tool = tools.first(where: { $0.name == WebSearchTool.toolName }) {
+                var callable = tools
+                if let direct, let tool = WebSearchTool.searchNames.lazy.compactMap({ name in tools.first { $0.name == name } }).first {
+                    let query = tool.name == WebSearchTool.toolName ? direct : WebSearchTool.query(for: direct, now: context.now)
                     let result: ToolResult
-                    switch await tool.step(["query": direct], context: context) {
+                    switch await tool.step(WebSearchTool.arguments(query: query, for: tool.parameters), context: context) {
                     case .result(let value): result = value
                     case .proposal(_, let apply): result = await apply()
                     }
                     onTool?(ToolActivity(tool: tool.name, summary: result.summary, ok: result.ok))
-                    sources = result.sources
+                    sources = result.sources.isEmpty && result.ok ? WebSearchTool.links(in: result.text) : result.sources
+                    if result.ok { callable = tools.filter { !WebSearchTool.searchNames.contains($0.name) } }
                     used = 1
-                    full += "</think><tool_call>\n<function=\(tool.name)>\n<parameter=query>\n\(direct)\n</parameter>\n</function>\n</tool_call>"
+                    full += "</think><tool_call>\n<function=\(tool.name)>\n<parameter=query>\n\(query)\n</parameter>\n</function>\n</tool_call>"
                         + LFMPrompt.toolResults([result.text], thinking: true)
                 }
                 do {
@@ -278,7 +281,7 @@ final class CoreMLTextEngine: TextEngine {
                             final = LFMPrompt.clean(raw, thinking: true, final: true, prompt: prompt)
                             break
                         }
-                        let outcome = await Self.runCalls(calls, tools: tools, context: context, used: &used, confirm: confirm, onTool: onTool)
+                        let outcome = await Self.runCalls(calls, tools: callable, context: context, used: &used, confirm: confirm, onTool: onTool)
                         if outcome.acted { acted = true }
                         for url in outcome.sources where !sources.contains(url) {
                             sources.append(url)

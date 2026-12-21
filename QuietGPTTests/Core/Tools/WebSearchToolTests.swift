@@ -74,6 +74,19 @@ struct WebSearchToolTests {
         #expect(approved.sources.count < 5)
     }
 
+    @Test func fillsTheSearchObjectiveForExa() {
+        let parameters = [
+            ToolParameter(name: "query", type: "string", description: "Query"),
+            ToolParameter(name: "objective", type: "string", description: "Goal"),
+            ToolParameter(name: "numResults", type: "number", description: "Count", required: false),
+        ]
+        let arguments = WebSearchTool.arguments(query: "Paris", for: parameters)
+        #expect(arguments["query"] == "Paris")
+        #expect(arguments["objective"]?.isEmpty == false)
+        #expect(arguments["numResults"] == "5")
+        #expect(WebSearchTool.arguments(query: "Paris", for: []) == ["query": "Paris"])
+    }
+
     private static func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt

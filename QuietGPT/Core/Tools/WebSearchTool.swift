@@ -66,6 +66,30 @@ nonisolated struct ToolCredential {
 
 nonisolated struct WebSearchTool: AssistantTool {
     static let toolName = "web_search"
+    static let searchNames = [toolName, "mcp_web_search_exa", "mcp_web_search"]
+
+    static func arguments(query: String, for parameters: [ToolParameter]) -> [String: String] {
+        var arguments = ["query": query]
+        let names = Set(parameters.map(\.name))
+        if names.contains("objective") {
+            arguments["objective"] = "Find the facts and figures that answer this question. Prefer the most recent figures and official sources, and give their year."
+        }
+        if names.contains("numResults") {
+            arguments["numResults"] = String(sourceLimit)
+        }
+        return arguments
+    }
+
+    static func links(in text: String, limit: Int = 5) -> [URL] {
+        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return [] }
+        var urls: [URL] = []
+        for match in detector.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+            guard let url = match.url, url.scheme == "https", url.host() != nil, url.user == nil, url.password == nil, !urls.contains(url) else { continue }
+            urls.append(url)
+            if urls.count == limit { break }
+        }
+        return urls
+    }
     let name = Self.toolName
     let description = "Search public web sources for this request. Send a concise public query or the public URL the user wants researched. Returns source links and relevant excerpts."
     let parameters = [ToolParameter(name: "query", type: "string", description: "Public search terms or URL. Omit private information, conversation history and credentials.")]
@@ -163,7 +187,7 @@ nonisolated struct WebSearchTool: AssistantTool {
         }
     }
 
-    private static let sourceLimit = 5
+    static let sourceLimit = 5
     private static let snippetLimit = 3
     private static let snippetCharacters = 500
     private static let textLimit = 3800

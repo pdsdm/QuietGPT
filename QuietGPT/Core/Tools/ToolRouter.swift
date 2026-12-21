@@ -70,11 +70,13 @@ nonisolated enum ToolRouter {
         let text = normalized(prompt)
         let range = NSRange(text.startIndex..., in: text)
         func has(_ regex: NSRegularExpression?) -> Bool { regex?.firstMatch(in: text, range: range) != nil }
-        var tools = HelperTools.all
-        if has(calendarWords) { tools += PhoneTools.calendarRead + PhoneTools.calendarChange }
-        if has(reminderWords) { tools += PhoneTools.reminders }
-        if has(alarmWords) { tools += PhoneTools.alarms }
-        if has(contactWords) { tools += PhoneTools.contacts }
-        return tools
+        var phone: [any AssistantTool] = []
+        if has(calendarWords) { phone += PhoneTools.calendarRead + PhoneTools.calendarChange }
+        if has(reminderWords) { phone += PhoneTools.reminders }
+        if has(alarmWords) { phone += PhoneTools.alarms }
+        if has(contactWords) { phone += PhoneTools.contacts }
+        guard !phone.isEmpty else { return HelperTools.all }
+        let math = patterns.dropFirst(5).contains { $0.firstMatch(in: text, range: range) != nil }
+        return (math ? HelperTools.all : HelperTools.dates) + phone
     }
 }

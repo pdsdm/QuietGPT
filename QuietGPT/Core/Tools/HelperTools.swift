@@ -295,4 +295,5 @@ nonisolated struct Arithmetic {
 
 nonisolated enum HelperTools {
     static let all: [any AssistantTool] = [DateResolveTool(), ClockAddTool(), DaysBetweenTool(), CalculatorTool(), UnitTool(), CurrentTimeTool()]
+    static let dates: [any AssistantTool] = [DateResolveTool(), ClockAddTool()]
 }

@@ -178,7 +178,7 @@ nonisolated struct FindEventTool: AssistantTool {
 
 nonisolated struct CreateEventTool: AssistantTool {
     let name = "calendar_create_event"
-    let description = "Create a calendar event. The user sees a card and must allow it."
+    let description = "Create a calendar event."
     let parameters = [
         ToolParameter(name: "title", type: "string", description: "Short title"),
         ToolParameter(name: "date", type: "string", description: "Day as YYYY-MM-DD"),
@@ -216,7 +216,7 @@ nonisolated struct CreateEventTool: AssistantTool {
 
 nonisolated struct MoveEventTool: AssistantTool {
     let name = "calendar_move_event"
-    let description = "Move a calendar event to a new day or time. It keeps the same length, and the same time when new_time is left out. The user sees a card and must allow it."
+    let description = "Move a calendar event to a new day or time. It keeps the same length, and the same time when new_time is left out."
     let parameters = [
         ToolParameter(name: "title", type: "string", description: "Words in the event title"),
         ToolParameter(name: "date", type: "string", description: "Day of the event now as YYYY-MM-DD", required: false),
@@ -262,7 +262,7 @@ nonisolated struct MoveEventTool: AssistantTool {
 
 nonisolated struct DeleteEventTool: AssistantTool {
     let name = "calendar_delete_event"
-    let description = "Delete or cancel a calendar event. The user sees a card and must allow it."
+    let description = "Delete or cancel a calendar event."
     let parameters = [
         ToolParameter(name: "title", type: "string", description: "Words in the event title"),
         ToolParameter(name: "date", type: "string", description: "Day of the event as YYYY-MM-DD", required: false),
@@ -310,7 +310,7 @@ nonisolated struct RemindersListTool: AssistantTool {
 
 nonisolated struct ReminderCreateTool: AssistantTool {
     let name = "reminders_create"
-    let description = "Create a reminder. The user sees a card and must allow it."
+    let description = "Create a reminder."
     let parameters = [
         ToolParameter(name: "text", type: "string", description: "What to remember"),
         ToolParameter(name: "date", type: "string", description: "Day as YYYY-MM-DD", required: false),
@@ -353,7 +353,7 @@ nonisolated struct ReminderCreateTool: AssistantTool {
 
 nonisolated struct ReminderCompleteTool: AssistantTool {
     let name = "reminders_complete"
-    let description = "Mark an open reminder as done. The user sees a card and must allow it."
+    let description = "Mark an open reminder as done."
     let parameters = [ToolParameter(name: "text", type: "string", description: "Words in the reminder")]
     let tier = ToolTier.change
 
@@ -404,7 +404,7 @@ nonisolated struct ContactsFindTool: AssistantTool {
 
 nonisolated struct AlarmTool: AssistantTool {
     let name = "alarm_set"
-    let description = "Set an alarm at a time. The user sees a card and must allow it."
+    let description = "Set an alarm at a time."
     let parameters = [
         ToolParameter(name: "time", type: "string", description: "Time as HH:MM, 24 hours"),
         ToolParameter(name: "date", type: "string", description: "Day as YYYY-MM-DD. Leave out for the next time it comes", required: false),
@@ -440,7 +440,7 @@ nonisolated struct AlarmTool: AssistantTool {
 
 nonisolated struct TimerTool: AssistantTool {
     let name = "timer_start"
-    let description = "Start a countdown timer. The user sees a card and must allow it."
+    let description = "Start a countdown timer."
     let parameters = [
         ToolParameter(name: "minutes", type: "integer", description: "Length in minutes"),
         ToolParameter(name: "label", type: "string", description: "Short label", required: false),

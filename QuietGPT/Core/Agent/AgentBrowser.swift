@@ -90,7 +90,7 @@ final class AgentBrowser: NSObject, WKNavigationDelegate {
         try await Task.sleep(for: Self.settleDelay)
     }
 
-    func snapshot(limit: Int = 60, textLimit: Int = 500) async throws -> PageSnapshot {
+    func snapshot(limit: Int = 60, textLimit: Int = 1500) async throws -> PageSnapshot {
         let result = try await webView.callAsyncJavaScript(
             PageScript.snapshot,
             arguments: ["limit": limit, "textLimit": textLimit],

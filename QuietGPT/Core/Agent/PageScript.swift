@@ -1,7 +1,7 @@
 enum PageScript {
     static let snapshot = """
     document.querySelectorAll('[data-quiet]').forEach(e => e.removeAttribute('data-quiet'));
-    const clean = s => (s || '').replace(/\\s+/g, ' ').trim().slice(0, 80);
+    const clean = (s, max = 80) => (s || '').replace(/\\s+/g, ' ').trim().slice(0, max);
     const query = 'input,select,textarea,button,a[href],[role=button],[role=link],[role=option],[role=tab],[role=menuitem],[role=combobox],[role=checkbox],[role=radio]';
     const found = [];
     for (const el of document.querySelectorAll(query)) {
@@ -37,10 +37,25 @@ enum PageScript {
         f.el.setAttribute('data-quiet', String(i + 1));
         return { id: i + 1, kind: f.kind, type: f.type, label: f.label, value: f.value, options: f.options, secret: f.secret };
     });
-    const heads = Array.from(document.querySelectorAll('h1,h2,h3,[role=alert],[role=status]'))
-        .filter(e => !e.checkVisibility || e.checkVisibility())
-        .map(e => clean(e.innerText)).filter(Boolean);
-    return JSON.stringify({ title: clean(document.title), url: location.href, text: heads.join(' / ').slice(0, textLimit), elements });
+    const visible = el => !el.checkVisibility || el.checkVisibility({ visibilityProperty: true });
+    const status = '[role=alert],[role=status]';
+    const main = document.querySelector('main,[role=main],article') || document.body;
+    const text = new Set();
+    const add = el => {
+        const line = clean(el.innerText, 320);
+        if (line) text.add(line);
+    };
+    Array.from(document.querySelectorAll(status)).filter(visible).slice(0, 3).forEach(add);
+    Array.from(main.querySelectorAll('h1,h2,h3')).filter(visible).slice(0, 3).forEach(add);
+    const blocks = 'p,li,tr,dl,figcaption,blockquote,pre';
+    for (const el of main.querySelectorAll(blocks)) {
+        if (el.closest('nav,header,footer,aside') || !visible(el)) continue;
+        const box = el.getBoundingClientRect();
+        if (box.bottom <= 0 || box.top >= innerHeight) continue;
+        add(el);
+        if (text.size >= 24) break;
+    }
+    return JSON.stringify({ title: clean(document.title), url: location.href, text: [...text].join(' / ').slice(0, textLimit), elements, scrollOffset: Math.round(scrollY) });
     """
 
     static let act = """
@@ -87,5 +102,9 @@ enum PageScript {
     return 'unknown';
     """
 
-    static let scroll = "window.scrollBy({ top: innerHeight * 0.8, behavior: 'instant' }); return 'ok';"
+    static let scroll = """
+    const before = scrollY;
+    window.scrollBy({ top: innerHeight * 0.8, behavior: 'instant' });
+    return scrollY > before ? 'ok' : 'the page did not scroll farther';
+    """
 }

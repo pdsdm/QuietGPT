@@ -73,6 +73,27 @@ struct AgentTests {
         #expect(page.elements.map(\.id) == [1, 2, 3, 4, 5])
     }
 
+    @Test func snapshotReadsFactsBeyondHeadings() async throws {
+        let browser = AgentBrowser(loadTimeout: slowLoad)
+        browser.webView.frame = CGRect(x: 0, y: 0, width: 390, height: 700)
+        browser.open(html: """
+        <main>
+          <h1>Delivery</h1>
+          <div role="status">Address confirmed</div>
+          <p>Standard shipping costs €4.90.</p>
+          <table><tr><th>Express</th><td>€9.90</td></tr></table>
+          <p hidden>Old price €1.00</p>
+        </main>
+        """)
+        try await browser.settle()
+
+        let page = try await browser.snapshot()
+        #expect(page.text.hasPrefix("Address confirmed"))
+        #expect(page.text.contains("Standard shipping costs €4.90."))
+        #expect(page.text.contains("Express") && page.text.contains("€9.90"))
+        #expect(!page.text.contains("Old price"))
+    }
+
     @Test func actionsChangeThePage() async throws {
         let browser = try await loaded()
         let page = try await browser.snapshot()
@@ -159,6 +180,30 @@ struct AgentTests {
             return
         }
         #expect(engine.prompts.count == 3)
+        #expect(engine.prompts.last?.last?.contains("did not scroll farther") == true)
+    }
+
+    @Test func runnerLetsScrollingContinueWhileThePageMoves() async {
+        let engine = ScriptedEngine([
+            { _ in .scroll },
+            { _ in .scroll },
+            { _ in .scroll },
+            { page in
+                #expect(page.scrollOffset > 0)
+                return .finish("Reached lower content")
+            }
+        ])
+        let runner = AgentRunner(engine: engine, loadTimeout: slowLoad)
+        runner.browser.webView.frame = CGRect(x: 0, y: 0, width: 390, height: 500)
+        runner.start(task: "Read the lower part of the page", html: """
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <main style="height:6000px"><h1>Long page</h1></main>
+        """)
+
+        await wait(for: runner) { _ in !runner.isActive }
+
+        #expect(runner.phase == .finished("Reached lower content"))
+        #expect(engine.prompts.last == ["scroll", "scroll", "scroll"])
     }
 
     @Test func approvalWords() {

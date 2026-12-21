@@ -4,6 +4,8 @@ struct StreamingMessage: View {
     let text: String
     var thought = ""
     var tools: [ToolActivity] = []
+    var proposals: [ToolProposal] = []
+    var answer: (Bool) -> Void = { _ in }
     let isThinking: Bool
     var readiness = TextReadiness.ready
     @Binding var thoughtOpen: Bool
@@ -21,7 +23,11 @@ struct StreamingMessage: View {
                 if !tools.isEmpty {
                     ToolSteps(steps: tools)
                 }
-                if isThinking && text.isEmpty {
+                if !proposals.isEmpty {
+                    ProposalCard(proposals: proposals, answer: answer)
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                }
+                if isThinking && text.isEmpty && proposals.isEmpty {
                     if thought.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
                             ThinkingGlyphs()
@@ -41,6 +47,7 @@ struct StreamingMessage: View {
             }
         }
         .animation(Motion.spring, value: isThinking && text.isEmpty)
+        .animation(Motion.spring, value: proposals.map(\.id))
         .onChange(of: text, initial: true) { _, newValue in
             if newValue.count < seen {
                 arrivals.removeAll()

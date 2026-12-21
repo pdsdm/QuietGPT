@@ -17,6 +17,8 @@ final class ChatController {
     private(set) var streamingText = ""
     private(set) var streamingThought = ""
     private(set) var streamingTools: [ToolActivity] = []
+    private(set) var proposals: [ToolProposal] = []
+    private var waiting: CheckedContinuation<Bool, Never>?
     private(set) var readiness: TextReadiness = .ready
     var thoughtOpen = false
     private(set) var openThoughts: Set<UUID> = []
@@ -100,6 +102,9 @@ final class ChatController {
                     self.streamingTools.append(activity)
                 }
             }
+            options.confirm = { [weak self] proposals in
+                await self?.ask(proposals, token: token) ?? false
+            }
         }
         if options.thinking {
             options.onThought = { [weak self] thought in
@@ -137,8 +142,25 @@ final class ChatController {
     #endif
 
     func stop() {
+        answer(false)
         task?.cancel()
         task = nil
+    }
+
+    func answer(_ allowed: Bool) {
+        let pending = waiting
+        waiting = nil
+        proposals = []
+        pending?.resume(returning: allowed)
+    }
+
+    private func ask(_ proposals: [ToolProposal], token: UUID) async -> Bool {
+        guard reply?.token == token else { return false }
+        answer(false)
+        return await withCheckedContinuation { continuation in
+            waiting = continuation
+            self.proposals = proposals
+        }
     }
 
     func regenerate() {
@@ -182,6 +204,7 @@ final class ChatController {
     }
 
     private func dropReply() {
+        answer(false)
         task?.cancel()
         task = nil
         reply = nil
@@ -210,6 +233,7 @@ final class ChatController {
     private func finishReply(_ token: UUID, in conversation: Conversation, fallback: String? = nil) {
         guard reply?.token == token else { return }
         reply = nil
+        answer(false)
         NetworkWatch.shared.scan()
         let text = streamingText.trimmingCharacters(in: .whitespacesAndNewlines)
         let final = text.isEmpty ? (fallback ?? "") : text

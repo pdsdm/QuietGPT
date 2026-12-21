@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import QuietGPT
 
@@ -127,5 +128,36 @@ struct LFMPromptTests {
         let next = LFMPrompt.toolResults(["Monday 2026-11-16", "No event matches."], thinking: true)
 
         #expect(next == "<|im_end|>\n<|im_start|>tool\n<tool_response>\nMonday 2026-11-16\n</tool_response><|im_end|>\n<|im_start|>tool\n<tool_response>\nNo event matches.\n</tool_response><|im_end|>\n<|im_start|>assistant\n<think>")
+    }
+
+    private func utcCalendar() -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }
+
+    @Test func statesTodayInTheChatSystem() {
+        let calendar = utcCalendar()
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 21, hour: 12))!
+        let text = LFMPrompt.chatSystem(prompt: "Hola", thinking: false, now: now, calendar: calendar)
+
+        #expect(text.contains("Today is Monday 21 December 2026."))
+        #expect(text.contains("Never treat an older year as the current year."))
+    }
+
+    @Test func addsChartInstructionsWithoutTheChartWord() {
+        let text = LFMPrompt.chatSystem(prompt: "Cuántos habitantes tenía París en 2002 vs ahora", thinking: false)
+
+        #expect(text.contains("add one chart block after the text"))
+        #expect(text.contains("```chart"))
+    }
+
+    @Test func statesTheDateOnceInTheToolSystem() {
+        let calendar = utcCalendar()
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 21, hour: 12))!
+        let text = LFMPrompt.toolSystem(tools: [], now: now, calendar: calendar)
+
+        #expect(text.components(separatedBy: "21 December 2026").count == 2)
+        #expect(text.contains("The time now is 12:00."))
     }
 }

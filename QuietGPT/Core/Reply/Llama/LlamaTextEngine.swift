@@ -68,9 +68,10 @@ final class LlamaTextEngine: TextEngine {
         self.core = core
         let thinking = options.thinking
         let onThought = options.onThought
-        let full = LFMPrompt.text(history: history, prompt: prompt, thinking: thinking)
+        let system = LFMPrompt.addingLocalDocuments(options.localDocuments, to: LFMPrompt.chatSystem(prompt: prompt, thinking: thinking))
+        let full = LFMPrompt.text(system: system, history: history, prompt: prompt, thinking: thinking)
         let next = LFMPrompt.next(prompt: prompt, thinking: thinking)
-        let maxTokens = thinking ? LFMPrompt.thinkingTokens : LFMPrompt.replyTokens
+        let maxTokens = thinking ? LFMPrompt.detailedTokens : LFMPrompt.replyTokens
         let turns = history.count
         let cancelled = OSAllocatedUnfairLock(initialState: false)
         running = cancelled
@@ -83,6 +84,7 @@ final class LlamaTextEngine: TextEngine {
                     let metrics = try core.generate(
                         conversation: conversationID,
                         turns: turns,
+                        system: system,
                         full: full,
                         next: next,
                         maxTokens: maxTokens,
@@ -133,7 +135,7 @@ final class LlamaTextEngine: TextEngine {
             core.queue.async {
                 do {
                     var raw = ""
-                    let metrics = try core.generate(conversation: UUID(), turns: turns, full: full, next: "", maxTokens: LFMPrompt.replyTokens, isCancelled: { false }) { raw = $0 }
+                    let metrics = try core.generate(conversation: UUID(), turns: turns, system: system, full: full, next: "", maxTokens: LFMPrompt.replyTokens, isCancelled: { false }) { raw = $0 }
                     continuation.resume(returning: (raw, metrics))
                 } catch {
                     continuation.resume(throwing: error)

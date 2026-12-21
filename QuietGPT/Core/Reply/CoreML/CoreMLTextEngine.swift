@@ -138,9 +138,10 @@ final class CoreMLTextEngine: TextEngine {
         let core = core
         let thinking = options.thinking
         let onThought = options.onThought
-        let full = { (dropped: Int) in LFMPrompt.text(history: Array(history.dropFirst(dropped)), prompt: prompt, thinking: thinking) }
+        let system = LFMPrompt.addingLocalDocuments(options.localDocuments, to: LFMPrompt.chatSystem(prompt: prompt, thinking: thinking))
+        let full = { (dropped: Int) in LFMPrompt.text(system: system, history: Array(history.dropFirst(dropped)), prompt: prompt, thinking: thinking) }
         let next = LFMPrompt.next(prompt: prompt, thinking: thinking)
-        let maxTokens = thinking ? LFMPrompt.thinkingTokens : LFMPrompt.replyTokens
+        let maxTokens = thinking ? LFMPrompt.detailedTokens : LFMPrompt.replyTokens
         let turns = history.count
         let cancelled = OSAllocatedUnfairLock(initialState: false)
         running = cancelled
@@ -154,7 +155,7 @@ final class CoreMLTextEngine: TextEngine {
                     let metrics = try core.generate(
                         conversation: conversationID,
                         turns: turns,
-                        prefix: LFMPrompt.prefix(),
+                        prefix: LFMPrompt.prefix(system: system),
                         full: full,
                         next: next,
                         maxTokens: maxTokens,
@@ -225,8 +226,9 @@ final class CoreMLTextEngine: TextEngine {
         let onTool = options.onTool
         let confirm = options.confirm
         let context = ToolContext(now: options.now ?? .now, calendar: .current, data: options.data ?? LivePhoneData.shared)
-        let system = LFMPrompt.toolSystem(tools: tools, prompt: prompt, now: context.now, calendar: context.calendar)
+        let system = LFMPrompt.addingLocalDocuments(options.localDocuments, to: LFMPrompt.toolSystem(tools: tools, prompt: prompt, now: context.now, calendar: context.calendar))
         let recent = Self.toolHistory(history, limit: Self.historyLimit(for: tools))
+        let maxTokens = tools.contains { $0.tier == .internet } ? LFMPrompt.detailedTokens : LFMPrompt.thinkingTokens
         let cancelled = OSAllocatedUnfairLock(initialState: false)
         running = cancelled
         return AsyncThrowingStream { continuation in
@@ -238,11 +240,12 @@ final class CoreMLTextEngine: TextEngine {
                 var shown = ""
                 var used = 0
                 var acted = false
+                var sources: [URL] = []
                 var final: String?
                 do {
                     for round in 0..<Self.toolRounds {
                         let earlier = thoughts.filter { !$0.isEmpty }
-                        let raw = try await Self.round(core: core, conversation: loop, round: round, system: system, full: full, next: next, cancelled: cancelled) { text in
+                        let raw = try await Self.round(core: core, conversation: loop, round: round, system: system, full: full, next: next, maxTokens: maxTokens, cancelled: cancelled) { text in
                             if let onThought {
                                 let thought = LFMPrompt.thought(text)
                                 onThought((earlier + [thought]).filter { !$0.isEmpty }.joined(separator: "\n\n"))
@@ -262,6 +265,15 @@ final class CoreMLTextEngine: TextEngine {
                         }
                         let outcome = await Self.runCalls(calls, tools: tools, context: context, used: &used, confirm: confirm, onTool: onTool)
                         if outcome.acted { acted = true }
+                        for url in outcome.sources where !sources.contains(url) {
+                            sources.append(url)
+                        }
+                        if outcome.declinedInternet {
+                            final = tools.contains { $0 is MCPTool }
+                                ? String(localized: "Connected tool cancelled.")
+                                : String(localized: "Web search cancelled.")
+                            break
+                        }
                         let results = outcome.results
                         next = LFMPrompt.toolResults(results, thinking: true)
                         full += raw + next
@@ -273,7 +285,8 @@ final class CoreMLTextEngine: TextEngine {
                     return
                 }
                 let answer = final ?? String(localized: "I could not finish this in a few steps. Try a simpler request.")
-                continuation.yield(ToolGuard.checked(answer, acted: acted))
+                let checked = ToolGuard.checked(answer, acted: acted)
+                continuation.yield(Self.answerWithSources(checked, sources: sources))
                 continuation.finish()
             }
             continuation.onTermination = { _ in
@@ -286,10 +299,12 @@ final class CoreMLTextEngine: TextEngine {
     static let cancelledText = "The user tapped Cancel. Nothing changed. Do not try again. Tell the user that nothing changed."
     static let noConfirmText = "Changes need the user's OK, and this chat can't ask for it. Nothing changed."
 
-    static func runCalls(_ calls: [LFMToolCall], tools: [any AssistantTool], context: ToolContext, used: inout Int, confirm: (@Sendable ([ToolProposal]) async -> Bool)?, onTool: (@Sendable (ToolActivity) -> Void)?) async -> (results: [String], acted: Bool) {
+    static func runCalls(_ calls: [LFMToolCall], tools: [any AssistantTool], context: ToolContext, used: inout Int, confirm: (@Sendable ([ToolProposal]) async -> Bool)?, onTool: (@Sendable (ToolActivity) -> Void)?) async -> (results: [String], acted: Bool, sources: [URL], declinedInternet: Bool) {
         var results = [String](repeating: "", count: calls.count)
-        var waiting: [(index: Int, proposal: ToolProposal, apply: @Sendable () async -> ToolResult)] = []
+        var waiting: [(index: Int, tier: ToolTier, proposal: ToolProposal, apply: @Sendable () async -> ToolResult)] = []
         var acted = false
+        var sources: [URL] = []
+        var declinedInternet = false
         for (index, call) in calls.enumerated() {
             guard used < toolCalls else {
                 results[index] = "Tool limit reached. Do not call more tools. Reply to the user now."
@@ -304,27 +319,42 @@ final class CoreMLTextEngine: TextEngine {
             case .result(let result):
                 onTool?(ToolActivity(tool: call.name, summary: result.summary, ok: result.ok))
                 results[index] = result.text
+                sources += result.sources
             case .proposal(let proposal, let apply):
-                waiting.append((index, proposal, apply))
+                waiting.append((index, tool.tier, proposal, apply))
             }
         }
-        guard !waiting.isEmpty else { return (results, false) }
+        guard !waiting.isEmpty else { return (results, false, sources, false) }
         let allowed = await confirm?(waiting.map(\.proposal)) ?? false
         for item in waiting {
-            guard allowed else {
+            guard allowed, !Task.isCancelled else {
                 onTool?(ToolActivity(tool: item.proposal.tool, summary: String(localized: "Cancelled: \(item.proposal.lines.first ?? item.proposal.title)"), ok: false))
                 results[item.index] = confirm == nil ? noConfirmText : cancelledText
+                if item.tier == .internet { declinedInternet = true }
                 continue
             }
             let result = await item.apply()
-            if result.ok { acted = true }
+            if result.ok, item.tier != .internet || result.performedAction { acted = true }
             onTool?(ToolActivity(tool: item.proposal.tool, summary: result.summary, ok: result.ok))
             results[item.index] = result.text
+            sources += result.sources
         }
-        return (results, acted)
+        return (results, acted, sources, declinedInternet)
     }
 
-    nonisolated private static func round(core: CoreMLCore, conversation: UUID, round: Int, system: String, full: String, next: String, cancelled: OSAllocatedUnfairLock<Bool>, yield: @escaping @Sendable (String) -> Void) async throws -> String {
+    static func answerWithSources(_ answer: String, sources: [URL]) -> String {
+        guard !sources.isEmpty else { return answer }
+        let links = sources.map { url in
+            let destination = url.absoluteString
+                .replacingOccurrences(of: "(", with: "%28")
+                .replacingOccurrences(of: ")", with: "%29")
+            return "- [\(url.host() ?? destination)](\(destination))"
+        }
+        return [answer, "### \(String(localized: "Sources"))", links.joined(separator: "\n")]
+            .filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+
+    nonisolated private static func round(core: CoreMLCore, conversation: UUID, round: Int, system: String, full: String, next: String, maxTokens: Int, cancelled: OSAllocatedUnfairLock<Bool>, yield: @escaping @Sendable (String) -> Void) async throws -> String {
         try await withCheckedThrowingContinuation { continuation in
             core.queue.async {
                 do {
@@ -336,7 +366,7 @@ final class CoreMLTextEngine: TextEngine {
                         prefix: LFMPrompt.prefix(system: system),
                         full: { _ in full },
                         next: next,
-                        maxTokens: LFMPrompt.thinkingTokens,
+                        maxTokens: maxTokens,
                         thinkBudget: LFMPrompt.thinkBudget,
                         contextLimit: toolContext,
                         sampler: &sampler,

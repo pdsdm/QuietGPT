@@ -67,7 +67,13 @@ final class AppleTextEngine: TextEngine {
     }
 
     func reply(to prompt: String, in conversationID: UUID, history: [ChatTurn], options: TextOptions) -> AsyncThrowingStream<String, Error> {
-        let session = session(for: conversationID, history: history)
+        let session: LanguageModelSession
+        if options.localDocuments.isEmpty {
+            session = self.session(for: conversationID, history: history)
+        } else {
+            forget(conversationID)
+            session = LanguageModelSession(instructions: LFMPrompt.addingLocalDocuments(options.localDocuments, to: Self.instructions(recalling: history)))
+        }
         return AsyncThrowingStream { continuation in
             let task = Task {
                 do {

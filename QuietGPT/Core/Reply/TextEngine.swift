@@ -17,6 +17,7 @@ enum TextReadiness: Equatable {
 
 struct TextOptions {
     var thinking = false
+    var localDocuments = ""
     var onThought: (@Sendable (String) -> Void)?
     var tools: [any AssistantTool] = []
     var onTool: (@Sendable (ToolActivity) -> Void)?

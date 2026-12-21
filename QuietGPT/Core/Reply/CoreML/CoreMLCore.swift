@@ -60,6 +60,7 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
     private var cached: [Int32] = []
     private var cachedConversation: UUID?
     private var cachedTurns = -1
+    private var cachedPrefix: String?
     private var snapshot: Snapshot?
 
     init(folder: URL, compiledFolder: URL, units: MLComputeUnits = .cpuAndNeuralEngine) {
@@ -112,6 +113,7 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
         cached = []
         cachedConversation = nil
         cachedTurns = -1
+        cachedPrefix = nil
     }
 
     func load() throws {
@@ -728,7 +730,7 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
             metrics.loadSeconds = Date().timeIntervalSince(started)
         }
         let room = { (size: Int) in min(maxTokens, size / 4) }
-        var reuse = cachedConversation == conversation && cachedTurns == turns && !cached.isEmpty
+        var reuse = cachedConversation == conversation && cachedTurns == turns && cachedPrefix == prefix && !cached.isEmpty
         var tokens: [Int32] = []
         var fresh: [Int32] = []
         if reuse {
@@ -830,6 +832,7 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
             cached = tokens
             cachedConversation = conversation
             cachedTurns = turns + 2
+            cachedPrefix = prefix
         }
         (metrics.footprintMB, metrics.peakMB) = EngineMetrics.memory()
         metrics.thermal = EngineMetrics.thermal()

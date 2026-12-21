@@ -14,6 +14,20 @@ struct LFMPromptTests {
         #expect(LFMPrompt.text(history: [], prompt: "Q", thinking: true).hasSuffix("<|im_start|>assistant\n<think>"))
     }
 
+    @Test func givesThinkingItsOwnAnswerInstructionsAndPreservesChartData() {
+        let direct = LFMPrompt.chatSystem(prompt: "Compare this", thinking: false)
+        let detailed = LFMPrompt.chatSystem(prompt: "Compare this", thinking: true)
+        #expect(!direct.contains(LFMPrompt.analysisInstructions))
+        #expect(detailed.contains(LFMPrompt.analysisInstructions))
+        #expect(LFMPrompt.chatSystem(prompt: "Haz un gráfico", thinking: false).contains("```chart"))
+        let response = """
+        ```chart
+        {"type":"bar","title":"LFM3","labels":["A"],"series":[{"name":"QuietGPT","values":[1]}]}
+        ```
+        """
+        #expect(LFMPrompt.clean(response, thinking: false, final: true) == response)
+    }
+
     @Test func nextTurnContinuesTheSameText() {
         let history = [ChatTurn(role: .user, text: "Hi"), ChatTurn(role: .assistant, text: "Hello!")]
         let first = LFMPrompt.text(history: history, prompt: "Q2", thinking: false)

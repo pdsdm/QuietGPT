@@ -15,6 +15,7 @@ nonisolated final class LlamaCore: @unchecked Sendable {
     private var cached: [llama_token] = []
     private var cachedConversation: UUID?
     private var cachedTurns = -1
+    private var cachedSystem: String?
 
     init(path: String) {
         self.path = path
@@ -42,11 +43,13 @@ nonisolated final class LlamaCore: @unchecked Sendable {
         cached = []
         cachedConversation = nil
         cachedTurns = -1
+        cachedSystem = nil
     }
 
     func generate(
         conversation: UUID,
         turns: Int,
+        system: String,
         full: String,
         next: String,
         maxTokens: Int,
@@ -61,7 +64,7 @@ nonisolated final class LlamaCore: @unchecked Sendable {
         }
         guard let context, let vocab else { throw TextEngineError.notReady }
 
-        let reuse = cachedConversation == conversation && cachedTurns == turns && !cached.isEmpty
+        let reuse = cachedConversation == conversation && cachedTurns == turns && cachedSystem == system && !cached.isEmpty
         var tokens: [llama_token]
         var fresh: [llama_token]
         if reuse {
@@ -124,6 +127,7 @@ nonisolated final class LlamaCore: @unchecked Sendable {
         cached = tokens
         cachedConversation = conversation
         cachedTurns = turns + 2
+        cachedSystem = system
         (metrics.footprintMB, metrics.peakMB) = EngineMetrics.memory()
         metrics.thermal = EngineMetrics.thermal()
         return metrics

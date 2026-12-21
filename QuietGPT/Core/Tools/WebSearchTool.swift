@@ -52,6 +52,16 @@ nonisolated struct ToolCredential {
         let status = SecItemDelete(item as CFDictionary)
         return status == errSecSuccess || status == errSecItemNotFound
     }
+
+    @discardableResult
+    static func removeAll(service: String) -> Bool {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: (Bundle.main.bundleIdentifier ?? "QuietGPT") + "." + service,
+        ]
+        let status = SecItemDelete(query as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
+    }
 }
 
 nonisolated struct WebSearchTool: AssistantTool {

@@ -35,11 +35,12 @@ nonisolated struct MCPConnection: Codable, Equatable, Sendable {
 }
 
 nonisolated enum MCPConnectorError: LocalizedError {
-    case unauthorized, unreachable, invalidResponse, noTools
+    case unauthorized, signInRequired, unreachable, invalidResponse, noTools
 
     var errorDescription: String? {
         switch self {
         case .unauthorized: String(localized: "The connector rejected its access token.")
+        case .signInRequired: String(localized: "This MCP needs you to sign in. Open Settings, then MCPs & CLIs, and install it again.")
         case .unreachable: String(localized: "Could not reach the MCP connector.")
         case .invalidResponse: String(localized: "The connector returned a response QuietGPT could not read.")
         case .noTools: String(localized: "The connector has no matching tools that QuietGPT can use.")
@@ -52,6 +53,9 @@ actor MCPConnector {
     private let fetch: @Sendable (URLRequest) async throws -> (Data, URLResponse)
     private var protocolVersion: String?
     private var sessionID: String?
+    private var signIn: MCPSignIn?
+    private var signInLoaded = false
+    private(set) var challenge: String?
 
     init(connection: MCPConnection, fetch: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse) = { try await ToolHTTP.load($0) }) {
         self.connection = connection
@@ -101,7 +105,7 @@ actor MCPConnector {
 
     func close() async {
         guard sessionID != nil else { return }
-        var request = makeRequest(method: "DELETE")
+        var request = await makeRequest(method: "DELETE")
         request.timeoutInterval = 5
         _ = try? await fetch(request)
         sessionID = nil
@@ -148,8 +152,8 @@ actor MCPConnector {
         throw MCPConnectorError.invalidResponse
     }
 
-    private func post(_ message: [String: Any]) async throws -> (Data, HTTPURLResponse) {
-        var request = makeRequest(method: "POST")
+    private func post(_ message: [String: Any], retry: Bool = true) async throws -> (Data, HTTPURLResponse) {
+        var request = await makeRequest(method: "POST")
         request.httpBody = try JSONSerialization.data(withJSONObject: message)
         let (data, response): (Data, URLResponse)
         do {
@@ -159,20 +163,44 @@ actor MCPConnector {
             throw MCPConnectorError.unreachable
         }
         guard let http = response as? HTTPURLResponse else { throw MCPConnectorError.invalidResponse }
-        if http.statusCode == 401 || http.statusCode == 403 { throw MCPConnectorError.unauthorized }
+        if http.statusCode == 401 || http.statusCode == 403 {
+            challenge = http.value(forHTTPHeaderField: "WWW-Authenticate")
+            if connection.token != nil { throw MCPConnectorError.unauthorized }
+            if retry, http.statusCode == 401, await renew() { return try await post(message, retry: false) }
+            throw MCPConnectorError.signInRequired
+        }
         guard (200..<300).contains(http.statusCode), data.count <= 2_000_000 else { throw MCPConnectorError.invalidResponse }
         return (data, http)
     }
 
-    private func makeRequest(method: String) -> URLRequest {
+    private func makeRequest(method: String) async -> URLRequest {
         var request = URLRequest(url: connection.endpoint, timeoutInterval: 40)
         request.httpMethod = method
         request.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        if let token = connection.token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        if let token = await bearer() { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         request.setValue(protocolVersion, forHTTPHeaderField: "MCP-Protocol-Version")
         request.setValue(sessionID, forHTTPHeaderField: "MCP-Session-Id")
         return request
+    }
+
+    private func bearer() async -> String? {
+        if let token = connection.token { return token }
+        if !signInLoaded {
+            signIn = MCPSignIn.read(for: connection.endpoint)
+            signInLoaded = true
+        }
+        if signIn?.expired == true { await renew() }
+        return signIn?.accessToken
+    }
+
+    @discardableResult
+    private func renew() async -> Bool {
+        guard let current = signIn, current.refreshToken != nil,
+              let renewed = try? await MCPOAuth.refresh(current, fetch: fetch) else { return false }
+        signIn = renewed
+        _ = renewed.save(for: connection.endpoint)
+        return true
     }
 
     private func tool(for entry: [String: Any], name: String) -> MCPTool? {

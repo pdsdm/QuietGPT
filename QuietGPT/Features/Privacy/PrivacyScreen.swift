@@ -348,6 +348,7 @@ struct PrivacyScreen: View {
         UserDefaults.standard.removeObject(forKey: SettingsKey.agentOnline)
         WebSearchKey.remove()
         MCPConnection.remove()
+        MCPSignIn.removeAll()
         InstalledIntegrations.shared.removeAll()
         LocalLibrary.shared.removeAll()
         Task { await AgentBrowser.clearData() }

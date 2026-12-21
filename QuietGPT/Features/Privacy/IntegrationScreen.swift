@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 
 struct IntegrationIcon: View {
@@ -43,6 +44,7 @@ struct IntegrationScreen: View {
     @State private var failure: String?
     @State private var searching = false
     @State private var searchFailed = false
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
 
     private var suggestions: [Integration] {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -59,9 +61,9 @@ struct IntegrationScreen: View {
                     ForEach(installed.items) { item in
                         row(item)
                             .swipeActions {
-                                Button("Remove", role: .destructive) { installed.remove(item) }
+                                Button("Remove", role: .destructive) { remove(item) }
                             }
-                            .accessibilityAction(named: Text("Remove")) { installed.remove(item) }
+                            .accessibilityAction(named: Text("Remove")) { remove(item) }
                     }
                 }
             }
@@ -115,18 +117,48 @@ struct IntegrationScreen: View {
         }
         installing.insert(item.id)
         Task {
-            let connector = MCPConnector(connection: connection)
+            defer { installing.remove(item.id) }
             do {
-                _ = try await connector.tools()
+                do {
+                    try await check(connection)
+                } catch let needed as SignInNeeded {
+                    let signIn = try await MCPOAuth.signIn(endpoint: connection.endpoint, challenge: needed.challenge, fetch: { try await ToolHTTP.load($0) }) { url in
+                        try await webAuthenticationSession.authenticate(using: url, callback: .customScheme(MCPOAuth.callbackScheme), preferredBrowserSession: nil, additionalHeaderFields: [:])
+                    }
+                    guard signIn.save(for: connection.endpoint) else { throw MCPOAuthError.failed }
+                    try await check(connection)
+                }
                 installed.add(item)
-            } catch MCPConnectorError.unauthorized {
-                failure = String(localized: "This integration requires its own account. Choose an integration that connects automatically.")
+            } catch MCPOAuthError.cancelled {
+            } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
             } catch {
                 failure = error.localizedDescription
             }
-            await connector.close()
-            installing.remove(item.id)
         }
+    }
+
+    private func check(_ connection: MCPConnection) async throws {
+        let connector = MCPConnector(connection: connection)
+        do {
+            _ = try await connector.tools()
+            await connector.close()
+        } catch MCPConnectorError.signInRequired {
+            let challenge = await connector.challenge
+            await connector.close()
+            throw SignInNeeded(challenge: challenge)
+        } catch {
+            await connector.close()
+            throw error
+        }
+    }
+
+    private struct SignInNeeded: Error {
+        let challenge: String?
+    }
+
+    private func remove(_ item: Integration) {
+        if item.kind == .mcp, let endpoint = item.endpoint { MCPSignIn.remove(for: endpoint) }
+        installed.remove(item)
     }
 
     private func search() async {

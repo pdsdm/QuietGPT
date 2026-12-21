@@ -105,6 +105,7 @@ final class ChatController {
                 options.tools = [native]
             } else if let searchKey {
                 options.tools = [WebSearchTool(key: searchKey)]
+                options.directSearch = prompt
             } else if connector == nil, !readLibrary, mentionedFiles.isEmpty {
                 options.tools = ToolRouter.tools(for: prompt)
             }

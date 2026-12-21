@@ -244,7 +244,7 @@ nonisolated extension LFMPrompt {
         return replace(toolCall, in: text, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    static func toolSystem(tools: [any AssistantTool], prompt: String = "", now: Date, calendar: Calendar) -> String {
+    static func toolSystem(tools: [any AssistantTool], prompt: String = "", now: Date, calendar: Calendar, searched: Bool = false) -> String {
         let hints = ToolText.dayHints(in: prompt, now: now, calendar: calendar)
         let days = hints.isEmpty ? "" : "\n- Day words in this message: \(hints.joined(separator: "; "))."
         let names = Set(tools.map(\.name))
@@ -266,7 +266,9 @@ nonisolated extension LFMPrompt {
         }
         let webSearch = names.contains(WebSearchTool.toolName)
         let connected = tools.contains { $0 is MCPTool || $0 is PublicLookupTool }
-        if webSearch {
+        if webSearch, searched {
+            phone.append("- The app already searched the web with the user's message. Answer from those excerpts only, state when a source is inconclusive, and attribute claims by source name. The app adds source links. Call web_search again only if the excerpts have no usable sources.")
+        } else if webSearch {
             phone.append("- Use web_search before answering this request. The app asks the user to approve the exact public query. Use only its excerpts to verify current facts, state when a source is inconclusive, and attribute claims by source name. The app adds source links. Keep personal details and chat history out of the query. If the first query has no usable sources, try different public terms.")
         }
         if connected {

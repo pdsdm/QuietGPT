@@ -33,4 +33,12 @@ struct WebSearchToolTests {
         #expect(!approved.acted)
         #expect(CoreMLTextEngine.answerWithSources("Answer", sources: approved.sources).contains("[example.test](https://example.test/article)"))
     }
+
+    @Test func tellsTheModelWhenTheAppAlreadySearched() {
+        let tools = [WebSearchTool(key: "fixture-key")]
+        let searched = LFMPrompt.toolSystem(tools: tools, now: .now, calendar: .current, searched: true)
+        let normal = LFMPrompt.toolSystem(tools: tools, now: .now, calendar: .current)
+        #expect(searched.contains("already searched the web"))
+        #expect(!normal.contains("already searched the web"))
+    }
 }

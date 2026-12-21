@@ -226,7 +226,10 @@ final class CoreMLTextEngine: TextEngine {
         let onTool = options.onTool
         let confirm = options.confirm
         let context = ToolContext(now: options.now ?? .now, calendar: .current, data: options.data ?? LivePhoneData.shared)
-        let system = LFMPrompt.addingLocalDocuments(options.localDocuments, to: LFMPrompt.toolSystem(tools: tools, prompt: prompt, now: context.now, calendar: context.calendar))
+        let direct = options.directSearch.flatMap { query in
+            tools.contains { $0.name == WebSearchTool.toolName } ? String(query.trimmingCharacters(in: .whitespacesAndNewlines).prefix(400)) : nil
+        }
+        let system = LFMPrompt.addingLocalDocuments(options.localDocuments, to: LFMPrompt.toolSystem(tools: tools, prompt: prompt, now: context.now, calendar: context.calendar, searched: direct != nil))
         let recent = Self.toolHistory(history, limit: Self.historyLimit(for: tools))
         let maxTokens = tools.contains { $0.tier == .internet } ? LFMPrompt.detailedTokens : LFMPrompt.thinkingTokens
         let cancelled = OSAllocatedUnfairLock(initialState: false)
@@ -242,6 +245,18 @@ final class CoreMLTextEngine: TextEngine {
                 var acted = false
                 var sources: [URL] = []
                 var final: String?
+                if let direct, let tool = tools.first(where: { $0.name == WebSearchTool.toolName }) {
+                    let result: ToolResult
+                    switch await tool.step(["query": direct], context: context) {
+                    case .result(let value): result = value
+                    case .proposal(_, let apply): result = await apply()
+                    }
+                    onTool?(ToolActivity(tool: tool.name, summary: result.summary, ok: result.ok))
+                    sources = result.sources
+                    used = 1
+                    full += "</think><tool_call>\n<function=\(tool.name)>\n<parameter=query>\n\(direct)\n</parameter>\n</function>\n</tool_call>"
+                        + LFMPrompt.toolResults([result.text], thinking: true)
+                }
                 do {
                     for round in 0..<Self.toolRounds {
                         let earlier = thoughts.filter { !$0.isEmpty }

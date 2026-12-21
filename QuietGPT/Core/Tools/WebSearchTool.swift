@@ -84,18 +84,38 @@ nonisolated struct WebSearchTool: AssistantTool {
         guard !query.isEmpty, query.count <= 400 else {
             return .result(ToolResult(text: "Use a public search query of 1–400 characters.", summary: "Invalid search query", ok: false))
         }
-        let proposal = ToolProposal(tool: name, title: String(localized: "Search the web"), lines: [query, String(localized: "This query will be sent to Brave Search.")])
+        let searched = Self.query(for: query, now: context.now)
+        let proposal = ToolProposal(tool: name, title: String(localized: "Search the web"), lines: [searched, String(localized: "This query will be sent to Brave Search.")])
         return .proposal(proposal) {
-            await search(query)
+            await search(searched, now: context.now)
         }
     }
 
-    private func search(_ query: String) async -> ToolResult {
+    static func query(for prompt: String, now: Date) -> String {
+        let text = ToolRouter.normalized(prompt)
+        let range = NSRange(text.startIndex..., in: text)
+        guard currentWords?.firstMatch(in: text, range: range) != nil else { return prompt }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let year = String(calendar.component(.year, from: now))
+        let years = (yearWords?.matches(in: text, range: range) ?? []).compactMap { match in
+            Range(match.range, in: text).map { String(text[$0]) }
+        }
+        guard !years.contains(year) else { return prompt }
+        let suffixed = prompt + " " + year
+        return suffixed.count <= 400 ? suffixed : prompt
+    }
+
+    private func search(_ query: String, now: Date) async -> ToolResult {
         var endpoint = URLComponents()
         endpoint.scheme = "https"
         endpoint.host = "api.search.brave.com"
         endpoint.path = "/res/v1/llm/context"
-        endpoint.queryItems = [URLQueryItem(name: "q", value: query)]
+        endpoint.queryItems = [
+            URLQueryItem(name: "q", value: query),
+            URLQueryItem(name: "maximum_number_of_urls", value: String(Self.sourceLimit)),
+            URLQueryItem(name: "maximum_number_of_tokens", value: "2048"),
+        ]
         endpoint.percentEncodedQuery = endpoint.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         guard let url = endpoint.url else { return Self.failed }
         var request = URLRequest(url: url, timeoutInterval: 15)
@@ -113,25 +133,42 @@ nonisolated struct WebSearchTool: AssistantTool {
             guard http.statusCode == 200,
                   let response = try? JSONDecoder().decode(Response.self, from: data)
             else { return Self.failed }
+            var text = "Search date: \(Self.dateText(now)). Prefer the most recent figures and state their year."
             var urls: [URL] = []
-            var passages: [String] = []
             for source in response.grounding?.generic ?? [] {
+                guard urls.count < Self.sourceLimit else { break }
                 guard let url = URL(string: source.url), url.scheme == "https", url.host() != nil,
                       url.user == nil, url.password == nil, !urls.contains(url) else { continue }
-                let excerpt = source.snippets.prefix(2).map { Self.plain($0, limit: 450) }.filter { !$0.isEmpty }.joined(separator: "\n")
-                guard !excerpt.isEmpty else { continue }
+                let date = Self.pageDate(response.sources?[source.url])
+                var block = "\(Self.plain(source.title, limit: 120))\(date.map { " (\($0))" } ?? "")\n\(Self.plain(url.absoluteString, limit: 300))"
+                var excerpts = 0
+                for snippet in source.snippets.prefix(Self.snippetLimit) {
+                    let excerpt = Self.plain(snippet, limit: Self.snippetCharacters)
+                    guard !excerpt.isEmpty else { continue }
+                    let candidate = block + "\n" + excerpt
+                    guard text.count + 2 + candidate.count <= Self.textLimit else { break }
+                    block = candidate
+                    excerpts += 1
+                }
+                guard excerpts > 0 else { continue }
+                text += "\n\n" + block
                 urls.append(url)
-                passages.append("\(Self.plain(source.title, limit: 120))\n\(Self.plain(url.absoluteString, limit: 300))\n\(excerpt)")
-                if urls.count == 3 { break }
             }
             guard !urls.isEmpty else {
                 return ToolResult(text: "No usable excerpts were found. Try a public title, author or alternative wording, or tell the user what remains unverified.", summary: String(localized: "No sources found"), ok: false)
             }
-            return ToolResult(text: passages.joined(separator: "\n\n"), summary: String(localized: "Found \(urls.count) web sources"), sources: urls)
+            return ToolResult(text: text, summary: String(localized: "Found \(urls.count) web sources"), sources: urls)
         } catch {
             return Self.failed
         }
     }
+
+    private static let sourceLimit = 5
+    private static let snippetLimit = 3
+    private static let snippetCharacters = 500
+    private static let textLimit = 3800
+    private static let currentWords = try? NSRegularExpression(pattern: #"\b(now|current|currently|today|latest|this year|ahora|actual|actualmente|hoy|hoy en dia|este ano|ultimo|ultima|ara|actualment|avui|aquest any)\b"#)
+    private static let yearWords = try? NSRegularExpression(pattern: #"\b\d{4}\b"#)
 
     private static var failed: ToolResult {
         ToolResult(text: "Web search failed. Tell the user you could not verify the information.", summary: String(localized: "Web search failed"), ok: false)
@@ -139,6 +176,20 @@ nonisolated struct WebSearchTool: AssistantTool {
 
     private static func plain(_ text: String, limit: Int) -> String {
         ToolHTTP.untrustedText(text, limit: limit)
+    }
+
+    private static func dateText(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = .gmt
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: date)
+    }
+
+    private static func pageDate(_ source: Response.Source?) -> String? {
+        guard let age = source?.age, age.count > 1, let date = age[1], date.count == 10 else { return nil }
+        return date
     }
 
     private struct Response: Decodable {
@@ -150,7 +201,31 @@ nonisolated struct WebSearchTool: AssistantTool {
             }
             let generic: [Result]?
         }
+        struct Source: Decodable {
+            let age: [String?]?
+
+            init(from decoder: Decoder) throws {
+                let container = try? decoder.container(keyedBy: CodingKeys.self)
+                age = try? container?.decodeIfPresent([String?].self, forKey: .age)
+            }
+
+            private enum CodingKeys: String, CodingKey {
+                case age
+            }
+        }
         let grounding: Grounding?
+        let sources: [String: Source]?
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            grounding = try container.decodeIfPresent(Grounding.self, forKey: .grounding)
+            sources = try? container.decodeIfPresent([String: Source].self, forKey: .sources)
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case grounding
+            case sources
+        }
     }
 }
 

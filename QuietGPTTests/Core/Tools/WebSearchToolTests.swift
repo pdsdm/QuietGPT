@@ -34,6 +34,52 @@ struct WebSearchToolTests {
         #expect(CoreMLTextEngine.answerWithSources("Answer", sources: approved.sources).contains("[example.test](https://example.test/article)"))
     }
 
+    @Test func addsTheCurrentYearToCurrentQueries() {
+        let now = Self.date(2026, 12, 21)
+        #expect(WebSearchTool.query(for: "Habitantes de París ahora", now: now) == "Habitantes de París ahora 2026")
+        #expect(WebSearchTool.query(for: "Población actual de París", now: now) == "Población actual de París 2026")
+        #expect(WebSearchTool.query(for: "Población de París en 2002", now: now) == "Población de París en 2002")
+        #expect(WebSearchTool.query(for: "Población de París en 2026 actual", now: now) == "Población de París en 2026 actual")
+    }
+
+    @Test func keepsFiveSourcesAndDatesThem() async {
+        let generic = (1...7).map { #"{"title":"Source \#($0)","url":"https://example.test/\#($0)","snippets":["Detail \#($0)"]}"# }.joined(separator: ",")
+        let json = #"{"grounding":{"generic":[\#(generic)]},"sources":{"https://example.test/1":{"title":"Source 1","age":[null,"2026-12-01","2 weeks ago","2026-12-01T00:00:00Z"]}}}"#
+        let tool = WebSearchTool(key: "fixture-key") { request in
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(json.utf8), response)
+        }
+        let context = ToolContext(now: Self.date(2026, 12, 21), calendar: .current, data: MockPhoneData(.init()))
+        var used = 0
+        let approved = await CoreMLTextEngine.runCalls([LFMToolCall(name: tool.name, arguments: ["query": "news"])], tools: [tool], context: context, used: &used, confirm: { _ in true }, onTool: nil)
+        #expect(approved.sources.count == 5)
+        #expect(approved.results.first?.hasPrefix("Search date: 2026-12-21. ") == true)
+        #expect(approved.results.first?.contains("Source 1 (2026-12-01)") == true)
+        #expect(approved.results.first?.contains("Detail 5") == true)
+        #expect(approved.results.first?.contains("Detail 6") == false)
+    }
+
+    @Test func stopsAtTheTextLimit() async {
+        let long = String(repeating: "x", count: 500)
+        let generic = (1...5).map { #"{"title":"Long \#($0)","url":"https://example.test/long\#($0)","snippets":["\#(long)","\#(long)","\#(long)"]}"# }.joined(separator: ",")
+        let json = #"{"grounding":{"generic":[\#(generic)]}}"#
+        let tool = WebSearchTool(key: "fixture-key") { request in
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(json.utf8), response)
+        }
+        let context = ToolContext(now: Self.date(2026, 12, 21), calendar: .current, data: MockPhoneData(.init()))
+        var used = 0
+        let approved = await CoreMLTextEngine.runCalls([LFMToolCall(name: tool.name, arguments: ["query": "news"])], tools: [tool], context: context, used: &used, confirm: { _ in true }, onTool: nil)
+        #expect((approved.results.first?.count ?? Int.max) <= 3800)
+        #expect(approved.sources.count < 5)
+    }
+
+    private static func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return calendar.date(from: DateComponents(year: year, month: month, day: day))!
+    }
+
     @Test func tellsTheModelWhenTheAppAlreadySearched() {
         let tools = [WebSearchTool(key: "fixture-key")]
         let searched = LFMPrompt.toolSystem(tools: tools, now: .now, calendar: .current, searched: true)

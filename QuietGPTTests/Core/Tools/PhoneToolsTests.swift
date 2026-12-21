@@ -115,6 +115,8 @@ struct PhoneToolsTests {
         #expect(delete?.text.hasSuffix("More than one event matches. Ask the user which one they mean, as a question, and do not act yet.") == true)
         let contacts = await result(ContactsFindTool(), ["name": "Marc"], data)
         #expect(contacts?.text == "Marc Soler, 600 111 222\nMarc Vidal, 600 333 444\nMore than one contact matches. Ask the user which one, and do not act yet.")
+        let exact = await result(FindEventTool(), ["text": "padel class event"], data)
+        #expect(exact?.text == "Monday 2026-11-16, 19:00 to 20:00: Padel class")
         let one = await result(ContactsFindTool(), ["name": "marc sol"], data)
         #expect(one?.text == "Marc Soler, 600 111 222")
     }

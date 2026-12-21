@@ -70,7 +70,7 @@ nonisolated enum PhoneToolText {
         let today = calendar.startOfDay(for: context.now)
         let start = day ?? calendar.date(byAdding: .day, value: -7, to: today) ?? today
         let end = calendar.date(byAdding: .day, value: day == nil ? 120 : 1, to: day ?? today) ?? today
-        return await context.data.events(from: start, to: end).filter { PhoneText.titleMatches(text, $0.title) }
+        return PhoneText.best(text, in: await context.data.events(from: start, to: end), title: \.title)
     }
 
     static func choose(_ events: [PhoneEvent], text: String, context: ToolContext) -> Result<PhoneEvent, ToolResult> {
@@ -367,7 +367,7 @@ nonisolated struct ReminderCompleteTool: AssistantTool {
         guard await context.data.allow(.reminders) else { return .result(PhoneToolText.denied(.reminders)) }
         let calendar = context.calendar
         let text = arguments["text"] ?? ""
-        let found = await context.data.reminders().filter { PhoneText.titleMatches(text, $0.title) }
+        let found = PhoneText.best(text, in: await context.data.reminders(), title: \.title)
         guard let reminder = found.first else {
             return .result(ToolResult(text: "No open reminder matches \"\(text)\".", summary: "No reminder matches \(text)", ok: false))
         }

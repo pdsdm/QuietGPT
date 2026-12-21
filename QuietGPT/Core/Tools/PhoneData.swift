@@ -131,6 +131,16 @@ nonisolated enum PhoneText {
         return parts.allSatisfy { part in tokens.contains { $0.hasPrefix(part) } }
     }
 
+    static func best<Item>(_ query: String, in items: [Item], title: (Item) -> String) -> [Item] {
+        let wanted = words(query)
+        let scored = items.map { item in
+            let folded = ToolText.fold(title(item))
+            return (item, wanted.filter { folded.contains($0) }.count)
+        }
+        let top = scored.map(\.1).max() ?? 0
+        return top == 0 ? [] : scored.filter { $0.1 == top }.map(\.0)
+    }
+
     static func titleMatches(_ query: String, _ title: String) -> Bool {
         let wanted = words(query)
         let folded = ToolText.fold(title)

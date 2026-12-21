@@ -3124,6 +3124,468 @@
           }
         }
       }
+    },
+    "Ask to search the web" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pide una búsqueda en internet"
+          }
+        }
+      }
+    },
+    "Brave Search API key" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clave de la API de Brave Search"
+          }
+        }
+      }
+    },
+    "Could not update the search key" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo actualizar la clave de búsqueda"
+          }
+        }
+      }
+    },
+    "Each search shows the query before sending it to Brave. The answer is generated on this iPhone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puedes revisar la consulta antes de enviarla a Brave. Este iPhone genera la respuesta."
+          }
+        }
+      }
+    },
+    "Found %lld web sources" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encontradas %lld fuentes web"
+          }
+        }
+      }
+    },
+    "Get an API key from Brave" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conseguir una clave de la API de Brave"
+          }
+        }
+      }
+    },
+    "No sources found" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontraron fuentes"
+          }
+        }
+      }
+    },
+    "Off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivado"
+          }
+        }
+      }
+    },
+    "On" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activado"
+          }
+        }
+      }
+    },
+    "Remove search key" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar la clave de búsqueda"
+          }
+        }
+      }
+    },
+    "Search key rejected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clave de búsqueda rechazada"
+          }
+        }
+      }
+    },
+    "Search limit reached" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se alcanzó el límite de búsqueda"
+          }
+        }
+      }
+    },
+    "Search settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes de búsqueda"
+          }
+        }
+      }
+    },
+    "Search the web" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar en internet"
+          }
+        }
+      }
+    },
+    "Search the web on the next message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar en internet con el próximo mensaje"
+          }
+        }
+      }
+    },
+    "Sources" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuentes"
+          }
+        }
+      }
+    },
+    "This query will be sent to Brave Search." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta consulta se enviará a Brave Search."
+          }
+        }
+      }
+    },
+    "Web search" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Búsqueda en internet"
+          }
+        }
+      }
+    },
+    "Web search cancelled." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Búsqueda en internet cancelada."
+          }
+        }
+      }
+    },
+    "Web search failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falló la búsqueda en internet"
+          }
+        }
+      }
+    },
+    "Allowed tool names (optional)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herramientas permitidas (opcional)"
+          }
+        }
+      }
+    },
+    "Ask connected tools" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pregunta a tus herramientas conectadas"
+          }
+        }
+      }
+    },
+    "Bearer token (optional)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token Bearer (opcional)"
+          }
+        }
+      }
+    },
+    "Check connection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobar conexión"
+          }
+        }
+      }
+    },
+    "Connect a Streamable HTTP MCP server. QuietGPT shows each tool and its arguments before it runs." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conecta un servidor MCP por Streamable HTTP. QuietGPT muestra la herramienta y sus argumentos antes de ejecutarla."
+          }
+        }
+      }
+    },
+    "Connected tool cancelled." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llamada a la herramienta cancelada."
+          }
+        }
+      }
+    },
+    "Connected tool failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falló la herramienta conectada"
+          }
+        }
+      }
+    },
+    "Connected tools" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herramientas conectadas"
+          }
+        }
+      }
+    },
+    "Connector settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes del conector"
+          }
+        }
+      }
+    },
+    "Could not reach the MCP connector." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo conectar al servidor MCP."
+          }
+        }
+      }
+    },
+    "Could not remove the connector." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo quitar el conector."
+          }
+        }
+      }
+    },
+    "Could not save the connector." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo guardar el conector."
+          }
+        }
+      }
+    },
+    "HTTPS MCP endpoint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dirección HTTPS de MCP"
+          }
+        }
+      }
+    },
+    "Incomplete tool call" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faltan datos para la herramienta"
+          }
+        }
+      }
+    },
+    "Invalid tool call" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llamada a la herramienta no válida"
+          }
+        }
+      }
+    },
+    "Remove connector" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar conector"
+          }
+        }
+      }
+    },
+    "Replace Bearer token" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar token Bearer"
+          }
+        }
+      }
+    },
+    "Run connected tool" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejecutar herramienta conectada"
+          }
+        }
+      }
+    },
+    "The connector has no matching tools that QuietGPT can use." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El conector no tiene herramientas compatibles con la selección."
+          }
+        }
+      }
+    },
+    "The connector rejected its access token." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El conector rechazó el token de acceso."
+          }
+        }
+      }
+    },
+    "The connector returned a response QuietGPT could not read." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QuietGPT no pudo interpretar la respuesta del conector."
+          }
+        }
+      }
+    },
+    "Use connected tools on the next message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar herramientas conectadas en el siguiente mensaje"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

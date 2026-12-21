@@ -46,7 +46,7 @@ enum DebugLaunch {
 
     static func apply(controller: ChatController, tab: inout AppTab) {
         let defaults = UserDefaults.standard
-        if let name = defaults.string(forKey: Key.tab.rawValue), let launchTab = AppTab(rawValue: name) {
+        if let name = defaults.string(forKey: Key.tab.rawValue), let launchTab = name == "settings" ? AppTab.settings : AppTab(rawValue: name) {
             tab = launchTab
         }
         if defaults.bool(forKey: Key.simulate.rawValue) {

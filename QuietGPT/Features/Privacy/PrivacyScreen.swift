@@ -10,6 +10,8 @@ struct PrivacyScreen: View {
     @ScaledMetric(relativeTo: .largeTitle) private var counterSize: CGFloat = 72
     @State private var confirmingDelete = false
     @State private var showingAgent = false
+    @State private var showingLegacyConnection = false
+    @State private var showingSearchProvider = false
     @State private var appeared = false
     @State private var access: [PhoneAccess: LivePhoneData.Status] = [:]
     @Environment(\.scenePhase) private var scenePhase
@@ -40,13 +42,35 @@ struct PrivacyScreen: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Privacy")
+                    Text("Settings")
                         .font(QuietGPTFont.largeTitle)
                         .foregroundStyle(palette.text)
                         .padding(.top, 24)
 
-                    counter
+                    card {
+                        NavigationLink {
+                            IntegrationScreen(installed: .shared)
+                        } label: {
+                            settingsRow("MCPs & CLIs", detail: "Discover and install integrations", symbol: "powerplug")
+                        }
+                        .buttonStyle(.plain)
+                        Divider().overlay(palette.line)
+                        NavigationLink {
+                            LibraryScreen(library: .shared)
+                        } label: {
+                            settingsRow("Files", detail: "Add documents and set your profile", symbol: "folder")
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.top, 20)
+
+                    Text("Privacy")
+                        .font(QuietGPTFont.headline)
+                        .foregroundStyle(palette.text2)
                         .padding(.top, 28)
+
+                    counter
+                        .padding(.top, 12)
                         .padding(.bottom, 24)
 
                     card {
@@ -93,6 +117,15 @@ struct PrivacyScreen: View {
                         .frame(minHeight: 52)
                     }
                     .padding(.top, 12)
+
+                    Menu {
+                        Button("Search provider", systemImage: "globe") { showingSearchProvider = true }
+                        Button("Custom MCP server", systemImage: "terminal") { showingLegacyConnection = true }
+                    } label: {
+                        Label("Connection settings", systemImage: "ellipsis.circle")
+                            .font(QuietGPTFont.callout)
+                            .padding(.top, 12)
+                    }
 
                     card {
                         Button {
@@ -164,6 +197,16 @@ struct PrivacyScreen: View {
             AgentScreen()
                 .presentationDragIndicator(.visible)
         }
+        .sheet(isPresented: $showingSearchProvider) {
+            WebSearchSetup { _ in }
+        }
+        .sheet(isPresented: $showingLegacyConnection) {
+            MCPConnectorSetup { saved in
+                if saved { InstalledIntegrations.shared.add(.savedBridge) }
+                else { InstalledIntegrations.shared.remove(.savedBridge) }
+            }
+        }
+        .toolbar(.hidden, for: .navigationBar)
         .sensoryFeedback(.warning, trigger: confirmingDelete) { _, new in new }
         .onAppear {
             appeared = true
@@ -173,6 +216,20 @@ struct PrivacyScreen: View {
             if phase == .active { refreshAccess() }
         }
         .onDisappear { appeared = false }
+    }
+
+    private func settingsRow(_ title: LocalizedStringKey, detail: LocalizedStringKey, symbol: String) -> some View {
+        HStack(spacing: 12) {
+            IntegrationIcon(symbol: symbol)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(QuietGPTFont.headline).foregroundStyle(palette.text)
+                Text(detail).font(QuietGPTFont.footnote).foregroundStyle(palette.text2)
+            }
+            Spacer()
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(palette.text3)
+        }
+        .padding(12)
+        .contentShape(.rect)
     }
 
     private var counter: some View {
@@ -296,6 +353,10 @@ struct PrivacyScreen: View {
         controller.deleteAll()
         StyleStore.reset()
         UserDefaults.standard.removeObject(forKey: SettingsKey.agentOnline)
+        WebSearchKey.remove()
+        MCPConnection.remove()
+        InstalledIntegrations.shared.removeAll()
+        LocalLibrary.shared.removeAll()
         Task { await AgentBrowser.clearData() }
         onDeleteAll()
     }

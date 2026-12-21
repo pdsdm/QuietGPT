@@ -6,6 +6,7 @@ struct Composer: View {
     let isResponding: Bool
     let canSend: Bool
     var thinks: Binding<Bool>?
+    let onTools: () -> Void
     let onSend: () -> Void
     let onStop: () -> Void
     var onSecretHold: () -> Void = {}
@@ -18,6 +19,19 @@ struct Composer: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 0) {
+            Button(action: onTools) {
+                Image(systemName: "plus")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(palette.text)
+                    .frame(width: 40, height: 44)
+                    .background { Circle().fill(palette.elevated).frame(width: 32, height: 32) }
+            }
+            .buttonStyle(PressableStyle(scale: 0.86))
+            .padding(.leading, 5)
+            .padding(.vertical, 4)
+            .disabled(isResponding)
+            .accessibilityLabel("Chat tools")
+
             TextField(placeholder, text: $text, axis: .vertical)
                 .font(QuietGPTFont.body)
                 .foregroundStyle(palette.text)
@@ -25,7 +39,7 @@ struct Composer: View {
                 .lineLimit(1...6)
                 .focused($focused)
                 .padding(.vertical, 12)
-                .padding(.leading, 18)
+                .padding(.leading, 5)
                 .padding(.trailing, 8)
                 .frame(minHeight: 52)
                 .submitLabel(.send)

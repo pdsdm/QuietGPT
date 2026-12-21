@@ -46,6 +46,8 @@ final class ChatController {
 
     var canThink: Bool { engine.supportsThinking }
 
+    var canSearchWeb: Bool { engine.supportsTools }
+
     var hasConversation: Bool {
         guard let conversation else { return false }
         return !conversation.messages.isEmpty
@@ -72,7 +74,7 @@ final class ChatController {
         draft = ""
     }
 
-    func send(_ suggestion: String? = nil) {
+    func send(_ suggestion: String? = nil, searchWeb: Bool = false, integration: Integration? = nil, readLibrary: Bool = false) {
         let prompt = (suggestion ?? draft).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty, !isResponding, let context else { return }
 
@@ -90,11 +92,27 @@ final class ChatController {
 
         let token = UUID()
         reply = (token, conversation.id)
+        let searchKey = searchWeb ? WebSearchKey.read() : nil
+        let choice = integration ?? (searchWeb && searchKey == nil ? .exa : nil)
+        let connector = engine.supportsTools ? choice?.connection.map { MCPConnector(connection: $0) } : nil
         var options = TextOptions(thinking: thinks && canThink)
+        let library = LocalLibrary.shared
+        let mentionedFiles = library.mentions(in: prompt)
+        let previous = history.last(where: { $0.role == .user })?.text
+        options.localDocuments = library.context(for: prompt, previous: previous)
         if engine.supportsTools {
-            options.tools = ToolRouter.tools(for: prompt)
+            if let native = choice?.nativeTool {
+                options.tools = [native]
+            } else if let searchKey {
+                options.tools = [WebSearchTool(key: searchKey)]
+            } else if connector == nil, !readLibrary, mentionedFiles.isEmpty {
+                options.tools = ToolRouter.tools(for: prompt)
+            }
+            if !library.files.isEmpty, readLibrary || !mentionedFiles.isEmpty {
+                options.tools.append(LibraryReadTool(files: library.files))
+            }
         }
-        if !options.tools.isEmpty {
+        if !options.tools.isEmpty || connector != nil {
             options.thinking = true
             options.onTool = { [weak self] activity in
                 Task { @MainActor in
@@ -115,9 +133,15 @@ final class ChatController {
                 }
             }
         }
-        let stream = engine.reply(to: prompt, in: conversation.id, history: history, options: options)
-        task = Task { [weak self] in
+        task = Task { [weak self, engine] in
+            defer {
+                if let connector { Task { await connector.close() } }
+            }
             do {
+                var requestOptions = options
+                if let connector { requestOptions.tools += try await connector.tools() }
+                try Task.checkCancellation()
+                let stream = engine.reply(to: prompt, in: conversation.id, history: history, options: requestOptions)
                 for try await text in stream {
                     guard let self, self.reply?.token == token else { return }
                     self.liveMetrics?.received(text)
@@ -128,6 +152,8 @@ final class ChatController {
                 self?.finishReply(token, in: conversation)
             } catch is CancellationError {
                 self?.finishReply(token, in: conversation)
+            } catch let error as MCPConnectorError {
+                self?.finishReply(token, in: conversation, fallback: error.localizedDescription)
             } catch {
                 Self.logger.error("Reply failed: \(String(describing: error), privacy: .public)")
                 self?.finishReply(token, in: conversation, fallback: ReplyEngine.message(for: error))

@@ -34,7 +34,7 @@ Most AI apps send your words to a server. QuietGPT does not. The AI runs on your
 - **Runs on the Neural Engine.** Replies come from the part of the chip made for AI work, not from the GPU. [We measured it](#runs-on-the-apple-neural-engine).
 - **Your rules, each time.** You write the rules once. QuietGPT follows them in each rewrite.
 - **In all apps.** Use the keyboard. You do not copy and paste between apps.
-- **Works offline.** The chat, the calendar and the keyboard work in Airplane Mode. Only the web agent uses the internet, and only when you turn it on.
+- **Works offline.** The chat, the calendar and the keyboard work in Airplane Mode. The web agent, chat web search and MCP connectors use the network when you choose to use them.
 - **Free and open source.** No account and no subscription. MIT license for the code.
 
 ## Runs on the Apple Neural Engine
@@ -117,6 +117,8 @@ This recording comes from the first chat engine, Apple Foundation Models, which 
 ### Web agent
 
 - **Web pages.** The web agent works on a web page for you. Open it from the Privacy tab. It uses the internet only when you turn it on.
+- **Search from chat.** Tap the globe to search on the next message and provide your own Brave Search API key when prompted. Approve the exact query before it is sent. QuietGPT uses the returned excerpts to answer locally and links the sources below its answer.
+- **Connected tools.** Tap the plug to connect an HTTPS MCP server and call its tools from the chat. See the [CLI bridge setup](docs/cli-connectors.md) for a train-search example and instructions for other CLIs.
 
 ### Protection
 
@@ -177,9 +179,9 @@ Real replies need iPhone 15 Pro or later. Keyboard rewrites also need Apple Inte
 | Rules, styles and people | The app group on the iPhone, shared with the keyboard. Backups do not include this settings folder |
 | Style packs | On the iPhone, until you send the file. A pack does not include your people |
 | Calendar events | QuietGPT reads them with EventKit on the iPhone. It does not keep a copy |
-| Web agent pages | The web agent loads them from the internet, only when you turn it on |
+| Web agent pages and chat searches | The web agent loads pages when enabled. The chat sends approved search queries to Brave when web search is selected |
 
-QuietGPT has no account, no analytics and no ads. Its only third-party parts are the LFM3 files and llama.cpp, and they do not use the network. The web agent is the only part that uses the internet. The keyboard does not ask for full access. **Delete all data** in the Privacy tab removes chats, rules, people and styles. Read the [privacy policy](PRIVACY.md).
+QuietGPT has no account, no analytics and no ads. LFM3 and llama.cpp run on the device. The keyboard does not ask for full access. **Delete all data** in the Privacy tab removes chats, rules, people, styles and the optional search key. Read the [privacy policy](PRIVACY.md).
 
 ### What the Privacy tab measures
 

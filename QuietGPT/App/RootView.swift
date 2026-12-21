@@ -6,7 +6,7 @@ enum AppTab: String, Hashable {
     case chats
     case calendar
     case keyboard
-    case privacy
+    case settings = "privacy"
 }
 
 struct RootView: View {
@@ -212,9 +212,11 @@ private struct MainTabs: View {
                 KeyboardScreen()
                     .id(packRevision)
             }
-            Tab("Privacy", systemImage: "hand.raised", value: AppTab.privacy) {
-                PrivacyScreen(controller: controller) {
-                    packRevision += 1
+            Tab("Settings", systemImage: "gearshape", value: AppTab.settings) {
+                NavigationStack {
+                    PrivacyScreen(controller: controller) {
+                        packRevision += 1
+                    }
                 }
             }
         }

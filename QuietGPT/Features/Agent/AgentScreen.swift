@@ -7,6 +7,7 @@ struct AgentScreen: View {
     @State private var runner = AgentRunner()
     @State private var site = ""
     @State private var task = ""
+    @State private var file: LibraryFile?
     @FocusState private var focused: Bool
 
     private var address: URL? {
@@ -49,7 +50,7 @@ struct AgentScreen: View {
                             Text("Use the internet here")
                                 .font(QuietGPTFont.callout)
                                 .foregroundStyle(palette.text)
-                            Text("Only this tab goes online, to the web page you give. QuietGPT still thinks on this iPhone.")
+                            Text("The agent opens the web page you provide. QuietGPT still thinks on this iPhone.")
                                 .font(QuietGPTFont.footnote)
                                 .foregroundStyle(palette.text2)
                         }
@@ -80,6 +81,22 @@ struct AgentScreen: View {
                     .foregroundStyle(palette.text)
                     .padding(.top, 12)
 
+                    if !LocalLibrary.shared.files.isEmpty {
+                        Menu {
+                            ForEach(LocalLibrary.shared.files) { document in
+                                Button(document.name, systemImage: "doc.text") { file = document }
+                            }
+                            if file != nil {
+                                Button("Remove file", systemImage: "xmark") { file = nil }
+                            }
+                        } label: {
+                            Label(file?.name ?? String(localized: "Use a local file"), systemImage: "paperclip")
+                                .font(QuietGPTFont.callout)
+                                .foregroundStyle(palette.accent)
+                                .padding(.top, 12)
+                        }
+                    }
+
                     if !runner.canThink {
                         Text("QuietGPT needs Apple Intelligence for this. Turn it on in Settings, then Apple Intelligence & Siri.")
                             .font(QuietGPTFont.footnote)
@@ -90,7 +107,7 @@ struct AgentScreen: View {
                     Button("Start") {
                         guard let address else { return }
                         focused = false
-                        runner.start(task: task, at: address)
+                        runner.start(task: task, at: address, file: file)
                     }
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(!canStart)

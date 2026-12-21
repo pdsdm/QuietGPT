@@ -7,6 +7,12 @@ struct ChatScreen: View {
     @Environment(\.palette) private var palette
     @State private var greeted = false
     @State private var monitorShown = false
+    @State private var showingTools = false
+    @State private var searchesWeb = false
+    @State private var selectedIntegration: Integration?
+    @State private var readsLibrary = false
+    private let library = LocalLibrary.shared
+    private let installed = InstalledIntegrations.shared
     @ScaledMetric(relativeTo: .largeTitle) private var greetingSize: CGFloat = 64
 
     private static let ideas: [(title: String, prompt: String)] = [
@@ -44,6 +50,30 @@ struct ChatScreen: View {
         .animation(Motion.spring, value: controller.hasConversation)
         .animation(Motion.gentle, value: controller.isResponding)
         .animation(Motion.spring, value: monitorShown)
+        .sheet(isPresented: $showingTools) {
+            ChatToolsMenu(
+                installed: installed, library: library, hasTools: controller.canSearchWeb,
+                chooseSearch: {
+                    selectedIntegration = nil
+                    searchesWeb = true
+                    showingTools = false
+                },
+                chooseIntegration: {
+                    selectedIntegration = $0
+                    searchesWeb = false
+                    showingTools = false
+                },
+                chooseFile: { file in
+                    insert(file)
+                    showingTools = false
+                },
+                chooseLibrary: {
+                    readsLibrary = true
+                    showingTools = false
+                }
+            )
+        }
+        .onChange(of: controller.conversation?.id) { resetTools() }
         #if DEBUG
         .onAppear {
             if DebugLaunch.opensMonitor { monitorShown = true }
@@ -207,18 +237,116 @@ struct ChatScreen: View {
                     .foregroundStyle(palette.text3)
                     .transition(.blurReplace)
             }
-            Composer(
-                text: $controller.draft,
-                placeholder: controller.hasConversation ? String(localized: "Reply") : String(localized: "Ask anything. It stays here."),
-                isResponding: controller.isResponding,
-                canSend: controller.canSend,
-                thinks: controller.canThink ? $controller.thinks : nil,
-                onSend: { controller.send() },
-                onStop: controller.stop,
-                onSecretHold: { monitorShown.toggle() }
-            )
+            if !controller.isResponding {
+                selectedTools
+                mentionSuggestions
+            }
+            composer
         }
         .padding(.horizontal, 12)
         .padding(.bottom, controller.hasConversation ? 8 : 24)
+    }
+
+    private var composer: Composer {
+        return Composer(
+            text: $controller.draft,
+            placeholder: composerPlaceholder,
+            isResponding: controller.isResponding,
+            canSend: controller.canSend,
+            thinks: controller.canThink ? $controller.thinks : nil,
+            onTools: {
+                KeyboardDismissal.hide()
+                showingTools = true
+            },
+            onSend: sendDraft,
+            onStop: controller.stop,
+            onSecretHold: { monitorShown.toggle() }
+        )
+    }
+
+    private var composerPlaceholder: String {
+        if searchesWeb { return String(localized: "Ask to search the web") }
+        if selectedIntegration != nil { return String(localized: "Ask connected tools") }
+        return controller.hasConversation ? String(localized: "Reply") : String(localized: "Ask anything. It stays here.")
+    }
+
+    @ViewBuilder
+    private var selectedTools: some View {
+        if searchesWeb || selectedIntegration != nil || readsLibrary {
+            HStack(spacing: 6) {
+                if searchesWeb {
+                    toolChip(String(localized: "Web search"), symbol: "globe") { searchesWeb = false }
+                }
+                if let selectedIntegration {
+                    toolChip(selectedIntegration.name, symbol: selectedIntegration.symbol) { self.selectedIntegration = nil }
+                }
+                if readsLibrary {
+                    toolChip(String(localized: "My files"), symbol: "doc.on.doc") { readsLibrary = false }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.leading, 7)
+        }
+    }
+
+    private func toolChip(_ title: String, symbol: String, remove: @escaping () -> Void) -> some View {
+        Button(action: remove) {
+            HStack(spacing: 6) {
+                Label(title, systemImage: symbol).lineLimit(1)
+                Image(systemName: "xmark").font(.caption2.weight(.semibold))
+            }
+            .font(QuietGPTFont.footnote)
+            .foregroundStyle(palette.accent)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(palette.accent.opacity(0.13), in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Remove \(title)")
+    }
+
+    @ViewBuilder
+    private var mentionSuggestions: some View {
+        let matches = LibraryMentionDraft.matches(in: controller.draft, files: library.files)
+        if !matches.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(matches.prefix(4)) { file in
+                    Button { insert(file, replacingMention: true) } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "doc.text").foregroundStyle(palette.accent)
+                            Text(file.name).foregroundStyle(palette.text).lineLimit(1)
+                            Spacer(minLength: 4)
+                            Image(systemName: "at").foregroundStyle(palette.text3)
+                        }
+                        .font(QuietGPTFont.callout)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .background(palette.raised, in: .rect(cornerRadius: Radius.medium))
+        }
+    }
+
+    private func insert(_ file: LibraryFile, replacingMention: Bool = false) {
+        if replacingMention, let range = LibraryMentionDraft.range(in: controller.draft) {
+            controller.draft.replaceSubrange(range, with: file.mention + " ")
+        } else {
+            if controller.draft.last?.isWhitespace == false { controller.draft += " " }
+            controller.draft += file.mention + " "
+        }
+    }
+
+    private func sendDraft() {
+        controller.send(searchWeb: searchesWeb, integration: selectedIntegration, readLibrary: readsLibrary)
+        resetTools()
+    }
+
+    private func resetTools() {
+        searchesWeb = false
+        selectedIntegration = nil
+        readsLibrary = false
     }
 }

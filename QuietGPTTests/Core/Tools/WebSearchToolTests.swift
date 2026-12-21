@@ -135,6 +135,12 @@ struct WebSearchToolTests {
         #expect(result.results.first?.contains("Argentina ganó la final") == true)
     }
 
+    @Test func choosesTheHolderOfTheAskedOffice() {
+        #expect(WikipediaSearchTool.holding(["rey de España desde 2014", "presidente del Gobierno de España"], question: "Quién es el presidente de España") == 1)
+        #expect(WikipediaSearchTool.holding(["rey de España desde 2014", "presidente del Gobierno de España"], question: "Quién es el rey de España") == 0)
+        #expect(WikipediaSearchTool.holding(["político francés", "político"], question: "Quién es el presidente de Francia") == nil)
+    }
+
     @Test func findsTheOfficeInTheQuestion() {
         #expect(WikipediaSearchTool.offices(in: "Quién es el presidente de Francia ahora").map(\.property) == ["P35", "P6", "P488"])
         #expect(WikipediaSearchTool.offices(in: "Who is the CEO of Microsoft").map(\.property) == ["P169"])
@@ -168,7 +174,7 @@ struct WebSearchToolTests {
         ("Quin any es va fundar el Barça", "1899"),
         ("Cuándo murió Antoni Gaudí", "1926"),
         ("Who founded Wikipedia", "Jimmy Wales"),
-        ("Quién es el presidente de Francia ahora", "head of state: "),
+        ("Quién es el presidente de Francia ahora", "head of state: Emmanuel Macron"),
         ("Who is the CEO of Microsoft", "Satya Nadella"),
     ])
     func liveOpenSources(question: String, answer: String) async {

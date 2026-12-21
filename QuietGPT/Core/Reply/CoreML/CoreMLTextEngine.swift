@@ -369,6 +369,7 @@ final class CoreMLTextEngine: TextEngine {
     }
 
     static func adding(_ chart: String?, to answer: String) -> String {
+        let answer = ChatChart.withoutBrokenBlocks(answer)
         guard !answer.contains("```chart"), let chart = chart ?? ChatChart.block(fromTableIn: answer) else { return answer }
         return answer + "\n\n" + chart
     }

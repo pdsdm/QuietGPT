@@ -46,6 +46,23 @@ struct ChatChart: Equatable {
         return chart
     }
 
+    static func withoutBrokenBlocks(_ answer: String) -> String {
+        var result = answer
+        var start = result.startIndex
+        while let open = result.range(of: "```chart", range: start..<result.endIndex) {
+            let close = result.range(of: "```", range: open.upperBound..<result.endIndex)
+            let body = String(result[open.upperBound..<(close?.lowerBound ?? result.endIndex)])
+            if close != nil, parse(body) != nil {
+                start = close?.upperBound ?? result.endIndex
+                continue
+            }
+            let offset = result.distance(from: result.startIndex, to: open.lowerBound)
+            result.removeSubrange(open.lowerBound..<(close?.upperBound ?? result.endIndex))
+            start = result.index(result.startIndex, offsetBy: offset)
+        }
+        return result.replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     static func block(fromTableIn answer: String) -> String? {
         let tables = MarkdownBlocks.parse(answer).filter { $0.kind == .table }
         guard tables.count == 1, let rows = tables.first?.text.components(separatedBy: "\n"), rows.count >= 4, MarkdownBlocks.isDivider(rows[1]) else { return nil }

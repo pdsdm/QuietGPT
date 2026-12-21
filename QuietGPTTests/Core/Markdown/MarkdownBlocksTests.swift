@@ -123,4 +123,11 @@ struct MarkdownBlocksTests {
         #expect(ChatChart.number("2,5") == 2.5)
         #expect(ChatChart.number("~2 millones") == nil)
     }
+
+    @Test func removesOnlyBrokenCharts() {
+        let good = "```chart\n{\"type\":\"bar\",\"title\":\"T\",\"labels\":[\"a\",\"b\"],\"values\":[1,2]}\n```"
+        let bad = "```chart\n{\"type\":\"bar\",\"value\":1}\n```"
+        #expect(ChatChart.withoutBrokenBlocks("Uno\n\n\(bad)\n\nDos\n\n\(good)") == "Uno\n\nDos\n\n\(good)")
+        #expect(ChatChart.withoutBrokenBlocks("Uno\n\n```chart\n{") == "Uno")
+    }
 }

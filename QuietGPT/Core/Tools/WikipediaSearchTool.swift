@@ -130,7 +130,7 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
                 let intro = extract.components(separatedBy: "\n==").first ?? extract
                 let opening = String(intro.prefix(600))
                 let rest = String(extract.dropFirst(opening.count))
-                let passages = hasFigures ? "" : Self.passages(in: rest, question: question, title: page.title, limit: 2000)
+                let passages = hasFigures ? "" : Self.passages(in: rest, question: question, title: page.title, limit: 1200)
                 block += "\n" + ToolHTTP.untrustedText(passages.isEmpty && !hasFigures ? String(intro.prefix(2400)) : opening, limit: 2400)
                 if !passages.isEmpty { block += "\n" + ToolHTTP.untrustedText(passages, limit: 2000) }
             } else {
@@ -180,6 +180,7 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
         let topics = topics(of: question, title: title)
         guard !topics.isEmpty else { return "" }
         let dates = Set(years(in: question).map(String.init))
+        let asksDate = ToolRouter.normalized(question).range(of: #"\b(cuando|ano|fecha|quan|any|data|when|year|date)\b"#, options: .regularExpression) != nil
         let introEnd = article.range(of: "\n==")?.lowerBound ?? article.endIndex
         let introLines = article[..<introEnd].components(separatedBy: "\n").count
         var sentences: [(line: Int, text: String)] = []
@@ -189,16 +190,18 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
                 if text.count >= 25 { sentences.append((line, String(text.prefix(400)))) }
             }
         }
-        let scored = sentences.enumerated().compactMap { index, sentence -> (index: Int, score: Int, text: String)? in
+        let scored = sentences.enumerated().compactMap { index, sentence -> (index: Int, score: Int, text: String, intro: Bool)? in
             let words = ToolRouter.normalized(sentence.text).split(whereSeparator: { !$0.isLetter && !$0.isNumber })
             let matches = topics.filter { topic in words.contains { $0.hasPrefix(topic) } }.count
             guard matches > 0 else { return nil }
             let dated = dates.filter { date in words.contains { $0 == date } }.count
-            return (index, matches * 2 + dated * 2 + (years(in: sentence.text).isEmpty ? 0 : 1) + (sentence.line < introLines ? 3 : 0), sentence.text)
+            return (index, matches * 2 + dated * 2 + (years(in: sentence.text).isEmpty ? 0 : asksDate ? 4 : 1) + (sentence.line < introLines ? 3 : 0), sentence.text, sentence.line < introLines)
         }
+        let asksSize = !topics.isDisjoint(with: ["tall", "heigh", "altur", "mide"])
+        let direct = scored.filter { $0.intro && (asksDate ? !years(in: $0.text).isEmpty : asksSize && $0.text.contains(where: \.isNumber)) }
         var kept: [(index: Int, text: String)] = []
         var count = 0
-        for passage in scored.sorted(by: { ($0.score, $1.index) > ($1.score, $0.index) }) where count + passage.text.count + 1 <= limit {
+        for passage in (direct.isEmpty ? scored : direct).sorted(by: { ($0.score, $1.index) > ($1.score, $0.index) }) where count + passage.text.count + 1 <= limit {
             kept.append((passage.index, passage.text))
             count += passage.text.count + 1
         }
@@ -260,12 +263,33 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
         guard !found.isEmpty else { return [] }
         let labels: Entities = try await load(host: "www.wikidata.org", items: [
             "action": "wbgetentities", "format": "json", "ids": Set(found.map(\.person)).sorted().joined(separator: "|"),
-            "props": "labels", "languages": "\(language)|en|mul",
+            "props": "labels|descriptions", "languages": "\(language)|en|mul",
         ])
-        return found.compactMap { office in
-            guard let names = labels.entities?[office.person]?.labels, let name = (names[language] ?? names["en"] ?? names["mul"])?.value else { return nil }
-            return "\(office.title): \(ToolHTTP.untrustedText(name, limit: 80))" + (office.since.map { " (since \($0))" } ?? "")
+        let people = found.compactMap { office -> (text: String, description: String)? in
+            let entity = labels.entities?[office.person]
+            guard let names = entity?.labels, let name = (names[language] ?? names["en"] ?? names["mul"])?.value else { return nil }
+            let described = entity?.descriptions?[language]?.value ?? ""
+            let detail = [described.isEmpty ? nil : ToolHTTP.untrustedText(described, limit: 100), office.since.map { "since \($0)" }].compactMap(\.self).joined(separator: ", ")
+            return ("\(office.title): \(ToolHTTP.untrustedText(name, limit: 80))" + (detail.isEmpty ? "" : " (\(detail))"), described)
         }
+        let asked = Self.holding(people.map(\.description), question: question)
+        return asked.map { [people[$0].text] } ?? people.map(\.text)
+    }
+
+    static func holding(_ descriptions: [String], question: String) -> Int? {
+        func roles(_ text: String) -> Set<String> {
+            let words = ToolRouter.normalized(text).split(whereSeparator: { !$0.isLetter })
+            var found: Set<String> = []
+            for word in words {
+                if word.hasPrefix("president") { found.insert("president") }
+                if word.hasPrefix("ministr") || word == "minister" { found.insert("minister") }
+                if ["rey", "reina", "rei", "king", "queen", "monarca", "monarch"].contains(String(word)) { found.insert("king") }
+            }
+            return found
+        }
+        let asked = roles(question)
+        let matches = descriptions.indices.filter { !roles(descriptions[$0]).isDisjoint(with: asked) }
+        return matches.count == 1 ? matches[0] : nil
     }
 
     static func summary(of figures: [Int: Int], question: String) -> String {
@@ -348,6 +372,17 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
     private struct Entities: Decodable {
         struct Entity: Decodable {
             let labels: [String: Label]?
+            let descriptions: [String: Label]?
+
+            init(from decoder: Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                labels = try? container.decodeIfPresent([String: Label].self, forKey: .labels)
+                descriptions = try? container.decodeIfPresent([String: Label].self, forKey: .descriptions)
+            }
+
+            private enum CodingKeys: String, CodingKey {
+                case labels, descriptions
+            }
         }
         struct Label: Decodable {
             let value: String

@@ -20,6 +20,9 @@ struct TextOptions {
     var onThought: (@Sendable (String) -> Void)?
     var tools: [any AssistantTool] = []
     var onTool: (@Sendable (ToolActivity) -> Void)?
+    var confirm: (@Sendable ([ToolProposal]) async -> Bool)?
+    var data: (any PhoneData)?
+    var now: Date?
 }
 
 @MainActor

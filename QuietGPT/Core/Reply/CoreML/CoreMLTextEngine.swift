@@ -199,12 +199,17 @@ final class CoreMLTextEngine: TextEngine {
     static let toolContext = 4096
     static let toolHistoryCharacters = 6000
 
-    static func toolHistory(_ history: [ChatTurn]) -> [ChatTurn] {
+    static func historyLimit(for tools: [any AssistantTool]) -> Int {
+        let extra = tools.filter { $0.tier > .helper }.map(\.schemaLine.count).reduce(0, +)
+        return max(2000, toolHistoryCharacters - extra)
+    }
+
+    static func toolHistory(_ history: [ChatTurn], limit: Int = toolHistoryCharacters) -> [ChatTurn] {
         var kept: [ChatTurn] = []
         var characters = 0
         for turn in history.reversed() {
             characters += turn.text.count
-            guard characters <= toolHistoryCharacters else { break }
+            guard characters <= limit else { break }
             kept.insert(turn, at: 0)
         }
         if kept.first?.role == .assistant {
@@ -218,9 +223,10 @@ final class CoreMLTextEngine: TextEngine {
         let tools = options.tools
         let onThought = options.onThought
         let onTool = options.onTool
-        let calendar = Calendar.current
-        let system = LFMPrompt.toolSystem(tools: tools, prompt: prompt, now: .now, calendar: calendar)
-        let recent = Self.toolHistory(history)
+        let confirm = options.confirm
+        let context = ToolContext(now: options.now ?? .now, calendar: .current, data: options.data ?? LivePhoneData.shared)
+        let system = LFMPrompt.toolSystem(tools: tools, prompt: prompt, now: context.now, calendar: context.calendar)
+        let recent = Self.toolHistory(history, limit: Self.historyLimit(for: tools))
         let cancelled = OSAllocatedUnfairLock(initialState: false)
         running = cancelled
         return AsyncThrowingStream { continuation in
@@ -254,22 +260,9 @@ final class CoreMLTextEngine: TextEngine {
                             final = LFMPrompt.clean(raw, thinking: true, final: true, prompt: prompt)
                             break
                         }
-                        var results: [String] = []
-                        for call in calls {
-                            guard used < Self.toolCalls else {
-                                results.append("Tool limit reached. Do not call more tools. Reply to the user now.")
-                                continue
-                            }
-                            used += 1
-                            guard let tool = tools.first(where: { $0.name == call.name }) else {
-                                results.append("There is no tool named \(call.name).")
-                                continue
-                            }
-                            let result = await tool.run(call.arguments, now: .now, calendar: calendar)
-                            if result.ok, tool.tier >= .change { acted = true }
-                            onTool?(ToolActivity(tool: call.name, summary: result.summary, ok: result.ok))
-                            results.append(result.text)
-                        }
+                        let outcome = await Self.runCalls(calls, tools: tools, context: context, used: &used, confirm: confirm, onTool: onTool)
+                        if outcome.acted { acted = true }
+                        let results = outcome.results
                         next = LFMPrompt.toolResults(results, thinking: true)
                         full += raw + next
                     }
@@ -288,6 +281,47 @@ final class CoreMLTextEngine: TextEngine {
                 task.cancel()
             }
         }
+    }
+
+    static let cancelledText = "The user tapped Cancel. Nothing changed. Do not try again. Tell the user that nothing changed."
+    static let noConfirmText = "Changes need the user's OK, and this chat can't ask for it. Nothing changed."
+
+    static func runCalls(_ calls: [LFMToolCall], tools: [any AssistantTool], context: ToolContext, used: inout Int, confirm: (@Sendable ([ToolProposal]) async -> Bool)?, onTool: (@Sendable (ToolActivity) -> Void)?) async -> (results: [String], acted: Bool) {
+        var results = [String](repeating: "", count: calls.count)
+        var waiting: [(index: Int, proposal: ToolProposal, apply: @Sendable () async -> ToolResult)] = []
+        var acted = false
+        for (index, call) in calls.enumerated() {
+            guard used < toolCalls else {
+                results[index] = "Tool limit reached. Do not call more tools. Reply to the user now."
+                continue
+            }
+            used += 1
+            guard let tool = tools.first(where: { $0.name == call.name }) else {
+                results[index] = "There is no tool named \(call.name)."
+                continue
+            }
+            switch await tool.step(call.arguments, context: context) {
+            case .result(let result):
+                onTool?(ToolActivity(tool: call.name, summary: result.summary, ok: result.ok))
+                results[index] = result.text
+            case .proposal(let proposal, let apply):
+                waiting.append((index, proposal, apply))
+            }
+        }
+        guard !waiting.isEmpty else { return (results, false) }
+        let allowed = await confirm?(waiting.map(\.proposal)) ?? false
+        for item in waiting {
+            guard allowed else {
+                onTool?(ToolActivity(tool: item.proposal.tool, summary: String(localized: "Cancelled: \(item.proposal.lines.first ?? item.proposal.title)"), ok: false))
+                results[item.index] = confirm == nil ? noConfirmText : cancelledText
+                continue
+            }
+            let result = await item.apply()
+            if result.ok { acted = true }
+            onTool?(ToolActivity(tool: item.proposal.tool, summary: result.summary, ok: result.ok))
+            results[item.index] = result.text
+        }
+        return (results, acted)
     }
 
     nonisolated private static func round(core: CoreMLCore, conversation: UUID, round: Int, system: String, full: String, next: String, cancelled: OSAllocatedUnfairLock<Bool>, yield: @escaping @Sendable (String) -> Void) async throws -> String {

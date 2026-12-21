@@ -25,12 +25,40 @@ nonisolated struct ToolResult: Sendable, Equatable {
     var ok = true
 }
 
+nonisolated struct ToolContext: Sendable {
+    var now: Date
+    var calendar: Calendar
+    var data: any PhoneData
+}
+
+nonisolated struct ToolProposal: Codable, Equatable, Sendable, Identifiable {
+    var id = UUID()
+    let tool: String
+    let title: String
+    let lines: [String]
+}
+
+nonisolated enum ToolStep: Sendable {
+    case result(ToolResult)
+    case proposal(ToolProposal, apply: @Sendable () async -> ToolResult)
+}
+
 nonisolated protocol AssistantTool: Sendable {
     var name: String { get }
     var description: String { get }
     var parameters: [ToolParameter] { get }
     var tier: ToolTier { get }
+    func step(_ arguments: [String: String], context: ToolContext) async -> ToolStep
+}
+
+nonisolated protocol HelperTool: AssistantTool {
     func run(_ arguments: [String: String], now: Date, calendar: Calendar) async -> ToolResult
+}
+
+nonisolated extension HelperTool {
+    func step(_ arguments: [String: String], context: ToolContext) async -> ToolStep {
+        .result(await run(arguments, now: context.now, calendar: context.calendar))
+    }
 }
 
 nonisolated extension AssistantTool {

@@ -106,7 +106,7 @@ nonisolated enum ToolText {
     }
 }
 
-nonisolated struct CurrentTimeTool: AssistantTool {
+nonisolated struct CurrentTimeTool: HelperTool {
     let name = "get_current_datetime"
     let description = "Get today's date, the weekday and the time now."
     let parameters: [ToolParameter] = []
@@ -119,7 +119,7 @@ nonisolated struct CurrentTimeTool: AssistantTool {
     }
 }
 
-nonisolated struct DateResolveTool: AssistantTool {
+nonisolated struct DateResolveTool: HelperTool {
     let name = "date_resolve"
     let description = "Turn a day word into a date. Examples: today, tomorrow, Monday, next Tuesday, this weekend, next week, mañana, dilluns."
     let parameters = [ToolParameter(name: "text", type: "string", description: "The day word")]
@@ -135,7 +135,7 @@ nonisolated struct DateResolveTool: AssistantTool {
     }
 }
 
-nonisolated struct ClockAddTool: AssistantTool {
+nonisolated struct ClockAddTool: HelperTool {
     let name = "clock_add"
     let description = "Add or subtract minutes from a time. Example: time 14:00 and minutes -15 gives 13:45."
     let parameters = [
@@ -154,7 +154,7 @@ nonisolated struct ClockAddTool: AssistantTool {
     }
 }
 
-nonisolated struct DaysBetweenTool: AssistantTool {
+nonisolated struct DaysBetweenTool: HelperTool {
     let name = "days_between"
     let description = "Count the days from one date to another."
     let parameters = [
@@ -173,7 +173,7 @@ nonisolated struct DaysBetweenTool: AssistantTool {
     }
 }
 
-nonisolated struct CalculatorTool: AssistantTool {
+nonisolated struct CalculatorTool: HelperTool {
     let name = "calculator"
     let description = "Calculate an arithmetic expression with + - * / and parentheses."
     let parameters = [ToolParameter(name: "expression", type: "string", description: "For example (64.5*18)/100")]
@@ -189,7 +189,7 @@ nonisolated struct CalculatorTool: AssistantTool {
     }
 }
 
-nonisolated struct UnitTool: AssistantTool {
+nonisolated struct UnitTool: HelperTool {
     let name = "unit_convert"
     let description = "Convert a value from one unit to another. Examples: km to mi, kg to lb, C to F, cm to in, l to gal."
     let parameters = [

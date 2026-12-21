@@ -13,7 +13,7 @@ struct HelperToolsTests {
         calendar.date(from: DateComponents(year: 2026, month: 11, day: 13, hour: 10, minute: 0))!
     }
 
-    private func run(_ tool: any AssistantTool, _ arguments: [String: String]) async -> ToolResult {
+    private func run(_ tool: any HelperTool, _ arguments: [String: String]) async -> ToolResult {
         await tool.run(arguments, now: now, calendar: calendar)
     }
 

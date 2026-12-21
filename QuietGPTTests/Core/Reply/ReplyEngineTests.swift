@@ -93,6 +93,20 @@ struct ReplyEngineTests {
         #expect(engine.prompts == [prompt, ReplyEngine.firm(prompt, in: "es")])
     }
 
+    @Test func searchRepliesAskForTheLanguageAtOnce() async throws {
+        let prompt = "cuántos habitantes tenía París en 2002 y ahora"
+        let spanish = "París tenía unos 2,1 millones de habitantes."
+        let engine = FakeTextEngine([.success(spanish)])
+        let reply = ReplyEngine(engine: engine)
+        var options = TextOptions()
+        options.directSearch = prompt
+
+        let text = try await collect(reply.reply(to: prompt, in: UUID(), history: [], options: options))
+
+        #expect(text == spanish)
+        #expect(engine.prompts == [ReplyEngine.firm(prompt, in: "es")])
+    }
+
     @Test func passesOtherErrorsThrough() async {
         let engine = FakeTextEngine([.failure(.refused)])
         let reply = ReplyEngine(engine: engine)

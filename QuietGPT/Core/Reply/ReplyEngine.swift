@@ -124,6 +124,10 @@ final class ReplyEngine {
             _ = try await stream(prompt, expected: nil, conversationID: conversationID, history: history, options: options, into: continuation)
             return
         }
+        if options.directSearch != nil {
+            _ = try await stream(Self.firm(prompt, in: expected), expected: nil, conversationID: conversationID, history: history, options: options, into: continuation)
+            return
+        }
         if try await stream(prompt, expected: expected, conversationID: conversationID, history: history, options: options, into: continuation) {
             return
         }

@@ -110,7 +110,7 @@ struct PhoneToolsTests {
         let data = data()
         let delete = await result(DeleteEventTool(), ["title": "padel"], data)
         #expect(delete?.ok == false)
-        #expect(delete?.text.hasSuffix("More than one event matches. Ask the user which one, and do not act yet.") == true)
+        #expect(delete?.text.hasSuffix("More than one event matches. Ask the user which one they mean, as a question, and do not act yet.") == true)
         let contacts = await result(ContactsFindTool(), ["name": "Marc"], data)
         #expect(contacts?.text == "Marc Soler, 600 111 222\nMarc Vidal, 600 333 444\nMore than one contact matches. Ask the user which one, and do not act yet.")
         let one = await result(ContactsFindTool(), ["name": "marc sol"], data)

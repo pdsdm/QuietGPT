@@ -49,6 +49,8 @@ struct ToolRouterTests {
         #expect(names("Pon una alarma a las 7").contains("alarm_set"))
         #expect(names("Set a timer for 10 minutes").contains("timer_start"))
         #expect(names("What is Marc's phone number?").contains("contacts_find"))
+        #expect(names("When is my dentist appointment?").contains("calendar_find_event"))
+        #expect(names("Quan tinc pàdel aquesta setmana?").contains("calendar_find_event"))
         #expect(!names("Remind me to call mum tomorrow at 9").contains("alarm_set"))
         #expect(!names("What is 15% of 80?").contains("calendar_list_events"))
     }

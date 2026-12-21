@@ -38,6 +38,8 @@ nonisolated enum ToolRouter {
         #"\b(phone number|number for|number of|contact for|telefono de|numero de|contacto de|telefon de|contacte de)\b"#,
         #"\b(wake me|alarm at|alarm for|timer|alarma a las|alarma para|temporizador|despiertame|alarma a les|temporitzador|desperta m)\b"#,
         #"\b(plan my|organize my|organise my|planifica|organiza|organitza)\b"#,
+        #"\b(when is my|when s my|when do i have|when am i|cuando es mi|cuando tengo|cuando juego|quan es el meu|quan es la meva|quan tinc|quan jugo)\b"#,
+        #"\b(my|mi|el meu|la meva) (appointment|meeting|event|cita|reunion|evento|reunio|esdeveniment)\b"#,
     ].compactMap { try? NSRegularExpression(pattern: $0, options: [.caseInsensitive]) }
 
     private static func group(_ pattern: String) -> NSRegularExpression? {

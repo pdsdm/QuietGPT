@@ -79,7 +79,7 @@ nonisolated enum PhoneToolText {
         }
         if events.count > 1 {
             let lines = events.prefix(8).map { line($0, calendar: context.calendar) }
-            return .failure(ToolResult(text: lines.joined(separator: "\n") + "\nMore than one event matches. Ask the user which one, and do not act yet.", summary: "\(events.count) events match \(text)", ok: false))
+            return .failure(ToolResult(text: lines.joined(separator: "\n") + "\nMore than one event matches. Ask the user which one they mean, as a question, and do not act yet.", summary: "\(events.count) events match \(text)", ok: false))
         }
         return .success(events[0])
     }
@@ -216,12 +216,12 @@ nonisolated struct CreateEventTool: AssistantTool {
 
 nonisolated struct MoveEventTool: AssistantTool {
     let name = "calendar_move_event"
-    let description = "Move a calendar event to a new day or time. It keeps the same length. The user sees a card and must allow it."
+    let description = "Move a calendar event to a new day or time. It keeps the same length, and the same time when new_time is left out. The user sees a card and must allow it."
     let parameters = [
         ToolParameter(name: "title", type: "string", description: "Words in the event title"),
         ToolParameter(name: "date", type: "string", description: "Day of the event now as YYYY-MM-DD", required: false),
         ToolParameter(name: "new_date", type: "string", description: "New day as YYYY-MM-DD. Leave out to keep the day", required: false),
-        ToolParameter(name: "new_time", type: "string", description: "New start time as HH:MM. Leave out to keep the time", required: false),
+        ToolParameter(name: "new_time", type: "string", description: "New start time as HH:MM. Leave out to keep the same time", required: false),
     ]
     let tier = ToolTier.change
 

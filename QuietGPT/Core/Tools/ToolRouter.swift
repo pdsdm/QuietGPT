@@ -45,7 +45,7 @@ nonisolated enum ToolRouter {
     }
 
     private static let calendarWords = group(#"\b(calendar|agenda|schedule|event|events|meeting|meetings|appointment|appointments|free|busy|what do i have|do i have|what have i got|what s on|my day|my week|plan|book|move|reschedule|push|cancel|delete|remove|dentist|doctor|dinner|lunch|calendario|evento|eventos|reunion|reuniones|cita|citas|libre|ocupad|que tengo|tengo|hueco|reserva|mueve|cambia|cancela|borra|elimina|quita|anul|esborra|treu|planifica|organiza|dentista|medico|cena|comida|calendari|esdeveniment|reunio|reunions|cites|lliure|ocupat|que tinc|tinc|forat|mou|canvia|organitza|metge|sopar|dinar)"#)
-    private static let reminderWords = group(#"\b(remind(?! me\W*(what|of|who|how|where|which|why))|reminder|reminders|to do|todo|task|tasks|recuerda|recordatorio|recordatorios|pendiente|pendientes|tarea|tareas|recorda|recordatori|recordatoris|tasca|tasques)"#)
+    private static let reminderWords = group(#"\b(remind(?! me\W*(what|of|who|how|where|which|why))|reminder|reminders|to do|todo|task|tasks|my day|brief|resumen|resum|recuerda|recordatorio|recordatorios|pendiente|pendientes|tarea|tareas|recorda|recordatori|recordatoris|tasca|tasques)"#)
     private static let alarmWords = group(#"\b(alarm|alarms|wake|timer|alarma|alarmas|despiert|temporizador|alarmes|desperta|temporitzador)"#)
     private static let contactWords = group(#"\b(contact|contacts|phone number|number for|number of|telefono|numero de|contacto|contacte|telefon)"#)
 

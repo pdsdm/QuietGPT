@@ -153,6 +153,14 @@ enum DebugEval {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.withoutEscapingSlashes, .sortedKeys]
         let label = label ?? engine.evalLabel
+        if name.hasPrefix("phone-") {
+            guard let engine = engine as? CoreMLTextEngine, let data = try? Data(contentsOf: documents.appending(path: "eval-\(name).json")), let spec = try? JSONDecoder().decode(DebugPhoneEval.Spec.self, from: data) else {
+                logger.error("Phone eval set missing: \(name, privacy: .public)")
+                return
+            }
+            await DebugPhoneEval.run(engine: engine, spec: spec, output: documents.appending(path: "lfm-iphone-\(label)-\(name).jsonl"))
+            return
+        }
         if name.hasPrefix("tools-") {
             guard let engine = engine as? CoreMLTextEngine, let data = try? Data(contentsOf: documents.appending(path: source)), let spec = try? JSONDecoder().decode(DebugToolEval.Spec.self, from: data) else {
                 logger.error("Tool eval set missing: \(source, privacy: .public)")

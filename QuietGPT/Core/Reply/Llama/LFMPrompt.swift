@@ -224,7 +224,7 @@ nonisolated extension LFMPrompt {
         if tools.contains(where: { $0.tier >= .change }) {
             phone.append("- To add, move or delete an event, or to add a reminder, an alarm or a timer, call its tool. The app shows the user a card with Allow and Cancel. Do not ask for an OK in text first.")
             phone.append("- To change the day or the time of an event that exists, call calendar_move_event. Never add a second event for it.")
-            phone.append("- If the user gave no time and no part of the day for a new event or an alarm, ask for the time and do not call the tool yet. For a part of the day such as morning or evening, or when the user asks you to plan, choose a free time in it.")
+            phone.append("- If the user gave no time and no part of the day for a new event or an alarm, ask for the time and do not call the tool yet. For a part of the day such as morning or evening, or when the user asks you to plan, choose a free time in it. A reminder can have no date or time: then add it without them.")
             phone.append("- If a person, an event or a reminder matches more than one, ask the user which one, and do not act yet.")
         }
         let extra = phone.isEmpty ? "" : "\n" + phone.joined(separator: "\n")

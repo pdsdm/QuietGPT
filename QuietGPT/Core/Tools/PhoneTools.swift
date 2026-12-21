@@ -169,10 +169,16 @@ nonisolated struct FindEventTool: AssistantTool {
     func step(_ arguments: [String: String], context: ToolContext) async -> ToolStep {
         guard await context.data.allow(.calendar) else { return .result(PhoneToolText.denied(.calendar)) }
         let text = arguments["text"] ?? ""
-        let found = await PhoneToolText.matching(text, on: PhoneToolText.day(arguments["date"], context: context), context: context)
+        let day = PhoneToolText.day(arguments["date"], context: context)
+        var found = await PhoneToolText.matching(text, on: day, context: context)
+        var note = ""
+        if found.isEmpty, let day {
+            found = await PhoneToolText.matching(text, on: nil, context: context)
+            note = found.isEmpty ? "" : "No match on \(ToolText.label(day, calendar: context.calendar)). Matches on other days:\n"
+        }
         guard !found.isEmpty else { return .result(ToolResult(text: "No event matches.", summary: "No event matches \(text)")) }
         let lines = found.prefix(10).map { PhoneToolText.line($0, calendar: context.calendar) }
-        return .result(ToolResult(text: lines.joined(separator: "\n"), summary: "\(text): \(found.count) found"))
+        return .result(ToolResult(text: note + lines.joined(separator: "\n"), summary: "\(text): \(found.count) found"))
     }
 }
 

@@ -74,6 +74,8 @@ struct PhoneToolsTests {
         #expect(found?.text == "Saturday 2026-11-14, 10:00 to 11:30: Padel with Marc\nMonday 2026-11-16, 19:00 to 20:00: Padel class")
         let none = await result(FindEventTool(), ["text": "yoga"], data())
         #expect(none?.text == "No event matches.")
+        let elsewhere = await result(FindEventTool(), ["text": "dentist", "date": "2026-11-20"], data())
+        #expect(elsewhere?.text == "No match on Friday 2026-11-20. Matches on other days:\nFriday 2026-11-13, 16:00 to 17:00: Dentist")
     }
 
     @Test func createWaitsForApply() async {

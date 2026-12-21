@@ -115,8 +115,9 @@ struct WebSearchToolTests {
         #expect(outcome.sources.map { $0.host() } == ["es.wikipedia.org", "www.wikidata.org"])
         #expect(outcome.results.first?.contains("1999: 2 125 246; 2025: 2 089 752.") == true)
         #expect(outcome.results.first?.contains("There is no figure for 2002. The nearest years are 1999: 2 125 246 and 2025: 2 089 752.") == true)
-        let chart = WikipediaSearchTool.chart(of: [1999: 2125246, 2025: 2089752], title: "París") ?? ""
+        let chart = WikipediaSearchTool.chart(of: [1999: 2125246, 2025: 2089752], title: "París", language: "es") ?? ""
         guard case .chart(let parsed)? = MarkdownBlocks.parse(chart).first?.kind else { Issue.record("No chart"); return }
+        #expect(parsed.title == "Población: París")
         #expect(parsed.series.first?.values == [2125246, 2089752])
         #expect(outcome.results.first?.contains("2 249 975") == true)
         #expect((outcome.results.first?.count ?? Int.max) <= 3800)

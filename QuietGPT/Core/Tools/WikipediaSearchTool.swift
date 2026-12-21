@@ -118,7 +118,7 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
             if urls.isEmpty {
                 if Self.asksPopulation(question), let id = page.pageprops?.wikibase_item, let figures = try? await population(of: id, question: question) {
                     block += "\n" + Self.summary(of: figures, question: question)
-                    chart = Self.chart(of: figures, title: page.title)
+                    chart = Self.chart(of: figures, title: page.title, language: language)
                     hasFigures = true
                     item = URL(string: "https://www.wikidata.org/wiki/\(id)")
                 }
@@ -285,12 +285,14 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
         value.formatted(.number.grouping(.automatic).locale(Locale(identifier: "fr_FR"))).map { $0.isNumber || $0 == "-" ? String($0) : " " }.joined()
     }
 
-    static func chart(of figures: [Int: Int], title: String) -> String? {
+    private static let populationNames = ["es": "Población", "ca": "Població", "de": "Einwohner", "it": "Popolazione", "pt": "População"]
+
+    static func chart(of figures: [Int: Int], title: String, language: String) -> String? {
         guard figures.count > 1 else { return nil }
         let years = figures.keys.sorted()
         let body: [String: Any] = [
             "type": "line",
-            "title": String(localized: "Population: \(String(title.prefix(80)))"),
+            "title": "\(populationNames[language] ?? "Population"): \(String(title.prefix(80)))",
             "labels": years.map(String.init),
             "series": [["name": String(title.prefix(60)), "values": years.map { figures[$0] ?? 0 }] as [String: Any]],
             "note": "Wikidata",

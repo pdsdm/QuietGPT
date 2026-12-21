@@ -29,7 +29,7 @@ final class FallbackTextEngine: TextEngine {
     }
 
     var supportsTools: Bool {
-        current.supportsTools
+        main.isAvailable ? main.supportsTools : fallback.supportsTools
     }
 
     var readiness: TextReadiness {
@@ -44,7 +44,9 @@ final class FallbackTextEngine: TextEngine {
     }
 
     func reply(to prompt: String, in conversationID: UUID, history: [ChatTurn], options: TextOptions) -> AsyncThrowingStream<String, Error> {
-        current.reply(to: prompt, in: conversationID, history: history, options: options)
+        let needsMain = options.directSearch != nil || options.tools.contains { $0.tier == .internet }
+        let engine = needsMain && main.isAvailable ? main : current
+        return engine.reply(to: prompt, in: conversationID, history: history, options: options)
     }
 
     func forget(_ conversationID: UUID) {

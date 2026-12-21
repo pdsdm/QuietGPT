@@ -44,6 +44,14 @@ struct FallbackTextEngineTests {
         #expect(try await collect(engine.reply(to: "Hi", in: UUID(), history: [], options: TextOptions())) == "fallback")
     }
 
+    @Test func webSearchWaitsForTheMainEngineDuringSetup() async throws {
+        let (_, fallback, engine) = engines(main: .setup)
+        var options = TextOptions()
+        options.directSearch = "Hi"
+        #expect(try await collect(engine.reply(to: "Hi", in: UUID(), history: [], options: options)) == "main")
+        #expect(fallback.prompts.isEmpty)
+    }
+
     @Test func waitsForSetupWithoutAFallback() async throws {
         let (_, _, engine) = engines(main: .setup, fallbackAvailable: false)
         #expect(engine.readiness == .setup)

@@ -250,7 +250,7 @@ final class CoreMLTextEngine: TextEngine {
                 var searched: (call: String, text: String)?
                 for tool in searchTools {
                     guard let direct else { break }
-                    let query = tool.name == WebSearchTool.toolName ? direct : WebSearchTool.query(for: direct, now: context.now)
+                    let query = [WebSearchTool.toolName, WikipediaSearchTool.toolName].contains(tool.name) ? direct : WebSearchTool.query(for: direct, now: context.now)
                     let result: ToolResult
                     switch await tool.step(WebSearchTool.arguments(query: query, for: tool.parameters), context: context) {
                     case .result(let value): result = value

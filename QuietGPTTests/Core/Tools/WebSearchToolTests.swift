@@ -87,21 +87,77 @@ struct WebSearchToolTests {
         #expect(WebSearchTool.arguments(query: "Paris", for: []) == ["query": "Paris"])
     }
 
-    @Test func wikipediaSearchesKeyWords() async {
-        #expect(WikipediaSearchTool.keywords(in: "Cuántos habitantes tenía París en 2002 vs ahora") == "habitantes París")
-        #expect(WikipediaSearchTool.language(of: "Cuántos habitantes tenía París en 2002 vs ahora") == "es")
+    @Test func wikipediaReadsTheArticleAndDatedFigures() async {
+        let question = "Cuántos habitantes tenía París en 2002 vs ahora"
+        #expect(WikipediaSearchTool.keywords(in: question) == "habitantes París 2002")
+        #expect(WikipediaSearchTool.name(in: question) == "París")
+        #expect(WikipediaSearchTool.name(in: "How tall is the Eiffel Tower?") == "Eiffel Tower")
+        #expect(WikipediaSearchTool.name(in: "cuánto mide la torre más alta") == nil)
+        #expect(WikipediaSearchTool.language(of: question) == "es")
         let tool = WikipediaSearchTool { request in
-            #expect(request.url?.host() == "es.wikipedia.org")
-            #expect(request.url?.query()?.contains("gsrsearch=habitantes%20Par%C3%ADs") == true)
-            let json = #"{"query":{"pages":[{"title":"París","index":1,"extract":"París tiene 2 048 472 habitantes (2023).","fullurl":"https://es.wikipedia.org/wiki/Par%C3%ADs"}]}}"#
+            let query = request.url?.query() ?? ""
+            let json: String
+            if request.url?.host() == "www.wikidata.org" {
+                #expect(query.contains("entity=Q90"))
+                json = #"{"claims":{"P1082":[{"mainsnak":{"datavalue":{"value":{"amount":"+2125246","unit":"1"}}},"qualifiers":{"P585":[{"datavalue":{"value":{"time":"+1999-01-01T00:00:00Z"}}}],"P459":[{"datavalue":{"value":"census"}}]},"rank":"normal"},{"mainsnak":{"datavalue":{"value":{"amount":"+2089752"}}},"qualifiers":{"P585":[{"datavalue":{"value":{"time":"+2025-01-01T00:00:00Z"}}}]},"rank":"preferred"}]}}"#
+            } else if query.contains("titles=") {
+                json = #"{"query":{"pages":[{"title":"París","extract":"París es la capital de Francia y tiene muchos museos conocidos.\nEn 2011 la ciudad tenía 2 249 975 habitantes según el censo oficial.","fullurl":"https://es.wikipedia.org/wiki/Par%C3%ADs","pageprops":{"wikibase_item":"Q90"}}]}}"#
+            } else {
+                Issue.record("Unexpected request")
+                json = "{}"
+            }
             let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
             return (Data(json.utf8), response)
         }
         let context = ToolContext(now: Self.date(2026, 12, 21), calendar: .current, data: MockPhoneData(.init()))
         var used = 0
-        let outcome = await CoreMLTextEngine.runCalls([LFMToolCall(name: tool.name, arguments: ["query": "Cuántos habitantes tenía París en 2002 vs ahora"])], tools: [tool], context: context, used: &used, confirm: { _ in true }, onTool: nil)
-        #expect(outcome.sources.map(\.host) == ["es.wikipedia.org"])
-        #expect(outcome.results.first?.contains("2 048 472") == true)
+        let outcome = await CoreMLTextEngine.runCalls([LFMToolCall(name: tool.name, arguments: ["query": question])], tools: [tool], context: context, used: &used, confirm: { _ in true }, onTool: nil)
+        #expect(outcome.sources.map { $0.host() } == ["es.wikipedia.org", "www.wikidata.org"])
+        #expect(outcome.results.first?.contains("1999: 2125246; 2025: 2089752") == true)
+        #expect(outcome.results.first?.contains("2 249 975") == true)
+        #expect((outcome.results.first?.count ?? Int.max) <= 3800)
+    }
+
+    @Test func wikipediaSearchesWhenThereIsNoTitle() async {
+        let tool = WikipediaSearchTool { request in
+            let query = request.url?.query() ?? ""
+            let extract = query.contains("titles=") ? "La Copa Mundial de Fútbol de 2022 se jugó en Catar. Argentina ganó la final." : "La Copa Mundial de Fútbol de 2022."
+            #expect(query.contains("titles=Copa") || query.contains("2022"))
+            let json = #"{"query":{"pages":[{"title":"Copa Mundial de Fútbol de 2022","index":1,"extract":"\#(extract)","fullurl":"https://es.wikipedia.org/wiki/Copa"}]}}"#
+            return (Data(json.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        let result = await Self.run(tool, "Quién ganó el mundial de fútbol de 2022")
+        #expect(result.results.first?.contains("Argentina ganó la final") == true)
+    }
+
+    @Test func wikipediaReportsItsLimit() async {
+        let tool = WikipediaSearchTool { request in
+            (Data(), HTTPURLResponse(url: request.url!, statusCode: 429, httpVersion: nil, headerFields: nil)!)
+        }
+        let result = await Self.run(tool, "How tall is the Eiffel Tower")
+        #expect(result.results.first?.contains("try again in one minute") == true)
+        #expect(result.sources.isEmpty)
+    }
+
+    private static func run(_ tool: WikipediaSearchTool, _ question: String) async -> (results: [String], sources: [URL]) {
+        let context = ToolContext(now: date(2026, 12, 21), calendar: .current, data: MockPhoneData(.init()))
+        var used = 0
+        let outcome = await CoreMLTextEngine.runCalls([LFMToolCall(name: tool.name, arguments: ["query": question])], tools: [tool], context: context, used: &used, confirm: { _ in true }, onTool: nil)
+        return (outcome.results, outcome.sources)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["LIVE_SEARCH"] == "1"), arguments: [
+        ("Cuántos habitantes tenía París en 2002 vs ahora", "2089752"),
+        ("Quién ganó el mundial de fútbol de 2022", "Argentina"),
+        ("How tall is the Eiffel Tower", "330 metres"),
+        ("Quin any es va fundar el Barça", "1899"),
+        ("Cuándo murió Antoni Gaudí", "1926"),
+        ("Who founded Wikipedia", "Jimmy Wales"),
+    ])
+    func liveOpenSources(question: String, answer: String) async {
+        let outcome = await Self.run(WikipediaSearchTool(), question)
+        let text = outcome.results.first ?? ""
+        #expect(text.contains(answer), "\(question): \(text)")
     }
 
     private static func date(_ year: Int, _ month: Int, _ day: Int) -> Date {

@@ -45,7 +45,7 @@ struct PackExportScreen: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
-    @State private var name = "My styles"
+    @State private var name = String(localized: "My styles")
     @State private var selectedStyles: Set<RewriteStyle.ID>
     @State private var selectedRules: Set<String>
 

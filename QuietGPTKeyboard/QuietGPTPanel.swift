@@ -12,18 +12,20 @@ struct QuietGPTPanel: View {
     private var style: KeyStyle { .current(scheme) }
 
     var body: some View {
-        VStack(spacing: 9) {
-            header
-                .padding(.leading, 13)
-                .padding(.trailing, 12)
-                .padding(.top, (CGFloat(KeyboardOptions.topMargin) - Self.headerHeight) / 2)
-            if model.showsAsk {
-                askField
+        GeometryReader { proxy in
+            VStack(spacing: 6) {
+                header
                     .padding(.horizontal, 12)
+                    .padding(.top, (CGFloat(KeyboardOptions.topMargin) - Self.headerHeight) / 2)
+                if model.showsAsk {
+                    askField
+                        .padding(.horizontal, 8)
+                }
+                tiles
+                    .padding(.horizontal, 8)
             }
-            rail
+            .padding(.bottom, max(0, proxy.size.height - model.closeFrame.minY))
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .overlay(alignment: .topLeading) {
             settings
                 .padding(.horizontal, 12)
@@ -92,47 +94,36 @@ struct QuietGPTPanel: View {
         }
     }
 
-    private var rail: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                ForEach(model.people) { value in
-                    tile(value, isPerson: true, active: model.active == value.id) {
-                        actions.rewrite(value)
-                    }
-                }
-                ForEach(model.styles) { value in
-                    tile(value, active: model.active == value.id) {
-                        actions.rewrite(value)
-                    }
-                }
+    private var tiles: some View {
+        ScrollView {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
+                ForEach(model.people) { tile($0, isPerson: true) }
+                ForEach(model.styles) { tile($0) }
             }
         }
-        .contentMargins(.leading, 12, for: .scrollContent)
-        .contentMargins(.trailing, 32, for: .scrollContent)
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
-        .scrollClipDisabled()
         .scrollEdgeEffectHidden(true, for: .all)
-        .mask {
-            LinearGradient(stops: [.init(color: .black, location: 0.82), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing)
-                .padding(.vertical, -20)
-                .ignoresSafeArea()
-        }
-        .frame(height: 86)
     }
 
-    private func tile(_ value: RewriteStyle, isPerson: Bool = false, active: Bool, action: @escaping () -> Void) -> some View {
+    private func tile(_ value: RewriteStyle, isPerson: Bool = false) -> some View {
+        let active = model.active == value.id
         let dimmed = model.isWriting && !active
         return Button {
             UIDevice.current.playInputClick()
-            action()
+            if model.isWriting {
+                actions.stop()
+            } else {
+                actions.rewrite(value)
+            }
         } label: {
-            StyleTile(value: value, style: style, isPerson: isPerson, active: active, lit: active && model.isWriting)
+            StyleTile(title: value.title, symbol: value.symbol(isPerson: isPerson), active: active, writing: active && model.isWriting)
                 .contentShape(.rect)
                 .opacity(dimmed ? 0.4 : 1)
         }
         .buttonStyle(BarPressStyle())
         .disabled(dimmed)
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 
     private var askField: some View {
@@ -140,30 +131,19 @@ struct QuietGPTPanel: View {
             UIDevice.current.playInputClick()
             actions.ask()
         } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "text.bubble")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Color(style.text))
-                Text(KeyboardText.string("Ask for any change…"))
-                    .font(BrandFont.font(size: 15))
-                    .foregroundStyle(Color(style.secondary))
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                Image(systemName: "arrow.up")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(Color(style.background))
-                    .frame(width: 32, height: 32)
-                    .background(Color(style.text), in: .circle)
-            }
-            .padding(.leading, 14)
-            .padding(.trailing, 6)
-            .frame(height: 44)
-            .background(Color(style.key), in: .capsule)
-            .overlay {
-                Capsule().strokeBorder(Color(style.outline), lineWidth: 0.5)
-            }
-            .contentShape(.capsule)
-            .opacity(model.isWriting ? 0.4 : 1)
+            Text(KeyboardText.string("Ask for any change"))
+                .font(BrandFont.font(size: 15))
+                .foregroundStyle(Color(style.secondary))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 18)
+                .frame(height: 42)
+                .background(KeyboardInk.touch, in: .capsule)
+                .overlay {
+                    Capsule().strokeBorder(KeyboardInk.outline(scheme), lineWidth: 1.5)
+                }
+                .contentShape(.capsule)
+                .opacity(model.isWriting ? 0.4 : 1)
         }
         .buttonStyle(BarPressStyle())
         .disabled(model.isWriting)
@@ -182,7 +162,7 @@ struct QuietGPTPanel: View {
                         Text(code(language))
                             .font(BrandFont.font(size: 13, weight: .medium))
                             .foregroundStyle(Color(selected ? style.text : style.secondary))
-                            .frame(minWidth: 38)
+                            .frame(minWidth: 36)
                             .frame(height: 26)
                             .background {
                                 if selected {
@@ -207,6 +187,7 @@ struct QuietGPTPanel: View {
         case .automatic: KeyboardText.string("Auto")
         case .english: "EN"
         case .spanish: "ES"
+        case .catalan: "CA"
         }
     }
 

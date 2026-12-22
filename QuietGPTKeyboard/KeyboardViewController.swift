@@ -221,9 +221,9 @@ final class KeyboardViewController: UIInputViewController {
 
     private func applyOptions() {
         model.options = options
-        model.isSpanish = options.language.isSpanish
-        primaryLanguage = model.isSpanish ? "es-ES" : "en-US"
-        KeyboardText.use(spanish: model.isSpanish)
+        model.language = options.language.resolved()
+        primaryLanguage = model.language.identifier
+        KeyboardText.use(model.language)
     }
 
     private func change(_ update: (inout KeyboardOptions) -> Void) {
@@ -435,7 +435,10 @@ final class KeyboardViewController: UIInputViewController {
         case .route: setReturn("route", action: true)
         case .next: setReturn("next", action: false)
         case .continue: setReturn("continue", action: false)
-        default: setReturn("return", symbol: "return.left", action: false)
+        default:
+            model.returnTitle = model.language.returnTitle
+            model.returnSymbol = nil
+            model.returnIsAction = false
         }
     }
 

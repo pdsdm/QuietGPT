@@ -133,13 +133,13 @@
         }
       }
     },
-    "Ask for any change…": {
+    "Ask for any change": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pide cualquier cambio…"
+            "value": "Pide cualquier cambio"
           }
         }
       }
@@ -386,6 +386,17 @@
         }
       }
     },
+    "Catalan" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Catalán"
+          }
+        }
+      }
+    },
     "English" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -393,17 +404,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inglés"
-          }
-        }
-      }
-    },
-    "English (US)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inglés (EE. UU.)"
           }
         }
       }

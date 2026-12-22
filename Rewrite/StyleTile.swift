@@ -1,73 +1,73 @@
 import SwiftUI
 
-struct StyleTile: View {
-    let value: RewriteStyle
-    let style: KeyStyle
-    var isPerson = false
+struct StyleTile<Fill: View>: View {
+    static var height: CGFloat { 54 }
+
+    let title: String
+    let symbol: String
     var active = false
-    var lit = false
+    var writing = false
+    var ink: Color?
+    @ViewBuilder var fill: Fill
+
+    @Environment(\.colorScheme) private var scheme
+
+    private var style: KeyStyle { .current(scheme) }
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: 18, style: .continuous)
+    }
 
     var body: some View {
-        VStack(spacing: 8) {
-            badge
+        VStack(spacing: 5) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .medium))
+                .frame(height: 17)
+                .accessibilityHidden(true)
             HStack(spacing: 3) {
-                Text(value.title)
+                Text(title)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                if lit {
-                    Caret(color: Color(style.accent), height: 14)
+                if writing {
+                    Caret(color: active ? ink ?? Color(style.background) : Color(style.text), height: 13)
                 }
             }
-            .font(BrandFont.font(size: 14, weight: .medium))
-            .foregroundStyle(Color(style.text))
+            .font(BrandFont.font(size: 13, weight: .medium))
         }
+        .foregroundStyle(active ? ink ?? Color(style.background) : Color(style.text))
+        .shadow(color: .black.opacity(active && ink != nil ? 0.9 : 0), radius: 3)
         .padding(.horizontal, 4)
-        .frame(width: 78, height: 86)
-        .background(Color(style.key), in: .rect(cornerRadius: 16, style: .continuous))
+        .frame(maxWidth: .infinity)
+        .frame(height: Self.height)
+        .background {
+            if active {
+                fill.clipShape(shape)
+            } else {
+                shape.fill(KeyboardInk.touch)
+            }
+        }
         .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(active ? Color(style.accent) : Color(style.outline), lineWidth: active ? 1.5 : 0.5)
+            if !active {
+                shape.strokeBorder(KeyboardInk.outline(scheme), lineWidth: 1.5)
+            }
         }
     }
-
-    private var badge: some View {
-        let ink = Color(lit ? style.background : style.text)
-        return ZStack {
-            Circle()
-                .fill(lit ? Color(style.text) : Color(style.lit).opacity(0.45))
-            StyleGlyph(value: value, isPerson: isPerson, color: ink)
-        }
-        .frame(width: 36, height: 36)
-        .accessibilityHidden(true)
-    }
-
 }
 
-struct StyleGlyph: View {
-    let value: RewriteStyle
-    var isPerson = false
-    let color: Color
+extension StyleTile where Fill == FlatInk {
+    init(title: String, symbol: String, active: Bool = false, writing: Bool = false) {
+        self.init(title: title, symbol: symbol, active: active, writing: writing) { FlatInk() }
+    }
+}
 
-    var body: some View {
-        if let code = isPerson ? value.initials : Self.codes[value.id] {
-            Text(code)
-                .font(BrandFont.font(size: 12, weight: .semibold))
-                .tracking(0.3)
-                .foregroundStyle(color)
-        } else {
-            Image(systemName: Self.symbols[value.id] ?? "pencil")
-                .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(color)
-        }
+extension RewriteStyle {
+    func symbol(isPerson: Bool = false) -> String {
+        isPerson ? "person" : Self.symbols[id] ?? "pencil"
     }
 
-    private static let symbols: [RewriteStyle.ID: String] = {
-        let names = ["heart", "arrow.down.right.and.arrow.up.left", "arrow.up.left.and.arrow.down.right", "briefcase", "checkmark"]
-        return Dictionary(uniqueKeysWithValues: zip(RewriteStyle.builtIn.prefix(5).map(\.id), names))
-    }()
-
-    private static let codes: [RewriteStyle.ID: String] = {
-        Dictionary(uniqueKeysWithValues: zip(RewriteStyle.builtIn.dropFirst(5).map(\.id), ["EN", "ES"]))
+    private static let symbols: [UUID: String] = {
+        let names = ["heart", "arrow.down.right.and.arrow.up.left", "arrow.up.left.and.arrow.down.right", "briefcase", "text.badge.checkmark", "globe", "globe"]
+        return Dictionary(uniqueKeysWithValues: zip(builtIn.map(\.id), names))
     }()
 }
 

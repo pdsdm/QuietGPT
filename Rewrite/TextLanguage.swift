@@ -34,6 +34,7 @@ enum TextLanguage {
         switch StyleStore.options.language {
         case .spanish: codes.append("es")
         case .english: codes.append("en")
+        case .catalan: codes.append("ca")
         case .automatic: break
         }
         codes += Locale.preferredLanguages.compactMap { Locale(identifier: $0).language.languageCode?.identifier }

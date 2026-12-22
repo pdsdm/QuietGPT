@@ -3,8 +3,8 @@ import Foundation
 enum KeyboardText {
     private(set) static var bundle = Bundle.main
 
-    static func use(spanish: Bool) {
-        let path = Bundle.main.path(forResource: spanish ? "es" : "en", ofType: "lproj")
+    static func use(_ language: KeyLanguage) {
+        let path = language.textCodes.lazy.compactMap { Bundle.main.path(forResource: $0, ofType: "lproj") }.first
         bundle = path.flatMap(Bundle.init(path:)) ?? .main
         Rewriter.bundle = bundle
     }

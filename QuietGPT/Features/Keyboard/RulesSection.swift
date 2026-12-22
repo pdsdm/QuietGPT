@@ -2,139 +2,178 @@ import SwiftUI
 
 struct RuleEdit: Identifiable {
     let id = UUID()
-    var index: Int?
-    var text = ""
+    let text: String
 }
 
 struct RulesSection: View {
-    @Binding var rules: [String]
+    @Binding var book: RuleBook
     let onEdit: (RuleEdit) -> Void
 
     @Environment(\.palette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var draft = ""
 
-    private static let examples = [
-        "Do not use emoji.",
-        "Do not use exclamation marks.",
-        "Use short sentences."
-    ]
+    private var suggestions: [RulePreset] {
+        RulePreset.allCases.filter { !book.contains($0.rule) }
+    }
+
+    private var trimmed: String { RuleBook.clean(draft) }
 
     var body: some View {
-        Section {
-            ForEach(Array(rules.enumerated()), id: \.offset) { index, rule in
-                Button {
-                    onEdit(RuleEdit(index: index, text: rule))
-                } label: {
-                    Text(rule)
-                        .font(QuietGPTFont.callout)
-                        .foregroundStyle(palette.text)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .listRowBackground(Color.clear)
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(book.rules) { rule in
+                row(rule)
+                Hairline()
             }
-            .onDelete { rules.remove(atOffsets: $0) }
-
-            if rules.isEmpty {
-                ForEach(Self.examples, id: \.self) { example in
-                    Button {
-                        withAnimation(Motion.quick) { rules.append(example) }
-                    } label: {
-                        Label(example, systemImage: "plus.circle")
-                            .font(QuietGPTFont.callout)
-                            .foregroundStyle(palette.text2)
-                    }
-                    .listRowBackground(Color.clear)
+            field
+                .padding(.top, 16)
+                .padding(.bottom, 12)
+            if !book.canTurnOn {
+                Text("You have the maximum of \(StyleStore.maxRules) rules on.")
+                    .font(QuietGPTFont.footnote)
+                    .foregroundStyle(palette.text2)
+                    .padding(.bottom, 12)
+            }
+            FlowLayout(spacing: 8) {
+                ForEach(suggestions) { preset in
+                    suggestion(preset)
                 }
             }
-
-            if rules.count < StyleStore.maxRules {
-                Button {
-                    onEdit(RuleEdit())
-                } label: {
-                    Label("Add rule", systemImage: "plus")
-                        .font(QuietGPTFont.callout)
-                        .foregroundStyle(palette.text)
-                }
-                .listRowBackground(Color.clear)
-            }
-        } header: {
-            Text("My rules").modifier(ListHeading())
-        } footer: {
-            Text(rules.count < StyleStore.maxRules
-                 ? "QuietGPT follows these rules in each rewrite. You can turn them off for one style."
-                 : "You have the maximum of \(StyleStore.maxRules) rules.")
-                .font(QuietGPTFont.footnote)
-                .foregroundStyle(palette.text2)
         }
+        .animation(reduceMotion ? nil : Motion.quick, value: book)
+    }
+
+    private func row(_ rule: RuleBook.Rule) -> some View {
+        let preset = RulePreset.matching(rule.text)
+        let title = preset?.title ?? rule.text
+        return HStack(spacing: 14) {
+            IconDisc(symbol: preset?.symbol ?? "pencil", on: rule.isOn)
+            Button {
+                onEdit(RuleEdit(text: rule.text))
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(QuietGPTFont.body)
+                        .foregroundStyle(palette.text)
+                    if let preset {
+                        HStack(spacing: 6) {
+                            Text(preset.before)
+                                .strikethrough()
+                                .opacity(0.75)
+                                .accessibilityLabel(Text("Before: \(preset.before)"))
+                            Text(preset.after)
+                                .accessibilityLabel(Text("After: \(preset.after)"))
+                        }
+                        .font(BrandFont.font(.subheadline))
+                        .foregroundStyle(palette.text2)
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text("Edit rule"))
+            Toggle(isOn: Binding { rule.isOn } set: { book.set(rule.text, on: $0) }) {
+                EmptyView()
+            }
+            .toggleStyle(MetalToggleStyle())
+            .fixedSize()
+            .disabled(!rule.isOn && !book.canTurnOn)
+            .accessibilityLabel(title)
+        }
+        .padding(.vertical, 6)
+        .frame(minHeight: 68)
+    }
+
+    private var field: some View {
+        HStack(spacing: 6) {
+            TextField("Write your own rule", text: $draft)
+                .font(QuietGPTFont.body)
+                .foregroundStyle(palette.text)
+                .submitLabel(.done)
+                .onSubmit(add)
+                .onChange(of: draft) { _, value in
+                    if value.count > StyleStore.maxRuleLength {
+                        draft = String(value.prefix(StyleStore.maxRuleLength))
+                    }
+                }
+            Button(action: add) {
+                Image(systemName: "plus")
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(trimmed.isEmpty ? palette.text2 : palette.background)
+                    .frame(width: 44, height: 44)
+                    .background(trimmed.isEmpty ? palette.line : palette.text, in: .circle)
+                    .contentShape(.circle)
+            }
+            .buttonStyle(PressableStyle(scale: 0.86))
+            .disabled(trimmed.isEmpty)
+            .accessibilityLabel(Text("Add the rule"))
+        }
+        .padding(.leading, 18)
+        .padding(.trailing, 4)
+        .frame(height: 52)
+        .background(palette.surface, in: .capsule)
+    }
+
+    private func suggestion(_ preset: RulePreset) -> some View {
+        Button {
+            Haptics.tick()
+            book.add(preset.rule)
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: preset.symbol)
+                    .font(.system(size: 16, weight: .medium))
+                    .accessibilityHidden(true)
+                Text(preset.title)
+                    .font(BrandFont.font(.subheadline))
+            }
+            .foregroundStyle(palette.text2)
+            .padding(.leading, 13)
+            .padding(.trailing, 16)
+            .frame(minHeight: 44)
+            .overlay { Capsule().strokeBorder(palette.line, lineWidth: 1.5) }
+            .contentShape(.capsule)
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityHint(Text("Add the rule"))
+    }
+
+    private func add() {
+        guard !trimmed.isEmpty else { return }
+        book.add(trimmed)
+        draft = ""
     }
 }
 
-struct RuleEditor: View {
-    let edit: RuleEdit
-    let onSave: (String) -> Void
-    let onDelete: () -> Void
+private struct FlowLayout: Layout {
+    var spacing: CGFloat
 
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.palette) private var palette
-    @State private var text: String
-
-    init(edit: RuleEdit, onSave: @escaping (String) -> Void, onDelete: @escaping () -> Void) {
-        self.edit = edit
-        self.onSave = onSave
-        self.onDelete = onDelete
-        _text = State(initialValue: edit.text)
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        let frames = frames(width: width, subviews: subviews)
+        return CGSize(width: proposal.width ?? frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
     }
 
-    private var trimmed: String {
-        text.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("For example, Do not use emoji.", text: $text, axis: .vertical)
-                        .font(QuietGPTFont.callout)
-                        .lineLimit(2...5)
-                        .listRowBackground(palette.surface)
-                        .onChange(of: text) { _, value in
-                            if value.count > StyleStore.maxRuleLength {
-                                text = String(value.prefix(StyleStore.maxRuleLength))
-                            }
-                        }
-                } footer: {
-                    Text("\(text.count) of \(StyleStore.maxRuleLength) characters. Short rules work best.")
-                        .font(QuietGPTFont.footnote)
-                }
-                if edit.index != nil {
-                    Section {
-                        Button("Delete rule", role: .destructive) {
-                            onDelete()
-                            dismiss()
-                        }
-                        .listRowBackground(palette.surface)
-                    }
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .background(palette.background.ignoresSafeArea())
-            .navigationTitle(edit.index == nil ? "New rule" : "Edit rule")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        onSave(trimmed)
-                        dismiss()
-                    }
-                    .disabled(trimmed.isEmpty)
-                }
-            }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, frame) in zip(subviews, frames(width: bounds.width, subviews: subviews)) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
         }
-        .presentationDetents([.medium])
+    }
+
+    private func frames(width: CGFloat, subviews: Subviews) -> [CGRect] {
+        var origin = CGPoint.zero
+        var line: CGFloat = 0
+        return subviews.map { subview in
+            let size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+            if origin.x > 0 && origin.x + size.width > width {
+                origin = CGPoint(x: 0, y: origin.y + line + spacing)
+                line = 0
+            }
+            let frame = CGRect(origin: origin, size: size)
+            origin.x += size.width + spacing
+            line = max(line, size.height)
+            return frame
+        }
     }
 }

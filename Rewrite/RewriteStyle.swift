@@ -66,26 +66,16 @@ enum KeyboardLanguage: String, Codable, CaseIterable, Identifiable {
     case automatic
     case english
     case spanish
+    case catalan
 
     var id: Self { self }
 
     var title: String {
         switch self {
         case .automatic: String(localized: "Automatic", bundle: Rewriter.bundle)
-        case .english: String(localized: "English (US)", bundle: Rewriter.bundle)
+        case .english: String(localized: "English", bundle: Rewriter.bundle)
         case .spanish: String(localized: "Spanish", bundle: Rewriter.bundle)
-        }
-    }
-
-    var isSpanish: Bool {
-        switch self {
-        case .automatic:
-            let language = Locale.preferredLanguages.first ?? "en"
-            return language.hasPrefix("es") || language.hasPrefix("ca")
-        case .english:
-            return false
-        case .spanish:
-            return true
+        case .catalan: String(localized: "Catalan", bundle: Rewriter.bundle)
         }
     }
 }

@@ -126,6 +126,9 @@ enum KeyLayout {
 
         func letters(_ text: String) -> [String] { text.map(String.init) }
 
+        let language = state.language
+        let letterRows = language.letterRows
+
         let delete = Item(spec: KeySpec(id: "delete", kind: .delete, symbol: "delete.left", label: "Delete"), units: 1.5, lead: unit * 0.2)
 
         switch state.layer {
@@ -135,21 +138,21 @@ enum KeyLayout {
             case .once: "shift.fill"
             case .locked: "capslock.fill"
             }
-            rows.append(characters(letters("qwertyuiop"), edges: true))
-            rows.append(state.isSpanish ? characters(letters("asdfghjklñ"), edges: true) : characters(letters("asdfghjkl"), outer: 0.5))
+            rows.append(characters(letterRows[0], edges: true))
+            rows.append(language.extraKey == nil ? characters(letterRows[1], outer: 0.5) : characters(letterRows[1], edges: true))
             rows.append(
                 [Item(spec: KeySpec(id: "shift", kind: .shift, symbol: shiftSymbol, label: state.shift == .locked ? "Caps lock" : "Shift"), units: 1.5, trail: unit * 0.2)]
-                + characters(letters("zxcvbnm"))
+                + characters(letterRows[2])
                 + [delete]
             )
         case .numbers, .symbols:
             let numbers = state.layer == .numbers
             if numbers {
                 rows.append(characters(letters("1234567890"), edges: true))
-                rows.append(characters(["-", "/", ":", ";", "(", ")", state.isSpanish ? "€" : "$", "&", "@", "\""], edges: true))
+                rows.append(characters(["-", "/", ":", ";", "(", ")", language.currency, "&", "@", "\""], edges: true))
             } else {
                 rows.append(characters(["[", "]", "{", "}", "#", "%", "^", "*", "+", "="], edges: true))
-                rows.append(characters(["_", "\\", "|", "~", "<", ">", state.isSpanish ? "$" : "€", "£", "¥", "•"], edges: true))
+                rows.append(characters(["_", "\\", "|", "~", "<", ">", language.otherCurrency, "£", "¥", "•"], edges: true))
             }
             let title = numbers ? "#+=" : "123"
             rows.append(
@@ -178,7 +181,7 @@ enum KeyLayout {
             bottom.append(wide)
         } else {
             bottom.append(Item(spec: KeySpec(id: "quietgpt", kind: .quietGPT, label: "QuietGPT"), units: 0.9))
-            bottom.append(Item(spec: KeySpec(id: "space", kind: .space, tag: state.isSpanish ? "ES" : "EN", label: KeyboardText.string("space")), units: 4.85))
+            bottom.append(Item(spec: KeySpec(id: "space", kind: .space, title: language.spaceTitle, fontSize: 16, tag: language.tag, label: language.spaceTitle), units: 4.85))
             bottom.append(Item(
                 spec: KeySpec(
                     id: "return",

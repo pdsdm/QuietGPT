@@ -28,9 +28,9 @@ final class KeyboardModel {
     var instruction = ""
     var showsGlobe = false
     var returnTitle = "return"
-    var returnSymbol: String? = "return.left"
+    var returnSymbol: String?
     var returnIsAction = false
-    var isSpanish = false
+    var language = KeyLanguage.english
     var showsAsk = true
     var showsPanel = false
     var closeFrame = CGRect.zero
@@ -42,7 +42,7 @@ final class KeyboardModel {
         KeyState(
             layer: layer,
             shift: shift,
-            isSpanish: isSpanish,
+            language: language,
             showsGlobe: showsGlobe,
             returnTitle: isAsking ? goTitle : returnTitle,
             returnSymbol: isAsking ? nil : returnSymbol,
@@ -54,7 +54,7 @@ final class KeyboardModel {
 struct KeyState: Equatable {
     var layer: KeyboardModel.Layer
     var shift: KeyboardModel.Shift
-    var isSpanish: Bool
+    var language: KeyLanguage
     var showsGlobe: Bool
     var returnTitle: String
     var returnSymbol: String?

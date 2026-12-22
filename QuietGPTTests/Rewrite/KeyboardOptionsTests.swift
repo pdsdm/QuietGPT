@@ -82,7 +82,6 @@ struct KeyboardOptionsTests {
         let decoded = try JSONDecoder().decode(KeyboardOptions.self, from: JSONEncoder().encode(options))
 
         #expect(decoded == options)
-        #expect(decoded.language.isSpanish)
-        #expect(!KeyboardLanguage.english.isSpanish)
+        #expect(decoded.language == .spanish)
     }
 }

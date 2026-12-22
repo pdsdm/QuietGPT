@@ -1,64 +1,81 @@
 import PDFKit
 import SwiftUI
 
+struct DocumentSearch: Hashable {
+    let query: String
+    let index: Int
+}
+
+extension LibraryFile {
+    var title: String {
+        name.lowercased().hasSuffix(".pdf") ? String(name.dropLast(4)) : name
+    }
+}
+
 struct DocumentViewer: View {
     let library: LocalLibrary
     let controller: ChatController?
     var place: DocumentPlace?
+    var search: DocumentSearch?
     var onClose: (() -> Void)?
 
     @Environment(\.palette) private var palette
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.hidesTabBar) private var hidesTabBar
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var reader: DocumentReader
     @State private var document: PDFDocument?
     @State private var loaded = false
     @State private var failure: String?
-    @State private var answerHeight: CGFloat = 0
+    @State private var page = 0
+    @State private var asking = false
+    @State private var panelHeight: CGFloat = 0
+    @State private var finding = false
+    @State private var words = ""
+    @State private var found: [FindMatch] = []
+    @State private var current = 0
+    @State private var startIndex: Int?
     @FocusState private var focused: Bool
+    @FocusState private var findFocused: Bool
 
-    init(library: LocalLibrary, controller: ChatController?, file: LibraryFile, place: DocumentPlace? = nil, onClose: (() -> Void)? = nil) {
+    init(library: LocalLibrary, controller: ChatController?, file: LibraryFile, place: DocumentPlace? = nil, search: DocumentSearch? = nil, onClose: (() -> Void)? = nil) {
         self.library = library
         self.controller = controller
         self.place = place
+        self.search = search
         self.onClose = onClose
         _reader = State(initialValue: DocumentReader(file: file))
+        _finding = State(initialValue: search != nil)
+        _words = State(initialValue: search?.query ?? "")
+        _startIndex = State(initialValue: search?.index)
     }
 
     private var file: LibraryFile { reader.file }
+    private var pageCount: Int { max(1, document?.pageCount ?? 1) }
+    private var obscured: CGFloat { asking ? panelHeight + 10 : findFocused ? 0 : 74 }
 
     var body: some View {
-        Group {
-            if let document {
-                PDFPageView(document: document, match: reader.match, background: palette.surface)
-            } else if loaded {
-                TextPageView(text: file.text, match: reader.match)
-            } else {
-                Color.clear
+        VStack(spacing: 0) {
+            header
+            if finding {
+                findBar
+                    .transition(.move(edge: .top).combined(with: .opacity))
             }
+            pages
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ignoresSafeArea(.container, edges: .bottom)
+                .overlay(alignment: .bottom) { askLayer }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(palette.background)
-        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
         .background(palette.background.ignoresSafeArea())
-        .navigationTitle(file.name)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if let onClose {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark", action: onClose)
-                }
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button(library.profileID == file.id ? "Remove profile" : "Use as my profile", systemImage: library.profileID == file.id ? "person.crop.circle.fill" : "person.crop.circle") {
-                    do { try library.toggleProfile(file) } catch { failure = error.localizedDescription }
-                }
-            }
-        }
+        .overlay(alignment: .leading) { backEdge }
+        .toolbarVisibility(.hidden, for: .navigationBar)
+        .navigationTitle(file.title)
         .alert("Files", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) { failure = nil }
         } message: { Text(failure ?? "") }
         .task { await load() }
+        .task(id: words) { await find() }
         .onAppear { hidesTabBar?.wrappedValue = true }
         .onDisappear {
             hidesTabBar?.wrappedValue = false
@@ -67,121 +84,184 @@ struct DocumentViewer: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { reader.stop() }
         }
-        .animation(Motion.soft, value: reader.isOpen)
+        .animation(reduceMotion ? nil : Motion.soft, value: asking)
+        .animation(reduceMotion ? nil : Motion.soft, value: finding)
     }
 
-    private var footer: some View {
-        VStack(spacing: 8) {
-            if reader.isOpen {
-                card
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-            field
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(palette.background)
-    }
-
-    private var card: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 0) {
-                if document != nil, let match = reader.match {
-                    Text("Page \(match.page + 1)")
-                        .font(QuietGPTFont.headline)
-                        .foregroundStyle(palette.text)
-                        .accessibilityAddTraits(.isHeader)
-                } else if reader.match == nil, let notice = reader.notice {
-                    noticeText(notice)
-                }
-                Spacer(minLength: 8)
-                if reader.matches.count > 1 {
-                    Button { reader.step(-1) } label: { Image(systemName: "chevron.up") }
-                        .accessibilityLabel("Previous match")
-                    Text("\(reader.current + 1)/\(reader.matches.count)")
-                        .font(QuietGPTFont.monoSmall)
-                        .foregroundStyle(palette.text2)
-                    Button { reader.step(1) } label: { Image(systemName: "chevron.down") }
-                        .accessibilityLabel("Next match")
-                }
-                Button { reader.close() } label: { Image(systemName: "xmark") }
-                    .accessibilityLabel("Close answer")
+    private var header: some View {
+        HStack(spacing: 0) {
+            Button {
+                if let onClose { onClose() } else { dismiss() }
+            } label: {
+                Image(systemName: onClose == nil ? "chevron.left" : "xmark")
+                    .fontWeight(.medium)
             }
             .buttonStyle(CircleIconButtonStyle())
-            if let notice = reader.notice {
-                if reader.match != nil {
-                    noticeText(notice)
-                        .padding(.bottom, 10)
+            .accessibilityLabel(onClose == nil ? "Back" : "Close")
+            Menu {
+                Button(library.profileID == file.id ? "Stop using as my profile" : "Use as my profile", systemImage: "person.text.rectangle") {
+                    do { try library.toggleProfile(file) } catch { failure = error.localizedDescription }
                 }
-            } else if !reader.answer.isEmpty {
-                ScrollView {
-                    MarkdownView(text: reader.answer)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.trailing, 10)
-                        .padding(.bottom, 10)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { answerHeight = $0 }
+            } label: {
+                VStack(spacing: 1) {
+                    Text(file.title)
+                        .font(QuietGPTFont.callout)
+                        .foregroundStyle(palette.text)
+                        .lineLimit(1)
+                    Text(verbatim: "\(min(page + 1, pageCount)) / \(pageCount)")
+                        .font(QuietGPTFont.mono)
+                        .foregroundStyle(palette.text2)
                 }
-                .frame(height: min(answerHeight, focused ? 88 : 200))
-                .defaultScrollAnchor(.top)
-            } else if reader.isAnswering {
-                ProgressView()
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.bottom, 12)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(.rect)
             }
+            .accessibilityLabel(Text(file.title))
+            .accessibilityValue(Text("Page \(min(page + 1, pageCount))"))
+            Button {
+                if finding {
+                    closeFind()
+                } else {
+                    finding = true
+                    findFocused = true
+                }
+            } label: {
+                Image(systemName: finding ? "xmark" : "magnifyingglass")
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .buttonStyle(CircleIconButtonStyle())
+            .accessibilityLabel(finding ? "Close search" : "Find in this file")
         }
-        .padding(.leading, 16)
-        .padding(.trailing, 6)
+        .padding(.horizontal, 12)
         .padding(.vertical, 4)
-        .background(palette.surface, in: .rect(cornerRadius: Radius.large, style: .continuous))
+        .frame(minHeight: 56)
     }
 
-    private func noticeText(_ notice: String) -> some View {
-        Text(notice)
-            .font(QuietGPTFont.callout)
-            .foregroundStyle(palette.text2)
-            .padding(.trailing, 10)
-    }
-
-    private var field: some View {
-        HStack(alignment: .bottom, spacing: 0) {
-            TextField("Ask this document", text: $reader.question, axis: .vertical)
+    private var findBar: some View {
+        HStack(spacing: 0) {
+            TextField("Find in this file", text: $words, prompt: Text("Find in this file").foregroundStyle(palette.text2))
                 .font(QuietGPTFont.body)
                 .foregroundStyle(palette.text)
                 .tint(palette.text)
-                .lineLimit(1...4)
-                .focused($focused)
-                .submitLabel(.send)
-                .onChange(of: reader.question) { _, question in
-                    guard question.contains("\n") else { return }
-                    reader.question = question.replacingOccurrences(of: "\n", with: "")
-                    send()
-                }
-                .padding(.vertical, 12)
-                .padding(.leading, 16)
-                .padding(.trailing, 8)
-                .frame(minHeight: 52)
-            Button {
-                if reader.isAnswering { reader.stop() } else { send() }
-            } label: {
-                Image(systemName: reader.isAnswering ? "stop.fill" : "arrow.up")
-                    .font(.system(size: 18, weight: .medium))
-                    .contentTransition(.symbolEffect(.replace))
-                    .foregroundStyle(reader.isAnswering || reader.canAsk ? palette.background : palette.text2)
-                    .frame(width: 44, height: 44)
-                    .background(reader.isAnswering || reader.canAsk ? palette.text : palette.line, in: .circle)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .focused($findFocused)
+                .onSubmit { step(1) }
+                .frame(maxHeight: .infinity)
+            if !FileSearch.normalized(words).isEmpty {
+                Text("\(found.isEmpty ? 0 : current + 1) of \(found.count)")
+                    .font(QuietGPTFont.mono)
+                    .foregroundStyle(palette.text2)
+                    .fixedSize()
+                    .padding(.horizontal, 6)
             }
-            .buttonStyle(PressableStyle(scale: 0.86))
-            .disabled(!reader.canAsk && !reader.isAnswering)
-            .accessibilityLabel(reader.isAnswering ? "Stop" : "Send")
-            .padding(4)
+            Group {
+                Button { step(-1) } label: { Image(systemName: "chevron.up") }
+                    .accessibilityLabel("Previous match")
+                Button { step(1) } label: { Image(systemName: "chevron.down") }
+                    .accessibilityLabel("Next match")
+            }
+            .buttonStyle(CircleIconButtonStyle())
+            .disabled(found.isEmpty)
         }
-        .background(palette.surface, in: .rect(cornerRadius: Radius.large, style: .continuous))
+        .padding(.leading, 18)
+        .padding(.trailing, 4)
+        .frame(height: 52)
+        .overlay { Capsule().strokeBorder(findFocused ? palette.text2 : palette.line, lineWidth: 1.5).allowsHitTesting(false) }
+        .padding(.horizontal, 12)
+        .padding(.top, 4)
+        .padding(.bottom, 10)
+    }
+
+    @ViewBuilder
+    private var pages: some View {
+        if let document {
+            PDFPageView(document: document, match: reader.match, reveal: reader.reveals, found: found, current: current, obscured: obscured, background: palette.background, edge: palette.line) { page = $0 }
+                .padding(.horizontal, 12)
+        } else if loaded {
+            TextPageView(text: file.text, match: reader.match, reveal: reader.reveals, found: found, current: current, obscured: obscured)
+                .padding(.horizontal, 12)
+        } else {
+            Color.clear
+        }
+    }
+
+    @ViewBuilder
+    private var askLayer: some View {
+        if asking {
+            AskPanel(reader: reader, showsPages: document != nil, focused: $focused, send: send, point: point) {
+                focused = false
+                reader.close()
+                asking = false
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = $0 }
+            .padding(.horizontal, 10)
+            .padding(.bottom, 10)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        } else if loaded, !findFocused {
+            AskFileButton {
+                asking = true
+                Task { focused = true }
+            }
+            .padding(.bottom, 16)
+            .transition(.opacity.combined(with: .scale(scale: 0.9)))
+        }
+    }
+
+    @ViewBuilder
+    private var backEdge: some View {
+        if onClose == nil {
+            Color.clear
+                .frame(width: 16)
+                .contentShape(.rect)
+                .gesture(DragGesture(minimumDistance: 20).onEnded { drag in
+                    if drag.translation.width > 70 { dismiss() }
+                })
+                .accessibilityHidden(true)
+        }
     }
 
     private func send() {
         guard reader.canAsk else { return }
         focused = false
+        closeFind()
         reader.ask(library: library, controller: controller, numbersPages: document != nil)
+    }
+
+    private func point() {
+        focused = false
+        closeFind()
+        reader.reveal()
+    }
+
+    private func closeFind() {
+        finding = false
+        findFocused = false
+        words = ""
+        found = []
+        current = 0
+    }
+
+    private func step(_ offset: Int) {
+        guard !found.isEmpty else { return }
+        Haptics.tick()
+        current = (current + offset + found.count) % found.count
+    }
+
+    private func find() async {
+        let wanted = FileSearch.normalized(words)
+        guard !wanted.isEmpty else {
+            found = []
+            current = 0
+            return
+        }
+        try? await Task.sleep(for: .milliseconds(150))
+        guard !Task.isCancelled else { return }
+        let texts = await PageStore.shared.pages(of: file, original: library.original(file))
+        let matches = FileSearch.matches(of: wanted, in: texts)
+        guard !Task.isCancelled else { return }
+        current = min(max(0, startIndex ?? 0), max(0, matches.count - 1))
+        startIndex = nil
+        found = matches
     }
 
     private func load() async {
@@ -194,51 +274,16 @@ struct DocumentViewer: View {
         if let place { reader.show(place) }
         _ = await PassageLibrary.shared.index(id: file.id, original: url, text: file.text)
         #if DEBUG
+        if DebugFiles.asks { asking = true }
         if let question = DebugLaunch.documentQuestion {
+            asking = true
             reader.question = question
             send()
         }
         if DebugLaunch.focusesComposer {
             try? await Task.sleep(for: .milliseconds(1200))
-            focused = true
+            if finding { findFocused = true } else { focused = true }
         }
         #endif
-    }
-}
-
-private struct TextPageView: View {
-    let text: String
-    let match: Passage?
-
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 6) {
-                    if let range = match.flatMap({ Range($0.range, in: text) }) {
-                        plain(text[..<range.lowerBound])
-                        plain(text[range])
-                            .padding(8)
-                            .overlay { RoundedRectangle(cornerRadius: Radius.small, style: .continuous).strokeBorder(palette.text, lineWidth: 1.5) }
-                            .id("match")
-                        plain(text[range.upperBound...])
-                    } else {
-                        plain(text[...])
-                    }
-                }
-                .textSelection(.enabled)
-                .padding(20)
-            }
-            .onChange(of: match, initial: true) {
-                Task { withAnimation(Motion.soft) { proxy.scrollTo("match", anchor: .center) } }
-            }
-        }
-    }
-
-    private func plain(_ part: Substring) -> some View {
-        Text(part.trimmingCharacters(in: .newlines))
-            .foregroundStyle(palette.text)
-            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

@@ -10,10 +10,11 @@ final class DocumentReader {
     var question = ""
     private(set) var matches: [Passage] = []
     private(set) var current = 0
+    private(set) var reveals = 0
+    private(set) var asked = ""
     private(set) var answer = ""
     private(set) var notice: String?
     private(set) var isAnswering = false
-    private(set) var isOpen = false
     private var task: Task<Void, Never>?
 
     init(file: LibraryFile) {
@@ -37,12 +38,12 @@ final class DocumentReader {
         guard canAsk else { return }
         let prompt = question.trimmingCharacters(in: .whitespacesAndNewlines)
         question = ""
+        asked = prompt
         task?.cancel()
         matches = []
         current = 0
         answer = ""
         notice = nil
-        isOpen = true
         isAnswering = true
         let url = library.original(file)
         task = Task { [file] in
@@ -83,9 +84,13 @@ final class DocumentReader {
         stop()
         matches = []
         current = 0
+        asked = ""
         answer = ""
         notice = nil
-        isOpen = false
+    }
+
+    func reveal() {
+        reveals += 1
     }
 
     func step(_ offset: Int) {

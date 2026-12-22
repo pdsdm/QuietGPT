@@ -33,6 +33,8 @@ enum DebugLaunch {
         case computePlan = "QuietGPTComputePlan"
         case longChat = "QuietGPTLongChat"
         case seedCalendar = "QuietGPTSeedCalendar"
+        case document = "QuietGPTDocument"
+        case documentQuestion = "QuietGPTDocumentQuestion"
     }
 
     static var weights: String? {
@@ -41,6 +43,14 @@ enum DebugLaunch {
 
     static var engine: TextEngineKind? {
         UserDefaults.standard.string(forKey: Key.engine.rawValue).flatMap(TextEngineKind.init(rawValue:))
+    }
+
+    static var documentName: String? {
+        UserDefaults.standard.string(forKey: Key.document.rawValue)
+    }
+
+    static var documentQuestion: String? {
+        UserDefaults.standard.string(forKey: Key.documentQuestion.rawValue)
     }
 
     static var opensMonitor: Bool {

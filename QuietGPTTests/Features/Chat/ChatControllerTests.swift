@@ -127,3 +127,26 @@ struct ChatControllerTests {
         #expect(!ChatController.isSearch([]))
     }
 }
+
+extension ChatControllerTests {
+    @Test func aDocumentQuestionLeavesTheChatAlone() async throws {
+        let controller = ChatController()
+        let container = try ModelContainer(for: Conversation.self, Message.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        controller.attach(ModelContext(container))
+        controller.simulateReplies(with: "on page two")
+
+        let replies = try #require(controller.askAboutDocument("Where?", documents: "Page 2: here"))
+        var answer = ""
+        for try await text in replies {
+            answer = text
+        }
+
+        #expect(answer == "on page two")
+        #expect(controller.conversation == nil)
+        #expect(!controller.isResponding)
+
+        controller.send("Hi")
+        #expect(controller.askAboutDocument("Where?", documents: "Page 2: here") == nil)
+        controller.stop()
+    }
+}

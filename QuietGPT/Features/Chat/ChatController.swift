@@ -44,6 +44,7 @@ final class ChatController {
     private var context: ModelContext?
     private var task: Task<Void, Never>?
     private var reply: (token: UUID, conversationID: UUID)?
+    private var place: DocumentPlace?
 
     init(engine: ReplyEngine? = nil) {
         self.engine = engine ?? ReplyEngine()
@@ -157,6 +158,9 @@ final class ChatController {
             }
             do {
                 var requestOptions = options
+                let found = await library.passages(for: prompt, previous: previous)
+                if let found { requestOptions.localDocuments = found.context }
+                if self?.reply?.token == token { self?.place = found?.place }
                 if let connector {
                     if requestOptions.directSearch != nil {
                         requestOptions.tools += (try? await connector.tools()) ?? []
@@ -182,6 +186,28 @@ final class ChatController {
                 Self.logger.error("Reply failed: \(String(describing: error), privacy: .public)")
                 self?.finishReply(token, in: conversation, fallback: ReplyEngine.message(for: error))
             }
+        }
+    }
+
+    func askAboutDocument(_ question: String, documents: String) -> AsyncThrowingStream<String, Error>? {
+        guard !isResponding else { return nil }
+        let id = UUID()
+        var options = TextOptions()
+        options.localDocuments = ToolHTTP.untrustedText(documents, limit: 2200)
+        let replies = engine.reply(to: question, in: id, history: [], options: options)
+        return AsyncThrowingStream { continuation in
+            let task = Task { [engine] in
+                defer { engine.forget(id) }
+                do {
+                    for try await text in replies {
+                        continuation.yield(text)
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
         }
     }
 
@@ -315,7 +341,7 @@ final class ChatController {
         let final = text.isEmpty ? (fallback ?? "") : text
         let thought = streamingThought.trimmingCharacters(in: .whitespacesAndNewlines)
         if !final.isEmpty {
-            let message = Message(role: .assistant, text: final, thought: thought.isEmpty ? nil : thought, tools: streamingTools)
+            let message = Message(role: .assistant, text: final, thought: thought.isEmpty ? nil : thought, tools: streamingTools, place: place)
             if thoughtOpen, message.thought != nil {
                 openThoughts.insert(message.id)
             }

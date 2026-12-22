@@ -11,6 +11,7 @@ struct ChatScreen: View {
     @State private var searchesWeb = false
     @State private var selectedIntegration: Integration?
     @State private var readsLibrary = false
+    @State private var openedPlace: DocumentPlace?
     private let library = LocalLibrary.shared
     private let installed = InstalledIntegrations.shared
     @ScaledMetric(relativeTo: .largeTitle) private var greetingSize: CGFloat = 46
@@ -50,6 +51,8 @@ struct ChatScreen: View {
         .onChange(of: controller.proposals.isEmpty) { _, empty in
             if !empty { KeyboardDismissal.hide() }
         }
+        .overlay { documentViewer }
+        .animation(Motion.soft, value: openedPlace)
         .sheet(isPresented: $showingTools) {
             ChatToolsMenu(
                 installed: installed, library: library, hasTools: controller.canSearchWeb,
@@ -87,7 +90,10 @@ struct ChatScreen: View {
             )
             .presentationDragIndicator(.visible)
         }
-        .onChange(of: controller.conversation?.id) { resetTools() }
+        .onChange(of: controller.conversation?.id) {
+            resetTools()
+            openedPlace = nil
+        }
         #if DEBUG
         .onAppear {
             if DebugLaunch.opensMonitor { monitorShown = true }
@@ -210,7 +216,12 @@ struct ChatScreen: View {
                                     tools: message.tools,
                                     thoughtOpen: controller.openThoughts.contains(message.id),
                                     isLatest: message.id == lastAssistant && !controller.isResponding,
-                                    onRegenerate: controller.regenerate
+                                    onRegenerate: controller.regenerate,
+                                    page: page(of: message),
+                                    onOpenPage: {
+                                        KeyboardDismissal.hide()
+                                        openedPlace = message.place
+                                    }
                                 )
                             }
                         }
@@ -237,6 +248,25 @@ struct ChatScreen: View {
         .defaultScrollAnchor(.bottom, for: .initialOffset)
         .scrollDismissesKeyboard(.interactively)
         .scrollIndicators(.hidden)
+    }
+
+    private func page(of message: Message) -> Int? {
+        guard let place = message.place, library.files.contains(where: { $0.id == place.fileID }) else { return nil }
+        return place.page + 1
+    }
+
+    @ViewBuilder
+    private var documentViewer: some View {
+        if let openedPlace, let file = library.files.first(where: { $0.id == openedPlace.fileID }) {
+            NavigationStack {
+                DocumentViewer(library: library, controller: controller, file: file, place: openedPlace) {
+                    KeyboardDismissal.hide()
+                    self.openedPlace = nil
+                }
+            }
+            .accessibilityAddTraits(.isModal)
+            .transition(.move(edge: .bottom))
+        }
     }
 
     private var footer: some View {

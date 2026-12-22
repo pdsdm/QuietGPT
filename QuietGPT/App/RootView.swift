@@ -191,9 +191,10 @@ private struct MainTabs: View {
     @Environment(\.palette) private var palette
     @State private var compact = false
     @State private var typing = false
+    @State private var reading = false
 
     private var showsBar: Bool {
-        !typing && !(tab == .chat && controller.hasConversation)
+        !typing && !reading && !(tab == .chat && controller.hasConversation)
     }
 
     var body: some View {
@@ -211,6 +212,8 @@ private struct MainTabs: View {
                     LibraryScreen(library: .shared)
                         .modifier(TabRoom())
                 }
+                .environment(controller)
+                .environment(\.hidesTabBar, $reading)
             }
             Tab("Keyboard", systemImage: "keyboard", value: AppTab.keyboard) {
                 KeyboardScreen()

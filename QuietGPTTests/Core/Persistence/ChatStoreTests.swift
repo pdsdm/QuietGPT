@@ -5,7 +5,7 @@ import Testing
 
 struct ChatStoreTests {
     private let root: URL
-    private let folder: URL
+    fileprivate let folder: URL
     private let legacy: URL
 
     init() throws {
@@ -106,5 +106,74 @@ struct ChatStoreTests {
         let moved = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none))
 
         #expect(try ModelContext(moved).fetch(FetchDescriptor<Conversation>()).map(\.title) == ["Kept"])
+    }
+}
+
+enum StoreBeforePlaces {
+    @Model final class Conversation {
+        var id: UUID
+        var title: String
+        var createdAt: Date
+        var updatedAt: Date
+        @Relationship(deleteRule: .cascade, inverse: \Message.conversation)
+        var messages: [Message] = []
+
+        init(title: String) {
+            id = UUID()
+            self.title = title
+            createdAt = .now
+            updatedAt = .now
+        }
+    }
+
+    @Model final class Message {
+        var id: UUID
+        var roleValue: String
+        var text: String
+        var thought: String?
+        var toolData: Data?
+        var createdAt: Date
+        var conversation: Conversation?
+
+        init(text: String) {
+            id = UUID()
+            roleValue = "assistant"
+            self.text = text
+            createdAt = .now
+        }
+    }
+}
+
+extension ChatStoreTests {
+    @Test func chatsSavedBeforePlacesStillOpen() throws {
+        let url = folder.appending(path: "default.store")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        do {
+            let schema = Schema([StoreBeforePlaces.Conversation.self, StoreBeforePlaces.Message.self])
+            let old = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none))
+            let context = ModelContext(old)
+            let conversation = StoreBeforePlaces.Conversation(title: "Kept")
+            context.insert(conversation)
+            conversation.messages.append(StoreBeforePlaces.Message(text: "Old reply"))
+            try context.save()
+        }
+
+        let schema = Schema([Conversation.self, Message.self])
+        let current = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none))
+        let context = ModelContext(current)
+        let messages = try context.fetch(FetchDescriptor<Message>())
+
+        #expect(messages.map(\.text) == ["Old reply"])
+        #expect(messages.first?.place == nil)
+        #expect(messages.first?.conversation?.title == "Kept")
+
+        let place = DocumentPlace(fileID: UUID(), passage: Passage(page: 3, range: NSRange(location: 10, length: 40), text: ""))
+        let conversation = try #require(messages.first?.conversation)
+        let reply = Message(role: .assistant, text: "New reply", place: place)
+        conversation.messages.append(reply)
+        try context.save()
+
+        let saved = try ModelContext(current).fetch(FetchDescriptor<Message>(predicate: #Predicate { $0.text == "New reply" }))
+        #expect(saved.first?.place == place)
     }
 }

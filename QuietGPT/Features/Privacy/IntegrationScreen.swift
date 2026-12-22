@@ -29,15 +29,15 @@ struct IntegrationIcon: View {
 
     private var symbolIcon: some View {
         Image(systemName: symbol)
-            .font(.system(size: 17, weight: .medium))
-            .foregroundStyle(palette.accent)
+            .font(.system(size: 20, weight: .regular))
+            .foregroundStyle(palette.text)
             .frame(width: 38, height: 38)
-            .background(palette.accent.opacity(0.13), in: .rect(cornerRadius: 11))
     }
 }
 
 struct IntegrationScreen: View {
     let installed: InstalledIntegrations
+    @Environment(\.palette) private var palette
     @State private var query = ""
     @State private var results: [Integration] = []
     @State private var installing: Set<String> = []
@@ -57,7 +57,7 @@ struct IntegrationScreen: View {
     var body: some View {
         List {
             if !installed.items.isEmpty {
-                Section("Installed") {
+                Section {
                     ForEach(installed.items) { item in
                         row(item)
                             .swipeActions {
@@ -65,9 +65,13 @@ struct IntegrationScreen: View {
                             }
                             .accessibilityAction(named: Text("Remove")) { remove(item) }
                     }
+                } header: {
+                    Text("Installed").modifier(ListHeading())
                 }
+                .listRowBackground(Color.clear)
+                .listRowSeparatorTint(palette.line)
             }
-            Section("Discover") {
+            Section {
                 ForEach(suggestions) { item in
                     HStack(spacing: 12) {
                         row(item)
@@ -76,8 +80,12 @@ struct IntegrationScreen: View {
                             ProgressView()
                         } else {
                             Button("Install") { install(item) }
-                                .buttonStyle(.bordered)
-                                .buttonBorderShape(.capsule)
+                                .font(QuietGPTFont.callout)
+                                .foregroundStyle(palette.text)
+                                .padding(.horizontal, 14)
+                                .frame(minHeight: 34)
+                                .background(palette.surface, in: .capsule)
+                                .buttonStyle(PressableStyle(scale: 0.94))
                                 .accessibilityLabel("Install \(item.name)")
                         }
                     }
@@ -85,12 +93,19 @@ struct IntegrationScreen: View {
                 if searching {
                     ProgressView()
                 } else if searchFailed {
-                    Text("The catalog could not be reached.").foregroundStyle(.secondary)
+                    Text("The catalog could not be reached.").foregroundStyle(palette.text2)
                 } else if suggestions.isEmpty {
-                    Text("No matching integrations").foregroundStyle(.secondary)
+                    Text("No matching integrations").foregroundStyle(palette.text2)
                 }
+            } header: {
+                Text("Discover").modifier(ListHeading())
             }
+            .listRowBackground(Color.clear)
+            .listRowSeparatorTint(palette.line)
         }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(palette.background.ignoresSafeArea())
         .navigationTitle("MCPs & CLIs")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, prompt: "Search integrations")
@@ -104,8 +119,8 @@ struct IntegrationScreen: View {
         HStack(spacing: 11) {
             IntegrationIcon(symbol: item.symbol, url: item.icon)
             VStack(alignment: .leading, spacing: 3) {
-                Text(item.name).font(QuietGPTFont.callout)
-                Text(item.detail).font(QuietGPTFont.footnote).foregroundStyle(.secondary).lineLimit(2)
+                Text(item.name).font(QuietGPTFont.body).foregroundStyle(palette.text)
+                Text(item.detail).font(QuietGPTFont.footnote).foregroundStyle(palette.text2).lineLimit(2)
             }
         }
     }

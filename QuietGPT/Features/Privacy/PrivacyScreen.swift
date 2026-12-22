@@ -7,7 +7,8 @@ struct PrivacyScreen: View {
 
     @Environment(\.palette) private var palette
     @AppStorage(SettingsKey.lockEnabled) private var lockEnabled = true
-    @ScaledMetric(relativeTo: .largeTitle) private var counterSize: CGFloat = 72
+    @AppStorage(Appearance.key) private var appearance = Appearance.dark
+    @ScaledMetric(relativeTo: .largeTitle) private var counterSize: CGFloat = 84
     @State private var confirmingDelete = false
     @State private var showingAgent = false
     @State private var showingLegacyConnection = false
@@ -36,10 +37,6 @@ struct PrivacyScreen: View {
         ZStack(alignment: .top) {
             palette.background.ignoresSafeArea()
 
-            LiquidField(mode: .ripple, mask: .fadeDown)
-                .frame(height: 360)
-                .ignoresSafeArea(edges: .top)
-
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Settings")
@@ -47,139 +44,102 @@ struct PrivacyScreen: View {
                         .foregroundStyle(palette.text)
                         .padding(.top, 24)
 
-                    card {
+                    counter
+                        .padding(.top, 28)
+
+                    group("Appearance") {
+                        MetalPicker(options: Appearance.allCases.map { ($0, $0.title) }, selection: $appearance)
+                            .overlay { Capsule().strokeBorder(palette.line, lineWidth: 1) }
+                            .padding(.vertical, 8)
+                    }
+
+                    group("Privacy") {
+                        Toggle(isOn: $lockEnabled) {
+                            rowText("Face ID lock", detail: "Only your face opens QuietGPT.")
+                        }
+                        .toggleStyle(MetalToggleStyle())
+                        .modifier(SettingsLine())
+                        ForEach(Array(Self.checks.enumerated()), id: \.offset) { _, check in
+                            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                rowText(check.title, detail: check.body)
+                                Spacer(minLength: 0)
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 14, weight: .medium))
+                                    .foregroundStyle(palette.text)
+                            }
+                            .accessibilityElement(children: .combine)
+                            .modifier(SettingsLine())
+                        }
+                        networkRow("Connections opened by QuietGPT", value: "\(network.total.connections)")
+                            .modifier(SettingsLine(last: true))
+                        note("iOS does not count the bytes of Apple's writing service. To check network activity on this iPhone, go to Settings > Privacy & Security > App Privacy Report.")
+                    }
+
+                    group("What the chat can use") {
+                        ForEach(Array(Self.accessRows.enumerated()), id: \.element.access) { index, row in
+                            accessRow(row.title, status: access[row.access] ?? .notAsked)
+                                .modifier(SettingsLine(last: index == Self.accessRows.count - 1))
+                        }
+                        note("The chat asks the first time it needs each one, and every change waits for your slide. Nothing leaves this iPhone.")
+                        if access.values.contains(.denied), let settings = URL(string: UIApplication.openSettingsURLString) {
+                            Button("Change in Settings") { openURL(settings) }
+                                .buttonStyle(QuietButtonStyle(color: palette.text))
+                        }
+                    }
+
+                    group("Connections") {
                         NavigationLink {
                             IntegrationScreen(installed: .shared)
                         } label: {
-                            settingsRow("MCPs & CLIs", detail: "Discover and install integrations", symbol: "powerplug")
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(.top, 20)
-
-                    Text("Privacy")
-                        .font(QuietGPTFont.headline)
-                        .foregroundStyle(palette.text2)
-                        .padding(.top, 28)
-
-                    counter
-                        .padding(.top, 12)
-                        .padding(.bottom, 24)
-
-                    card {
-                        ForEach(Array(Self.checks.enumerated()), id: \.offset) { index, check in
-                            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                Text("ok")
-                                    .font(QuietGPTFont.mono)
-                                    .foregroundStyle(palette.local)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(check.title)
-                                        .font(QuietGPTFont.callout)
-                                        .foregroundStyle(palette.text)
-                                    Text(check.body)
-                                        .font(QuietGPTFont.footnote)
-                                        .foregroundStyle(palette.text2)
-                                }
-                                Spacer(minLength: 0)
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 13)
-                            .opacity(appeared ? 1 : 0)
-                            .offset(x: appeared ? 0 : -12)
-                            .animation(Motion.gentle.delay(0.2 + Double(index) * 0.08), value: appeared)
-                            if index < Self.checks.count - 1 {
-                                Divider().overlay(palette.line)
-                            }
-                        }
-                    }
-
-                    networkCard
-                        .padding(.top, 12)
-
-                    accessCard
-                        .padding(.top, 12)
-
-                    card {
-                        Toggle(isOn: $lockEnabled) {
-                            Text("Face ID lock")
-                                .font(QuietGPTFont.callout)
-                                .foregroundStyle(palette.text)
-                        }
-                        .tint(palette.toggle)
-                        .padding(.horizontal, 16)
-                        .frame(minHeight: 52)
-                    }
-                    .padding(.top, 12)
-
-                    Menu {
-                        Button("Search provider", systemImage: "globe") { showingSearchProvider = true }
-                        Button("Custom MCP server", systemImage: "terminal") { showingLegacyConnection = true }
-                    } label: {
-                        Label("Connection settings", systemImage: "ellipsis.circle")
-                            .font(QuietGPTFont.callout)
-                            .padding(.top, 12)
-                    }
-
-                    card {
-                        Button {
-                            showingAgent = true
-                        } label: {
-                            HStack(spacing: 12) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Web agent")
-                                        .font(QuietGPTFont.callout)
-                                        .foregroundStyle(palette.text)
-                                    Text("Works on a web page for you. Uses the internet only when you turn it on.")
-                                        .font(QuietGPTFont.footnote)
-                                        .foregroundStyle(palette.text2)
-                                }
-                                Spacer(minLength: 0)
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(palette.text3)
-                                    .accessibilityHidden(true)
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 13)
-                            .contentShape(.rect)
+                            linkRow("MCPs & CLIs", detail: "Discover and install integrations")
                         }
                         .buttonStyle(PressableStyle(scale: 0.98))
+                        .modifier(SettingsLine())
+                        Button { showingAgent = true } label: {
+                            linkRow("Web agent", detail: "Works on a web page for you. Uses the internet only when you turn it on.")
+                        }
+                        .buttonStyle(PressableStyle(scale: 0.98))
+                        .modifier(SettingsLine())
+                        Button { showingSearchProvider = true } label: {
+                            linkRow("Search provider")
+                        }
+                        .buttonStyle(PressableStyle(scale: 0.98))
+                        .modifier(SettingsLine())
+                        Button { showingLegacyConnection = true } label: {
+                            linkRow("Custom MCP server")
+                        }
+                        .buttonStyle(PressableStyle(scale: 0.98))
+                        .modifier(SettingsLine(last: true))
                     }
-                    .padding(.top, 12)
 
                     Text("Test it: turn on airplane mode and keep chatting.")
-                        .font(QuietGPTFont.footnote)
-                        .foregroundStyle(palette.text2)
-                        .padding(.top, 20)
+                        .font(QuietGPTFont.lead)
+                        .foregroundStyle(palette.text)
+                        .padding(.top, 40)
+                        .padding(.bottom, 16)
 
                     if let policyURL = Self.policyURL {
                         Link("Privacy policy", destination: policyURL)
-                            .buttonStyle(QuietButtonStyle())
-                            .padding(.top, 12)
+                            .modifier(TextLink())
                     }
-
                     if let sourceURL = Self.sourceURL {
                         Link("Open source project", destination: sourceURL)
-                            .buttonStyle(QuietButtonStyle())
-                            .padding(.top, 12)
+                            .modifier(TextLink())
                     }
-
                     if let mailURL = Self.mailURL {
                         Link("Write to the developer", destination: mailURL)
-                            .buttonStyle(QuietButtonStyle())
-                            .padding(.top, 12)
+                            .modifier(TextLink())
                     }
-
                     Button("Delete all data", role: .destructive) {
                         confirmingDelete = true
                     }
-                    .buttonStyle(QuietButtonStyle(color: palette.danger))
-                    .padding(.top, 12)
+                    .modifier(TextLink(color: palette.danger))
                     .padding(.bottom, 32)
                 }
                 .padding(.horizontal, 20)
             }
             .scrollIndicators(.hidden)
+            .shrinksTabBar()
         }
         .confirmationDialog("Delete all data?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete all data", role: .destructive, action: deleteAll)
@@ -211,28 +171,60 @@ struct PrivacyScreen: View {
         .onDisappear { appeared = false }
     }
 
-    private func settingsRow(_ title: LocalizedStringKey, detail: LocalizedStringKey, symbol: String) -> some View {
-        HStack(spacing: 12) {
-            IntegrationIcon(symbol: symbol)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(QuietGPTFont.headline).foregroundStyle(palette.text)
-                Text(detail).font(QuietGPTFont.footnote).foregroundStyle(palette.text2)
-            }
-            Spacer()
-            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(palette.text3)
+    private func group<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .font(QuietGPTFont.lead)
+                .foregroundStyle(palette.text)
+                .padding(.bottom, 8)
+                .accessibilityAddTraits(.isHeader)
+            content()
         }
-        .padding(12)
+        .padding(.top, 40)
+    }
+
+    private func note(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .font(QuietGPTFont.footnote)
+            .foregroundStyle(palette.text2)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 6)
+    }
+
+    private func rowText(_ title: LocalizedStringKey, detail: LocalizedStringKey? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(QuietGPTFont.body)
+                .foregroundStyle(palette.text)
+            if let detail {
+                Text(detail)
+                    .font(QuietGPTFont.subheadline)
+                    .foregroundStyle(palette.text2)
+            }
+        }
+        .multilineTextAlignment(.leading)
+    }
+
+    private func linkRow(_ title: LocalizedStringKey, detail: LocalizedStringKey? = nil) -> some View {
+        HStack(spacing: 12) {
+            rowText(title, detail: detail)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(palette.text2)
+                .accessibilityHidden(true)
+        }
         .contentShape(.rect)
     }
 
     private var counter: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 7) {
-                LiveDot(color: palette.local)
+                LiveDot(color: palette.text)
                 Text("live")
             }
             .font(QuietGPTFont.footnote)
-            .foregroundStyle(palette.local)
+            .foregroundStyle(palette.text)
 
             ScrambleText(final: NetworkMeter.format(network.total.sentBytes), active: appeared)
                 .font(.system(size: counterSize, weight: .light, design: .monospaced))
@@ -246,20 +238,6 @@ struct PrivacyScreen: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var networkCard: some View {
-        card {
-            VStack(alignment: .leading, spacing: 0) {
-                networkRow("Connections opened by QuietGPT", value: "\(network.total.connections)")
-                    .padding(.bottom, -5)
-                Text("iOS does not count the bytes of Apple's writing service. To check network activity on this iPhone, go to Settings > Privacy & Security > App Privacy Report.")
-                    .font(QuietGPTFont.footnote)
-                    .foregroundStyle(palette.text2)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 13)
-            }
-        }
-    }
-
     private static let accessRows: [(access: PhoneAccess, title: LocalizedStringKey)] = [
         (.calendar, "Calendar"),
         (.reminders, "Reminders"),
@@ -267,37 +245,10 @@ struct PrivacyScreen: View {
         (.alarms, "Alarms"),
     ]
 
-    private var accessCard: some View {
-        card {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("What the chat can use")
-                    .font(QuietGPTFont.footnote)
-                    .foregroundStyle(palette.text2)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 13)
-                    .padding(.bottom, 3)
-                ForEach(Self.accessRows, id: \.access) { row in
-                    accessRow(row.title, status: access[row.access] ?? .notAsked)
-                }
-                Text("The chat asks the first time it needs each one, and every change waits for your Allow. Nothing leaves this iPhone.")
-                    .font(QuietGPTFont.footnote)
-                    .foregroundStyle(palette.text2)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 2)
-                if access.values.contains(.denied), let settings = URL(string: UIApplication.openSettingsURLString) {
-                    Button("Change in Settings") { openURL(settings) }
-                        .buttonStyle(QuietButtonStyle())
-                        .padding(.horizontal, 16)
-                }
-                Spacer().frame(height: access.values.contains(.denied) ? 4 : 13)
-            }
-        }
-    }
-
     private func accessRow(_ title: LocalizedStringKey, status: LivePhoneData.Status) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(title)
-                .font(QuietGPTFont.callout)
+                .font(QuietGPTFont.body)
                 .foregroundStyle(palette.text)
             Spacer(minLength: 0)
             Group {
@@ -308,10 +259,8 @@ struct PrivacyScreen: View {
                 }
             }
             .font(QuietGPTFont.mono)
-            .foregroundStyle(status == .allowed ? palette.local : palette.text3)
+            .foregroundStyle(status == .allowed ? palette.text : palette.text2)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 9)
         .accessibilityElement(children: .combine)
     }
 
@@ -322,24 +271,13 @@ struct PrivacyScreen: View {
     private func networkRow(_ title: LocalizedStringKey, value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(title)
-                .font(QuietGPTFont.callout)
+                .font(QuietGPTFont.body)
                 .foregroundStyle(palette.text)
             Spacer(minLength: 0)
             Text(value)
                 .font(QuietGPTFont.mono)
-                .foregroundStyle(palette.local)
+                .foregroundStyle(palette.text)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 13)
-    }
-
-    private func card<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        VStack(spacing: 0, content: content)
-            .background(palette.surface, in: .rect(cornerRadius: Radius.card, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                    .strokeBorder(palette.line, lineWidth: 1)
-            }
     }
 
     private func deleteAll() {
@@ -357,33 +295,30 @@ struct PrivacyScreen: View {
     }
 }
 
-struct ScrambleText: View {
-    let final: String
-    var active: Bool
+private struct SettingsLine: ViewModifier {
+    var last = false
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shown: String = ""
+    @Environment(\.palette) private var palette
 
-    private static let glyphs: [Character] = Array(".·:-=+*#%")
-
-    var body: some View {
-        Text(shown.isEmpty ? final : shown)
-            .accessibilityLabel(final)
-            .task(id: "\(active) \(final)") {
-                guard active, !reduceMotion else {
-                    shown = final
-                    return
-                }
-                let characters = Array(final)
-                for step in 0...14 {
-                    let settled = Int(Double(characters.count) * Double(step) / 14)
-                    shown = String(characters.enumerated().map { index, character in
-                        index < settled || character == " " ? character : Self.glyphs.randomElement() ?? character
-                    })
-                    try? await Task.sleep(for: .milliseconds(45))
-                    if Task.isCancelled { return }
-                }
-                shown = final
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+            .padding(.vertical, 10)
+            .overlay(alignment: .bottom) {
+                if !last { Rectangle().fill(palette.line).frame(height: 1) }
             }
+    }
+}
+
+private struct TextLink: ViewModifier {
+    var color: Color?
+
+    @Environment(\.palette) private var palette
+
+    func body(content: Content) -> some View {
+        content
+            .font(QuietGPTFont.body)
+            .foregroundStyle(color ?? palette.text2)
+            .frame(minHeight: 44)
     }
 }

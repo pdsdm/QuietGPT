@@ -8,6 +8,7 @@ struct AgentScreen: View {
     @State private var site = ""
     @State private var task = ""
     @State private var file: LibraryFile?
+    @State private var slide = 0.0
     @FocusState private var focused: Bool
 
     private var address: URL? {
@@ -27,7 +28,7 @@ struct AgentScreen: View {
                 session
             }
         }
-        .animation(Motion.gentle, value: runner.phase)
+        .animation(Motion.soft, value: runner.phase)
         .sensoryFeedback(.impact, trigger: runner.log.count)
     }
 
@@ -55,7 +56,7 @@ struct AgentScreen: View {
                                 .foregroundStyle(palette.text2)
                         }
                     }
-                    .tint(palette.toggle)
+                    .toggleStyle(MetalToggleStyle())
                     .padding(.horizontal, 16)
                     .padding(.vertical, 13)
                 }
@@ -92,7 +93,7 @@ struct AgentScreen: View {
                         } label: {
                             Label(file?.name ?? String(localized: "Use a local file"), systemImage: "paperclip")
                                 .font(QuietGPTFont.callout)
-                                .foregroundStyle(palette.accent)
+                                .foregroundStyle(palette.text)
                                 .padding(.top, 12)
                         }
                     }
@@ -104,12 +105,11 @@ struct AgentScreen: View {
                             .padding(.top, 12)
                     }
 
-                    Button("Start") {
+                    ShrinkButton("Start") {
                         guard let address else { return }
                         focused = false
                         runner.start(task: task, at: address, file: file)
                     }
-                    .buttonStyle(PrimaryButtonStyle())
                     .disabled(!canStart)
                     .padding(.top, 20)
                 }
@@ -124,9 +124,9 @@ struct AgentScreen: View {
     private var session: some View {
         VStack(spacing: 0) {
             AgentWebView(webView: runner.browser.webView)
-                .clipShape(.rect(cornerRadius: Radius.card, style: .continuous))
+                .clipShape(.rect(cornerRadius: Radius.medium, style: .continuous))
                 .overlay {
-                    RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                    RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
                         .strokeBorder(palette.line, lineWidth: 1)
                 }
                 .padding(.horizontal, 12)
@@ -142,7 +142,7 @@ struct AgentScreen: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 if runner.phase == .working {
-                    LiveDot(color: palette.local)
+                    LiveDot(color: palette.text)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(headline)
@@ -157,18 +157,21 @@ struct AgentScreen: View {
                 Spacer(minLength: 0)
                 Text("\(runner.log.count)")
                     .font(QuietGPTFont.monoSmall)
-                    .foregroundStyle(palette.text3)
+                    .foregroundStyle(palette.text2)
                     .accessibilityLabel("Steps: \(runner.log.count)")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
             switch runner.phase {
             case .approval:
-                HStack(spacing: 12) {
+                VStack(spacing: 4) {
+                    MetalSlider(title: String(localized: "Slide to allow"), done: String(localized: "Allowed"), value: $slide, holds: .milliseconds(500)) {
+                        slide = 0
+                        runner.answer(true)
+                    }
+                    .id(runner.log.count)
                     Button("Stop") { runner.answer(false) }
                         .buttonStyle(QuietButtonStyle())
-                    Button("Allow") { runner.answer(true) }
-                        .buttonStyle(PrimaryButtonStyle())
                 }
             case .handover:
                 HStack(spacing: 12) {
@@ -215,11 +218,7 @@ struct AgentScreen: View {
 
     private func card<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         VStack(spacing: 0, content: content)
-            .background(palette.surface, in: .rect(cornerRadius: Radius.card, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                    .strokeBorder(palette.line, lineWidth: 1)
-            }
+            .background(palette.surface, in: .rect(cornerRadius: Radius.medium, style: .continuous))
     }
 }
 

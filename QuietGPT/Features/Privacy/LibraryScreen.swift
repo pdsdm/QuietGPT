@@ -4,6 +4,7 @@ struct LibraryScreen: View {
     let library: LocalLibrary
     var onPick: ((LibraryFile) -> Void)?
 
+    @Environment(\.palette) private var palette
     @State private var importing = false
     @State private var working = false
     @State private var failure: String?
@@ -11,9 +12,6 @@ struct LibraryScreen: View {
 
     var body: some View {
         List {
-            if library.files.isEmpty {
-                ContentUnavailableView("No files yet", systemImage: "doc.on.doc", description: Text("Add a CV, a profile or another document. Use @ to reference it in chat."))
-            }
             ForEach(library.files) { file in
                 Button {
                     if let onPick { onPick(file) }
@@ -22,17 +20,19 @@ struct LibraryScreen: View {
                     HStack(spacing: 11) {
                         IntegrationIcon(symbol: library.profileID == file.id ? "person.text.rectangle" : "doc.text")
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(file.name).font(QuietGPTFont.callout)
+                            Text(file.name).font(QuietGPTFont.body).foregroundStyle(palette.text)
                             if library.profileID == file.id {
-                                Text("Your profile").font(QuietGPTFont.footnote).foregroundStyle(.secondary)
+                                Text("Your profile").font(QuietGPTFont.footnote).foregroundStyle(palette.text2)
                             }
                         }
                         Spacer()
                         Image(systemName: onPick == nil ? "chevron.right" : "at")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(palette.text2)
                     }
                 }
                 .buttonStyle(.plain)
+                .listRowBackground(Color.clear)
+                .listRowSeparatorTint(palette.line)
                 .swipeActions {
                     Button("Delete", role: .destructive) { update { try library.remove(file) } }
                 }
@@ -45,6 +45,17 @@ struct LibraryScreen: View {
                 }
             }
         }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(palette.background.ignoresSafeArea())
+        .overlay {
+            if library.files.isEmpty { empty }
+        }
+        .shrinksTabBar()
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if onPick == nil { header }
+        }
+        .toolbarVisibility(onPick == nil ? .hidden : .visible, for: .navigationBar)
         .navigationTitle("Files")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -82,6 +93,48 @@ struct LibraryScreen: View {
         .alert("Files", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) { failure = nil }
         } message: { Text(failure ?? "") }
+    }
+
+    private var header: some View {
+        HStack(alignment: .center) {
+            Text("Files")
+                .font(QuietGPTFont.largeTitle)
+                .foregroundStyle(palette.text)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            if working {
+                ProgressView()
+                    .frame(width: 44, height: 44)
+            } else if !library.files.isEmpty {
+                Button { importing = true } label: { Image(systemName: "plus") }
+                    .buttonStyle(CircleIconButtonStyle(filled: true))
+                    .accessibilityLabel("Add files")
+            }
+        }
+        .frame(minHeight: 44)
+        .padding(.horizontal, 20)
+        .padding(.top, 24)
+        .padding(.bottom, 8)
+        .background(palette.background)
+    }
+
+    private var empty: some View {
+        VStack(spacing: 10) {
+            MetalLock(tilts: true)
+                .frame(width: 220, height: 220)
+            Text("No files yet")
+                .font(QuietGPTFont.title)
+                .foregroundStyle(palette.text)
+            Text("Add a CV, a profile or another document. Use @ to reference it in chat.")
+                .font(QuietGPTFont.subheadline)
+                .foregroundStyle(palette.text2)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 290)
+            ShrinkButton("Add files") { importing = true }
+                .frame(maxWidth: 220)
+                .padding(.top, 14)
+        }
+        .padding(.horizontal, 24)
     }
 
     private func importDocuments(_ urls: [URL]) {

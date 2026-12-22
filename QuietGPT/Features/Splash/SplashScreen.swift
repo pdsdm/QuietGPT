@@ -4,8 +4,6 @@ struct SplashScreen: View {
     static let shortDuration: Duration = .seconds(0.6)
 
     var leaving = false
-    var locked = false
-    var closed: () -> Void = {}
     var finished: () -> Void = {}
 
     @Environment(\.palette) private var palette
@@ -30,13 +28,11 @@ struct SplashScreen: View {
         .accessibilityLabel(BrandFont.name)
         .task {
             if reduceMotion {
-                closed()
                 try? await Task.sleep(for: Self.shortDuration)
             } else {
                 async let lock: Void = MetalLock.prepare(.ascii)
                 async let title: Void = MetalTitle.prepare()
-                async let chrome: Void = locked ? MetalLock.prepare(.chrome) : ()
-                _ = await (lock, title, chrome)
+                _ = await (lock, title)
                 await play()
             }
             if !Task.isCancelled { finished() }
@@ -44,13 +40,9 @@ struct SplashScreen: View {
     }
 
     private func play() async {
-        await DisplayFrames.play(to: locked ? SplashPose.lockedLength : SplashPose.length) { time in
-            let shuts = elapsed < SplashPose.closed && time >= SplashPose.closed
+        await DisplayFrames.play(to: SplashPose.length) { time in
+            if elapsed < SplashPose.closed, time >= SplashPose.closed { Haptics.arrive() }
             elapsed = time
-            if shuts {
-                Haptics.arrive()
-                closed()
-            }
         }
     }
 }
@@ -75,7 +67,7 @@ struct LockStage<Below: View>: View {
 nonisolated struct SplashPose: Equatable {
     static let closed = 1.0
     static let length = 2.4
-    static let lockedLength = 1.9
+    static let settled = 1.3
 
     let open: Double
     let turn: Double

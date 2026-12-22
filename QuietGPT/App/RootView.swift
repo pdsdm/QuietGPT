@@ -54,11 +54,11 @@ private struct AppFlow: View {
     @State private var tab: AppTab = .chat
     @State private var locked = AppFlow.startsLocked
     @State private var away = LockTimer()
-    @State private var loading = true
+    @State private var loading = !AppFlow.opensLocked
+    @State private var launching = true
     @State private var leaving = false
     @State private var authenticating = false
     @State private var unlocking = false
-    @State private var lockClosed = false
     @State private var openedPack: OpenedPack?
     @State private var packFailure: String?
     @State private var packRevision = 0
@@ -71,6 +71,11 @@ private struct AppFlow: View {
         if UserDefaults.standard.bool(forKey: "QuietGPTUnlocked") { return false }
         #endif
         return true
+    }
+
+    private static var opensLocked: Bool {
+        let defaults = UserDefaults.standard
+        return startsLocked && defaults.bool(forKey: SettingsKey.onboarded) && defaults.object(forKey: SettingsKey.lockEnabled) as? Bool ?? true
     }
 
     private var visibleTemporaryNotice: Binding<Bool> {
@@ -140,10 +145,6 @@ private struct AppFlow: View {
 
     private func leaveSplash() {
         Task {
-            if onboarded && lockEnabled && locked {
-                withAnimation(.easeInOut(duration: 0.35)) { loading = false }
-                return
-            }
             withAnimation(.easeIn(duration: 0.28)) { leaving = true }
             try? await Task.sleep(for: .milliseconds(280))
             withAnimation(.easeOut(duration: 0.4)) { loading = false }
@@ -154,9 +155,11 @@ private struct AppFlow: View {
         guard let request = handoff.take(unlocked: canShowPack) else { return }
         KeyboardDismissal.hide()
         controller.attach(modelContext)
-        runner.start(request) { workflow, text in
+        runner.start(request, ask: { workflow in
+            controller.start(workflow.request, titled: workflow.name)
+        }, deliver: { workflow, text in
             controller.show(workflow.request, answer: text, titled: workflow.name)
-        }
+        })
         tab = .chat
     }
 
@@ -181,7 +184,7 @@ private struct AppFlow: View {
             }
 
             if onboarded && lockEnabled && locked {
-                LockScreen(authenticating: asking, mayAsk: lockClosed, visible: !loading) {
+                LockScreen(authenticating: asking, closes: launching) {
                     withAnimation(.easeInOut(duration: 0.4)) { locked = false }
                 }
                 .transition(.asymmetric(insertion: .identity, removal: AnyTransition.opacity.combined(with: .scale(scale: 1.06))))
@@ -195,7 +198,7 @@ private struct AppFlow: View {
             }
 
             if loading {
-                SplashScreen(leaving: leaving, locked: onboarded && lockEnabled && locked, closed: { lockClosed = true }, finished: leaveSplash)
+                SplashScreen(leaving: leaving, finished: leaveSplash)
                     .transition(.opacity)
                     .zIndex(4)
             }
@@ -252,6 +255,7 @@ private struct AppFlow: View {
                 WorkflowSchedule.sync()
             }
             if phase == .background {
+                launching = false
                 WorkflowSchedule.submitRefresh()
                 KeyboardDismissal.hide()
                 controller.stop()

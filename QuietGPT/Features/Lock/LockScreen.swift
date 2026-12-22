@@ -1,10 +1,10 @@
 import SwiftUI
 
 struct LockScreen: View {
+    private static let speed = 1.6
+
     @Binding var authenticating: Bool
-    var mayAsk = true
-    var visible = true
-    var onUnlock: () -> Void
+    let onUnlock: () -> Void
 
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase
@@ -12,18 +12,28 @@ struct LockScreen: View {
     @State private var failed = 0
     @State private var asked = false
     @State private var passed = false
-    @State private var elapsed = 0.0
+    @State private var elapsed: Double
+
+    init(authenticating: Binding<Bool>, closes: Bool, onUnlock: @escaping () -> Void) {
+        _authenticating = authenticating
+        _elapsed = State(initialValue: closes ? 0 : SplashPose.settled)
+        self.onUnlock = onUnlock
+    }
+
+    private var closed: Bool {
+        elapsed >= SplashPose.settled
+    }
 
     private var waits: Bool {
-        asked && !authenticating && !passed
+        asked && !authenticating && !passed && closed
     }
 
     var body: some View {
-        let pose = UnlockPose(at: elapsed)
+        let pose = SplashPose(at: elapsed)
         ZStack {
             palette.background.ignoresSafeArea()
 
-            LockStage(lock: MetalLock(open: pose.open, turn: pose.turn, tilts: true, fluid: true)) {
+            LockStage(lock: MetalLock(open: pose.open, turn: pose.turn, tilts: true, fluid: true), drop: pose.drop) {
                 VStack(spacing: 6) {
                     Text("QuietGPT is locked")
                         .font(QuietGPTFont.title)
@@ -64,35 +74,40 @@ struct LockScreen: View {
         .animation(.easeOut(duration: 0.25), value: waits)
         .sensoryFeedback(.error, trigger: failed)
         .onAppear { askOnce() }
-        .onChange(of: mayAsk) { askOnce() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
                 asked = false
                 passed = false
-                elapsed = 0
             }
             askOnce()
         }
-        .task(id: passed && visible) {
-            guard passed, visible else { return }
-            await open()
+        .task { await close() }
+        .onChange(of: passed && closed) { _, ready in
+            if ready { onUnlock() }
         }
     }
 
-    private func open() async {
-        Haptics.arrive()
-        if reduceMotion {
-            elapsed = UnlockPose.length
-            try? await Task.sleep(for: .milliseconds(200))
-        } else {
-            await DisplayFrames.play(to: UnlockPose.length) { elapsed = $0 }
+    private func close() async {
+        guard !closed else { return }
+        guard !reduceMotion else {
+            elapsed = SplashPose.settled
+            askOnce()
+            return
         }
-        guard !Task.isCancelled else { return }
-        onUnlock()
+        await MetalLock.prepare(.chrome)
+        await DisplayFrames.play(to: SplashPose.settled / Self.speed) { time in
+            let shuts = elapsed < SplashPose.closed && time * Self.speed >= SplashPose.closed
+            elapsed = min(SplashPose.settled, time * Self.speed)
+            if shuts {
+                Haptics.arrive()
+                askOnce()
+            }
+        }
+        elapsed = SplashPose.settled
     }
 
     private func askOnce() {
-        guard !asked, mayAsk, scenePhase == .active else { return }
+        guard !asked, elapsed >= SplashPose.closed, scenePhase == .active else { return }
         asked = true
         authenticate(biometricsOnly: false)
     }
@@ -101,7 +116,7 @@ struct LockScreen: View {
         guard !authenticating, !passed else { return }
         switch LockAuthentication.check(biometricsOnly: biometricsOnly) {
         case .unprotected:
-            onUnlock()
+            passed = true
         case .unavailable:
             failed += 1
         case .ready(let context, let policy):
@@ -115,19 +130,5 @@ struct LockScreen: View {
                 authenticating = false
             }
         }
-    }
-}
-
-nonisolated struct UnlockPose: Equatable {
-    static let length = 0.62
-
-    let open: Double
-    let turn: Double
-
-    init(at time: Double) {
-        let t = max(0, time)
-        open = max(0, 1 - exp(-8.5 * t) * (cos(10 * t) + 0.85 * sin(10 * t)))
-        let x = min(1, t / 0.6)
-        turn = -0.42 + 0.34 * x * x * (3 - 2 * x)
     }
 }

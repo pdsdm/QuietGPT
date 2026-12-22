@@ -15,11 +15,22 @@ nonisolated struct NewsFeedTool: AssistantTool {
     }
 
     private static let feeds: [String: [String]] = [
-        "es": ["https://feeds.bbci.co.uk/mundo/rss.xml", "https://rss.dw.com/xml/rss-sp-all", "https://www.france24.com/es/rss"],
+        "es": ["https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada", "https://e00-elmundo.uecdn.es/elmundo/rss/portada.xml", "https://feeds.bbci.co.uk/mundo/rss.xml", "https://rss.dw.com/xml/rss-sp-all"],
         "en": ["https://feeds.bbci.co.uk/news/rss.xml", "https://feeds.bbci.co.uk/news/technology/rss.xml", "https://rss.dw.com/xml/rss-en-all"],
         "fr": ["https://www.franceinfo.fr/titres.rss", "https://www.france24.com/fr/rss"],
         "de": ["https://www.tagesschau.de/infoservices/alle-meldungen-100~rss2.xml"],
     ]
+    private static let sections: [(words: Set<String>, feeds: [String: [String]])] = [
+        (["espana", "espanya", "espanolas", "espanoles", "nacional", "nacionales"], [
+            "es": ["https://e00-elmundo.uecdn.es/elmundo/rss/espana.xml", "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/espana/portada"],
+        ]),
+        (["tecnologia", "tecnologicas", "tecnologiques", "tecnologico", "tech", "technology"], [
+            "es": ["https://www.xataka.com/feedburner.xml", "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/tecnologia/portada"],
+            "en": ["https://feeds.arstechnica.com/arstechnica/index", "https://feeds.bbci.co.uk/news/technology/rss.xml"],
+        ]),
+    ]
+    private static let headlineRequest = #"^\W*((oye|hey|hola|y|and|and also) )?(que|cuales|dime|dame|cuentame|muestrame|ensename|busca|hay|las|los|ultimas|principales|noticias|titulares|resumen|what|which|tell me|give me|show me|find|any|are there|the|latest|top|today|news|headlines|quines|digue m|mostra m|hi ha|noticies|titulars)\b.*\b(noticias|titulares|news|headlines|noticies|titulars)\b"#
+    private static let personalNews = #"\b(my|mi|mis|meu|meva|meus|meves|bad news|good news|fake news|malas noticias|buenas noticias|noticias falsas|males noticies|bones noticies)\b"#
     private static let newsWords = #"\b(noticia|noticias|novedades|titulares|actualidad|que ha pasado|que pasa hoy|news|headlines|what happened today|noticies|titulars|novetats|actualites|nouvelles|infos|nachrichten|schlagzeilen)\b"#
 
     private let fetch: @Sendable (URLRequest) async throws -> (Data, URLResponse)
@@ -32,6 +43,21 @@ nonisolated struct NewsFeedTool: AssistantTool {
         ToolRouter.normalized(prompt).range(of: newsWords, options: .regularExpression) != nil
     }
 
+    static func requestsHeadlines(_ prompt: String) -> Bool {
+        let text = ToolRouter.normalized(prompt)
+        guard text.count <= 160, !ToolRouter.needsTools(prompt), text.range(of: personalNews, options: .regularExpression) == nil else { return false }
+        return text.range(of: headlineRequest, options: .regularExpression) != nil
+    }
+
+    static func selection(for query: String, language: String) -> (feeds: [String], topics: [String], section: Bool) {
+        let topics = topics(in: query)
+        let code = language == "ca" ? "es" : language
+        if let section = sections.first(where: { !$0.words.isDisjoint(with: topics) }), let feeds = section.feeds[code] {
+            return (feeds, topics.filter { !section.words.contains($0) && $0 != "sector" }, true)
+        }
+        return (feeds[code] ?? feeds["en"] ?? [], topics, false)
+    }
+
     func step(_ arguments: [String: String], context: ToolContext) async -> ToolStep {
         let query = arguments["query"] ?? ""
         let proposal = ToolProposal(tool: name, title: String(localized: "Read news headlines"), lines: [String(localized: "Your question is not sent. The app reads public news feeds.")])
@@ -42,7 +68,7 @@ nonisolated struct NewsFeedTool: AssistantTool {
 
     private func read(_ query: String, now: Date) async -> ToolResult {
         let language = WikipediaSearchTool.language(of: query)
-        let feeds = Self.feeds[language == "ca" ? "es" : language] ?? Self.feeds["en"] ?? []
+        let (feeds, topics, section) = Self.selection(for: query, language: language)
         let found = await withTaskGroup(of: (Int, [Headline]).self) { group in
             for (index, feed) in feeds.enumerated() {
                 group.addTask { (index, await load(feed)) }
@@ -58,7 +84,6 @@ nonisolated struct NewsFeedTool: AssistantTool {
         guard !all.isEmpty else {
             return ToolResult(text: "The news feeds did not answer. Tell the user you could not read today's news.", summary: String(localized: "News feeds failed"), ok: false)
         }
-        let topics = Self.topics(in: query)
         let matches = all.filter { Self.matches($0, topics: topics) }
         let chosen: [Headline]
         var text: String
@@ -87,7 +112,7 @@ nonisolated struct NewsFeedTool: AssistantTool {
             urls.append(link)
         }
         let phrases = Self.phrases[language] ?? Self.phrases["en"] ?? ["", "", ""]
-        let intro = !matches.isEmpty ? phrases[1] : topics.isEmpty ? phrases[0] : phrases[2]
+        let intro = !matches.isEmpty || (section && topics.isEmpty) ? phrases[1] : topics.isEmpty ? phrases[0] : phrases[2]
         return ToolResult(text: text, summary: String(localized: "Read \(urls.count) headlines"), ok: !matches.isEmpty || topics.isEmpty, sources: urls, answer: ([intro] + items).joined(separator: "\n\n"))
     }
 
@@ -162,7 +187,7 @@ nonisolated struct NewsFeedTool: AssistantTool {
             switch name {
             case "title": current?.title = value
             case "link": current?.link = value
-            case "description": current?.detail = value
+            case "description": current?.detail = value.replacingOccurrences(of: #"(&nbsp;|\s)+(Leer)?$"#, with: "", options: .regularExpression)
             case "pubDate": current?.date = formatter.date(from: value)
             case "item":
                 if let current, !current.title.isEmpty { headlines.append(current) }

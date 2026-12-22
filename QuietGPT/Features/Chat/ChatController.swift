@@ -100,11 +100,15 @@ final class ChatController {
         let mentionedFiles = library.mentions(in: prompt)
         let previous = history.last(where: { $0.role == .user })?.text
         options.localDocuments = library.context(for: prompt, previous: previous)
+        let readsNews = choice == nil && !searchWeb && !readLibrary && mentionedFiles.isEmpty && NewsFeedTool.requestsHeadlines(prompt)
         if engine.supportsTools {
             if let native = choice?.nativeTool {
                 options.tools = [native]
             } else if let searchKey {
                 options.tools = [WebSearchTool(key: searchKey)]
+                options.directSearch = prompt
+            } else if readsNews {
+                options.tools = [NewsFeedTool()]
                 options.directSearch = prompt
             } else if connector == nil, !readLibrary, mentionedFiles.isEmpty {
                 options.tools = ToolRouter.tools(for: prompt)

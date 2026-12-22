@@ -199,7 +199,33 @@ struct WebSearchToolTests {
         #expect(result.answer?.hasPrefix("No he encontrado noticias recientes") == true)
     }
 
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["LIVE_SEARCH"] == "1"), arguments: ["Qué noticias hay hoy", "Qué noticias hay hoy sobre inteligencia artificial", "What is in the news today", "Quelles sont les nouvelles", "Was sind die Nachrichten heute"])
+    @Test(arguments: ["Qué noticias hay de hoy de España", "¿Qué noticias hay de hoy de España?", "Dame las 10 noticias más importantes de tecnología", "What is in the news today", "Últimas noticias"])
+    func readsNewsWithoutTheSearchButton(prompt: String) {
+        #expect(NewsFeedTool.requestsHeadlines(prompt))
+    }
+
+    @Test(arguments: ["Write a message with the news that I am pregnant", "Tell me how to give bad news to a friend", "Recuérdame leer las noticias", "Dame ideas para contar mis noticias", "Cuántos habitantes tiene París"])
+    func otherRequestsDoNotReadNews(prompt: String) {
+        #expect(!NewsFeedTool.requestsHeadlines(prompt))
+    }
+
+    @Test func newsRemovesTheReadMoreLink() {
+        let xml = "<rss><channel><item><title>A</title><description><![CDATA[Un acuerdo cerrado&nbsp;<a href='x'>Leer</a>]]></description></item><item><title>B</title><description>Tiempo de Leer más</description></item></channel></rss>"
+        #expect(NewsFeedTool.parse(Data(xml.utf8)).map(\.detail) == ["Un acuerdo cerrado", "Tiempo de Leer más"])
+    }
+
+    @Test func newsUsesTheFeedsOfTheSection() {
+        let spain = NewsFeedTool.selection(for: "¿Qué noticias hay de hoy de España?", language: "es")
+        #expect(spain.section)
+        #expect(spain.topics.isEmpty)
+        #expect(spain.feeds.allSatisfy { $0.contains("espana") })
+        let technology = NewsFeedTool.selection(for: "Noticias del sector tecnología", language: "es")
+        #expect(technology.section)
+        #expect(technology.topics.isEmpty)
+        #expect(!NewsFeedTool.selection(for: "Qué noticias hay hoy", language: "es").section)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["LIVE_SEARCH"] == "1"), arguments: ["¿Qué noticias hay de hoy de España?", "Noticias del sector tecnología", "Qué noticias hay hoy", "Qué noticias hay hoy sobre inteligencia artificial", "What is in the news today", "Quelles sont les nouvelles", "Was sind die Nachrichten heute"])
     func liveNews(question: String) async {
         let context = ToolContext(now: .now, calendar: .current, data: MockPhoneData(.init()))
         guard case .proposal(_, let apply) = await NewsFeedTool().step(["query": question], context: context) else { return }

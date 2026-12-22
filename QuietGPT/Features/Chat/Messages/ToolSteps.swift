@@ -28,6 +28,7 @@ struct ToolSteps: View {
         case "alarm_set": "alarm"
         case "timer_start": "timer"
         case "web_search": "globe"
+        case "news_headlines": "newspaper"
         default: "wrench.adjustable"
         }
     }

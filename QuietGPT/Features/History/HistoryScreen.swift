@@ -16,10 +16,6 @@ struct HistoryScreen: View {
         ZStack(alignment: .top) {
             palette.background.ignoresSafeArea()
 
-            LiquidField(mode: .drift, mask: .fadeDown)
-                .frame(height: 300)
-                .ignoresSafeArea(edges: .top)
-
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Chats")
@@ -83,7 +79,7 @@ struct HistoryScreen: View {
                         .listRowSeparatorTint(palette.line)
                         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                             Button(role: .destructive) {
-                                withAnimation(Motion.spring) { controller.delete(conversation) }
+                                withAnimation(Motion.soft) { controller.delete(conversation) }
                             } label: {
                                 Label("Delete", systemImage: "trash")
                             }
@@ -94,14 +90,14 @@ struct HistoryScreen: View {
                                 renaming = conversation
                             }
                             Button("Delete", systemImage: "trash", role: .destructive) {
-                                withAnimation(Motion.spring) { controller.delete(conversation) }
+                                withAnimation(Motion.soft) { controller.delete(conversation) }
                             }
                         }
                     }
                 } header: {
                     Text(group.title)
                         .font(QuietGPTFont.footnote)
-                        .foregroundStyle(palette.text3)
+                        .foregroundStyle(palette.text2)
                         .textCase(nil)
                         .padding(.leading, 4)
                 }
@@ -110,7 +106,7 @@ struct HistoryScreen: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .animation(Motion.spring, value: filtered.map(\.id))
+        .animation(Motion.soft, value: filtered.map(\.id))
     }
 
     private var emptyState: some View {
@@ -144,7 +140,7 @@ private struct HistoryRow: View {
                 Spacer(minLength: 12)
                 Text(conversation.updatedAt.quietGPTShortLabel)
                     .font(QuietGPTFont.monoSmall)
-                    .foregroundStyle(palette.text3)
+                    .foregroundStyle(palette.text2)
             }
             Text(conversation.preview)
                 .font(QuietGPTFont.subheadline)
@@ -168,24 +164,24 @@ private struct SearchField: View {
             TextField("Search", text: $text)
                 .font(QuietGPTFont.body)
                 .foregroundStyle(palette.text)
-                .tint(palette.accent)
+                .tint(palette.text)
                 .submitLabel(.search)
             if !text.isEmpty {
                 Button {
-                    withAnimation(Motion.snappy) { text = "" }
+                    withAnimation(Motion.quick) { text = "" }
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(palette.text3)
+                        .foregroundStyle(palette.text2)
                 }
                 .buttonStyle(PressableStyle())
                 .accessibilityLabel("Clear search")
                 .transition(.scale.combined(with: .opacity))
             }
         }
-        .padding(.horizontal, 12)
-        .frame(height: 40)
-        .background(palette.raised, in: .rect(cornerRadius: Radius.small, style: .continuous))
-        .animation(Motion.snappy, value: text.isEmpty)
+        .padding(.horizontal, 16)
+        .frame(height: 48)
+        .background(palette.surface, in: .capsule)
+        .animation(Motion.quick, value: text.isEmpty)
     }
 }
 

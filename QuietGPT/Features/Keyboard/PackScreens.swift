@@ -147,7 +147,7 @@ struct PackExportScreen: View {
                 }
                 Spacer(minLength: 0)
                 Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isOn ? palette.accent : palette.text3)
+                    .foregroundStyle(isOn ? palette.text : palette.text2)
             }
             .contentShape(.rect)
         }

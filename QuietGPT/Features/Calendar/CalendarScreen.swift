@@ -95,7 +95,7 @@ struct CalendarScreen: View {
             TabView(selection: $week) {
                 ForEach(-Self.span...Self.span, id: \.self) { offset in
                     WeekRow(start: weekStart(offset), selected: selected, items: store.items, calendar: calendar) { day in
-                        withAnimation(Motion.snappy) { selected = day }
+                        withAnimation(Motion.quick) { selected = day }
                     }
                     .padding(.horizontal, 14)
                     .tag(offset)
@@ -136,7 +136,7 @@ struct CalendarScreen: View {
             Spacer(minLength: 0)
             if !calendar.isDateInToday(selected) {
                 Button("Today") {
-                    withAnimation(Motion.spring) {
+                    withAnimation(Motion.soft) {
                         week = 0
                         selected = calendar.startOfDay(for: .now)
                     }
@@ -145,7 +145,7 @@ struct CalendarScreen: View {
                 .foregroundStyle(palette.text)
                 .padding(.horizontal, 14)
                 .frame(minHeight: 44)
-                .background(palette.raised, in: .rect(cornerRadius: Radius.small, style: .continuous))
+                .background(palette.surface, in: .rect(cornerRadius: Radius.small, style: .continuous))
                 .buttonStyle(PressableStyle())
                 .transition(.opacity)
             }
@@ -158,7 +158,7 @@ struct CalendarScreen: View {
             .buttonStyle(CircleIconButtonStyle(filled: true))
             .accessibilityLabel("New event")
         }
-        .animation(Motion.snappy, value: calendar.isDateInToday(selected))
+        .animation(Motion.quick, value: calendar.isDateInToday(selected))
     }
 
     private func reload() {
@@ -224,16 +224,16 @@ private struct DayCell: View {
             VStack(spacing: 6) {
                 Text(day.formatted(.dateTime.weekday(.narrow)))
                     .font(QuietGPTFont.caption)
-                    .foregroundStyle(palette.text3)
+                    .foregroundStyle(palette.text2)
                 Text(day.formatted(.dateTime.day()))
                     .font(QuietGPTFont.headline)
                     .monospacedDigit()
-                    .foregroundStyle(selected ? palette.onPrimary : palette.text)
+                    .foregroundStyle(selected ? palette.background : palette.text)
                     .frame(width: 38, height: 38)
                     .background {
                         if selected {
                             RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
-                                .fill(palette.primary)
+                                .fill(palette.text)
                         } else if today {
                             RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
                                 .strokeBorder(palette.text, lineWidth: 1.5)
@@ -357,7 +357,7 @@ private struct DayTimeline: View {
                 if reduceMotion {
                     proxy.scrollTo(target, anchor: .top)
                 } else {
-                    withAnimation(Motion.gentle) { proxy.scrollTo(target, anchor: .top) }
+                    withAnimation(Motion.soft) { proxy.scrollTo(target, anchor: .top) }
                 }
             }
         }
@@ -376,7 +376,7 @@ private struct DayTimeline: View {
                 HStack(alignment: .top, spacing: 8) {
                     Text(CalendarMath.clock(hour * 60))
                         .font(QuietGPTFont.monoSmall)
-                        .foregroundStyle(palette.text3)
+                        .foregroundStyle(palette.text2)
                         .opacity(abs(hour * 60 - now) < 15 ? 0 : 1)
                         .frame(width: gutter - 8, alignment: .leading)
                         .offset(y: -7)
@@ -422,7 +422,7 @@ private struct DayTimeline: View {
         }
         .id(day)
         .transition(.opacity)
-        .animation(reduceMotion ? nil : Motion.gentle, value: day)
+        .animation(reduceMotion ? nil : Motion.soft, value: day)
     }
 }
 
@@ -432,7 +432,7 @@ private struct FreeBlock: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
         ZStack(alignment: .topLeading) {
             Canvas { context, size in
                 let ramp = AsciiGlyphs.ramp
@@ -451,7 +451,7 @@ private struct FreeBlock: View {
                         let level = max(0, (wave + 2.6) / 5.2 * 0.55 + grain * 0.25 - 0.35)
                         line.append(ramp[min(2, Int(level * 8))])
                     }
-                    context.draw(Text(line).font(.system(size: 9, weight: .medium, design: .monospaced)).foregroundStyle(palette.text3.opacity(0.55)), at: CGPoint(x: 0, y: CGFloat(row) * cell.height), anchor: .topLeading)
+                    context.draw(Text(line).font(.system(size: 9, weight: .medium, design: .monospaced)).foregroundStyle(palette.text2.opacity(0.55)), at: CGPoint(x: 0, y: CGFloat(row) * cell.height), anchor: .topLeading)
                 }
             }
             Text("Free \(CalendarMath.clock(slot.lowerBound)) to \(CalendarMath.clock(slot.upperBound))")
@@ -501,11 +501,7 @@ private struct EventBlock: View {
             .padding(.horizontal, 10)
             .padding(.vertical, height >= 44 ? 6 : 3)
             .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
-            .background(palette.raised, in: .rect(cornerRadius: 8, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(palette.field, lineWidth: 1)
-            }
+            .background(palette.surface, in: .rect(cornerRadius: Radius.small, style: .continuous))
             .contentShape(.rect)
         }
         .buttonStyle(PressableStyle(scale: 0.98))
@@ -524,14 +520,14 @@ private struct NowLine: View {
         HStack(spacing: 0) {
             Text(CalendarMath.clock(minutes))
                 .font(QuietGPTFont.monoSmall.weight(.semibold))
-                .foregroundStyle(palette.now)
+                .foregroundStyle(palette.blue)
                 .frame(width: gutter - 6, alignment: .leading)
                 .background(palette.background)
             Circle()
-                .fill(palette.now)
+                .fill(palette.blue)
                 .frame(width: 8, height: 8)
             Rectangle()
-                .fill(palette.now)
+                .fill(palette.blue)
                 .frame(width: width, height: 2)
         }
         .frame(height: 10)
@@ -555,9 +551,8 @@ private struct CalendarAccessView: View {
                 .foregroundStyle(palette.text)
                 .padding(.top, 24)
                 .accessibilityAddTraits(.isHeader)
-            LiquidField(mode: .drift, mask: .vignette)
+            MetalLock(tilts: true)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.horizontal, -20)
             Text(title)
                 .font(QuietGPTFont.lead)
                 .foregroundStyle(palette.text)
@@ -565,10 +560,7 @@ private struct CalendarAccessView: View {
                 .font(QuietGPTFont.subheadline)
                 .foregroundStyle(palette.text2)
                 .padding(.top, 8)
-            Button(action: run) {
-                Text(action)
-            }
-            .buttonStyle(PrimaryButtonStyle())
+            ShrinkButton(action, action: run)
             .padding(.top, 24)
             .padding(.bottom, 32)
         }

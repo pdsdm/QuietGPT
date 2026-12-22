@@ -19,10 +19,10 @@ struct VoiceScreen: View {
                     Spacer()
                     Text("soon")
                         .font(QuietGPTFont.monoSmall)
-                        .foregroundStyle(palette.accentText)
+                        .foregroundStyle(palette.text)
                         .padding(.horizontal, 10)
                         .frame(height: 26)
-                        .background(palette.accentSoft, in: .capsule)
+                        .background(palette.surface, in: .capsule)
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 24)
@@ -52,12 +52,12 @@ struct VoiceScreen: View {
 
                 Text("coming in a future update")
                     .font(QuietGPTFont.monoSmall)
-                    .foregroundStyle(palette.text3)
+                    .foregroundStyle(palette.text2)
                     .padding(.bottom, 24)
             }
         }
         .onAppear {
-            withAnimation(Motion.gentle) { appeared = true }
+            withAnimation(Motion.soft) { appeared = true }
         }
         .onDisappear { appeared = false }
     }
@@ -74,11 +74,11 @@ private struct BreathingMic: View {
                 ForEach(0..<3, id: \.self) { ring in
                     let phase = (t / 3 + Double(ring) / 3).truncatingRemainder(dividingBy: 1)
                     Circle()
-                        .strokeBorder(palette.accent.opacity(0.35 * (1 - phase)), lineWidth: 1)
+                        .strokeBorder(palette.text.opacity(0.35 * (1 - phase)), lineWidth: 1)
                         .frame(width: 88 + phase * 90, height: 88 + phase * 90)
                 }
                 Circle()
-                    .fill(palette.raised)
+                    .fill(palette.surface)
                     .overlay { Circle().strokeBorder(palette.line, lineWidth: 1) }
                     .frame(width: 88, height: 88)
                     .scaleEffect(1 + 0.03 * sin(t * 1.6))

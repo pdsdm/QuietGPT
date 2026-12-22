@@ -22,12 +22,12 @@ struct KeyboardScreen: View {
                 Text("Keyboard")
                     .font(QuietGPTFont.largeTitle)
                     .foregroundStyle(palette.text)
-                    .listRowInsets(EdgeInsets(top: 24, leading: 4, bottom: 0, trailing: 0))
+                    .listRowInsets(EdgeInsets(top: 24, leading: 16, bottom: 0, trailing: 0))
                     .listRowBackground(Color.clear)
 
                 Section {
                     PanelPreview(people: people.filter(\.isOn), styles: styles.filter(\.isOn), ruleCount: rules.count, showsAsk: options.showsAsk)
-                        .listRowInsets(EdgeInsets())
+                        .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
                         .listRowBackground(Color.clear)
                 } footer: {
                     Text("This is the panel in your keyboard. Tap a person or a style to rewrite what you wrote.")
@@ -42,7 +42,7 @@ struct KeyboardScreen: View {
                         StyleRow(style: $person) {
                             editingPerson = person
                         }
-                        .listRowBackground(palette.surface)
+                        .listRowBackground(Color.clear)
                     }
                     .onMove { people.move(fromOffsets: $0, toOffset: $1) }
                     .onDelete { people.remove(atOffsets: $0) }
@@ -52,11 +52,11 @@ struct KeyboardScreen: View {
                     } label: {
                         Label("Add person", systemImage: "plus")
                             .font(QuietGPTFont.callout)
-                            .foregroundStyle(palette.accent)
+                            .foregroundStyle(palette.text)
                     }
-                    .listRowBackground(palette.surface)
+                    .listRowBackground(Color.clear)
                 } header: {
-                    Text("People")
+                    Text("People").modifier(ListHeading())
                 } footer: {
                     Text("Save how you write to one person. They show first in the keyboard.")
                         .font(QuietGPTFont.footnote)
@@ -68,7 +68,7 @@ struct KeyboardScreen: View {
                         StyleRow(style: $style) {
                             editing = style
                         }
-                        .listRowBackground(palette.surface)
+                        .listRowBackground(Color.clear)
                     }
                     .onMove { styles.move(fromOffsets: $0, toOffset: $1) }
                     .onDelete { styles.remove(atOffsets: $0) }
@@ -78,20 +78,20 @@ struct KeyboardScreen: View {
                     } label: {
                         Label("Add style", systemImage: "plus")
                             .font(QuietGPTFont.callout)
-                            .foregroundStyle(palette.accent)
+                            .foregroundStyle(palette.text)
                     }
-                    .listRowBackground(palette.surface)
+                    .listRowBackground(Color.clear)
                 } header: {
                     HStack {
-                        Text("Styles")
+                        Text("Styles").modifier(ListHeading())
                         Spacer()
                         Button(editMode.isEditing ? "Done" : "Order") {
-                            withAnimation(Motion.snappy) {
+                            withAnimation(Motion.quick) {
                                 editMode = editMode.isEditing ? .inactive : .active
                             }
                         }
                         .font(QuietGPTFont.footnote)
-                        .foregroundStyle(palette.accent)
+                        .foregroundStyle(palette.text)
                     }
                 } footer: {
                     Text("Turn styles on or off, drag to change the order, or swipe to delete.")
@@ -105,18 +105,18 @@ struct KeyboardScreen: View {
                     } label: {
                         Label("Share styles", systemImage: "square.and.arrow.up")
                             .font(QuietGPTFont.callout)
-                            .foregroundStyle(palette.accent)
+                            .foregroundStyle(palette.text)
                     }
-                    .listRowBackground(palette.surface)
+                    .listRowBackground(Color.clear)
                 } header: {
-                    Text("Share")
+                    Text("Share").modifier(ListHeading())
                 } footer: {
                     Text("Send your rules and styles as a file. To add a pack from another person, open the file on this iPhone.")
                         .font(QuietGPTFont.footnote)
                         .foregroundStyle(palette.text2)
                 }
 
-                Section("Typing") {
+                Section {
                     Picker(selection: $options.language) {
                         ForEach(KeyboardLanguage.allCases) { language in
                             Text(language.title).tag(language)
@@ -126,11 +126,13 @@ struct KeyboardScreen: View {
                             .font(QuietGPTFont.callout)
                             .foregroundStyle(palette.text)
                     }
-                    .tint(palette.accent)
-                    .listRowBackground(palette.surface)
+                    .tint(palette.text)
+                    .listRowBackground(Color.clear)
                     toggle("Auto capitals", isOn: $options.autoCapitalize)
                     toggle("Double space adds a period", isOn: $options.periodShortcut)
                     toggle("Show Ask in the panel", isOn: $options.showsAsk)
+                } header: {
+                    Text("Typing").modifier(ListHeading())
                 }
 
                 Section {
@@ -152,7 +154,7 @@ struct KeyboardScreen: View {
                         }
                     }
                 } header: {
-                    Text("Top row")
+                    Text("Top row").modifier(ListHeading())
                 } footer: {
                     Text("These show next to the QuietGPT logo, above the keys. The logo opens the panel.")
                         .font(QuietGPTFont.footnote)
@@ -175,9 +177,9 @@ struct KeyboardScreen: View {
                         }
                         .padding(.vertical, 4)
                     }
-                    .listRowBackground(palette.surface)
+                    .listRowBackground(Color.clear)
                 } header: {
-                    Text("Advanced")
+                    Text("Advanced").modifier(ListHeading())
                 } footer: {
                     Text("QuietGPT reads these before your rules. Most people do not need to change them.")
                         .font(QuietGPTFont.footnote)
@@ -191,15 +193,15 @@ struct KeyboardScreen: View {
                         }
                     }
                     .font(QuietGPTFont.callout)
-                    .foregroundStyle(palette.accent)
-                    .listRowBackground(palette.surface)
+                    .foregroundStyle(palette.text)
+                    .listRowBackground(Color.clear)
 
                     Button("Reset rules, people and styles", role: .destructive) {
                         confirmingReset = true
                     }
                     .font(QuietGPTFont.callout)
                     .foregroundStyle(palette.danger)
-                    .listRowBackground(palette.surface)
+                    .listRowBackground(Color.clear)
                 } footer: {
                     Text("Settings > General > Keyboard > Keyboards > Add New Keyboard > QuietGPT. Full access is not needed.")
                         .font(QuietGPTFont.footnote)
@@ -207,13 +209,17 @@ struct KeyboardScreen: View {
                 }
             }
             .environment(\.editMode, $editMode)
+            .listStyle(.insetGrouped)
+            .listSectionMargins(.horizontal, 4)
+            .contentMargins(.top, 0, for: .scrollContent)
+            .listRowSeparatorTint(palette.line)
             .scrollContentBackground(.hidden)
             .background(palette.background.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
-            .animation(Motion.snappy, value: styles)
-            .animation(Motion.snappy, value: options)
-            .animation(Motion.snappy, value: rules)
-            .animation(Motion.snappy, value: people)
+            .animation(Motion.quick, value: styles)
+            .animation(Motion.quick, value: options)
+            .animation(Motion.quick, value: rules)
+            .animation(Motion.quick, value: people)
         }
         .sheet(item: $editingPerson) { person in
             StyleEditor(style: person, kind: .person, isNew: !people.contains { $0.id == person.id }) { saved in
@@ -299,8 +305,8 @@ struct KeyboardScreen: View {
                     .foregroundStyle(palette.text)
             }
         }
-        .tint(palette.toggle)
-        .listRowBackground(palette.surface)
+        .toggleStyle(MetalToggleStyle())
+        .listRowBackground(Color.clear)
     }
 
     private func toggle(_ title: LocalizedStringKey, isOn: Binding<Bool>) -> some View {
@@ -309,8 +315,8 @@ struct KeyboardScreen: View {
                 .font(QuietGPTFont.callout)
                 .foregroundStyle(palette.text)
         }
-        .tint(palette.toggle)
-        .listRowBackground(palette.surface)
+        .toggleStyle(MetalToggleStyle())
+        .listRowBackground(Color.clear)
     }
 }
 
@@ -326,7 +332,7 @@ private struct StyleRow: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(style.title)
                         .font(QuietGPTFont.callout)
-                        .foregroundStyle(style.isOn ? palette.text : palette.text3)
+                        .foregroundStyle(style.isOn ? palette.text : palette.text2)
                     Text(style.prompt)
                         .font(QuietGPTFont.footnote)
                         .foregroundStyle(palette.text2)
@@ -338,9 +344,21 @@ private struct StyleRow: View {
             .buttonStyle(.plain)
             Toggle("", isOn: $style.isOn)
                 .labelsHidden()
-                .tint(palette.toggle)
+                .toggleStyle(MetalToggleStyle())
         }
         .padding(.vertical, 2)
+    }
+}
+
+struct ListHeading: ViewModifier {
+    @Environment(\.palette) private var palette
+
+    func body(content: Content) -> some View {
+        content
+            .font(QuietGPTFont.lead)
+            .foregroundStyle(palette.text)
+            .textCase(nil)
+            .padding(.top, 12)
     }
 }
 
@@ -416,9 +434,9 @@ private struct PanelPreview: View {
         }
         .padding(.vertical, 12)
         .background(Color(style.background), in: .rect(cornerRadius: Radius.large, style: .continuous))
-        .animation(Motion.snappy, value: people)
-        .animation(Motion.snappy, value: styles)
-        .animation(Motion.snappy, value: showsAsk)
+        .animation(Motion.quick, value: people)
+        .animation(Motion.quick, value: styles)
+        .animation(Motion.quick, value: showsAsk)
     }
 }
 
@@ -485,7 +503,7 @@ private struct StyleEditor: View {
                             .font(QuietGPTFont.callout)
                             .foregroundStyle(palette.text)
                     }
-                    .tint(palette.toggle)
+                    .toggleStyle(MetalToggleStyle())
                     .listRowBackground(palette.surface)
                 }
                 TryItSection(request: style.prompt, usesRules: style.usesRules)
@@ -543,7 +561,7 @@ private struct InstructionsEditor: View {
                 }
                 Section {
                     Button("Use the default rules") {
-                        withAnimation(Motion.snappy) { text = StyleStore.defaultInstructions }
+                        withAnimation(Motion.quick) { text = StyleStore.defaultInstructions }
                     }
                     .listRowBackground(palette.surface)
                 }
@@ -591,7 +609,7 @@ private struct TryItSection: View {
                     .font(QuietGPTFont.callout)
                     .foregroundStyle(failure == nil ? palette.text : palette.danger)
                     .contentTransition(.opacity)
-                    .listRowBackground(palette.raised)
+                    .listRowBackground(palette.surface)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
             Button {
@@ -613,7 +631,7 @@ private struct TryItSection: View {
             Text("Runs on this iPhone.")
                 .font(QuietGPTFont.footnote)
         }
-        .animation(Motion.snappy, value: result.isEmpty)
+        .animation(Motion.quick, value: result.isEmpty)
         .onDisappear(perform: stop)
     }
 

@@ -32,20 +32,20 @@ struct RulesSection: View {
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .listRowBackground(palette.surface)
+                .listRowBackground(Color.clear)
             }
             .onDelete { rules.remove(atOffsets: $0) }
 
             if rules.isEmpty {
                 ForEach(Self.examples, id: \.self) { example in
                     Button {
-                        withAnimation(Motion.snappy) { rules.append(example) }
+                        withAnimation(Motion.quick) { rules.append(example) }
                     } label: {
                         Label(example, systemImage: "plus.circle")
                             .font(QuietGPTFont.callout)
                             .foregroundStyle(palette.text2)
                     }
-                    .listRowBackground(palette.surface)
+                    .listRowBackground(Color.clear)
                 }
             }
 
@@ -55,12 +55,12 @@ struct RulesSection: View {
                 } label: {
                     Label("Add rule", systemImage: "plus")
                         .font(QuietGPTFont.callout)
-                        .foregroundStyle(palette.accent)
+                        .foregroundStyle(palette.text)
                 }
-                .listRowBackground(palette.surface)
+                .listRowBackground(Color.clear)
             }
         } header: {
-            Text("My rules")
+            Text("My rules").modifier(ListHeading())
         } footer: {
             Text(rules.count < StyleStore.maxRules
                  ? "QuietGPT follows these rules in each rewrite. You can turn them off for one style."

@@ -126,11 +126,13 @@ final class LocalLibrary {
         if updated.profileID == file.id { updated.profileID = nil }
         try save(updated)
         try? FileManager.default.removeItem(at: original(file))
+        Task { await PageStore.shared.forget(file.id) }
     }
 
     func removeAll() {
         guard !FileManager.default.fileExists(atPath: folder.path) || (try? FileManager.default.removeItem(at: folder)) != nil else { return }
         index = Index()
+        Task { await PageStore.shared.forgetAll() }
     }
 
     func mentions(in text: String) -> [LibraryFile] {

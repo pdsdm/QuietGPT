@@ -1,6 +1,6 @@
 import Foundation
 
-struct MarkdownBlock: Identifiable, Equatable {
+nonisolated struct MarkdownBlock: Identifiable, Equatable {
     enum Kind: Equatable {
         case paragraph
         case heading(Int)
@@ -26,7 +26,7 @@ struct MarkdownBlock: Identifiable, Equatable {
     }
 }
 
-enum MarkdownBlocks {
+nonisolated enum MarkdownBlocks {
     static func parse(_ source: String, streaming: Bool = false) -> [MarkdownBlock] {
         var blocks: [MarkdownBlock] = []
         var paragraph: [String] = []

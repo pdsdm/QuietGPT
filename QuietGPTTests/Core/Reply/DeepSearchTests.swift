@@ -164,9 +164,9 @@ struct DeepSearchTests {
         let subjects = ["Parliament approves housing law", "Storm closes northern airports", "Scientists map deep ocean floor", "Museum recovers stolen painting", "Farmers protest milk prices", "Tennis champion announces retirement", "Railway workers suspend strike"]
         let server = Server(feed: Self.feed(subjects.enumerated().map { ($0.element, "https://news.test/2026/\($0.element.lowercased().replacingOccurrences(of: " ", with: "-"))", $0.offset == 6 ? "Tue, 22 Dec 2026 08:00:00 GMT" : "Mon, 21 Dec 2026 08:00:00 GMT") }))
         let research = Self.research(server)
-        let five = await research.stories("What was in the news yesterday", "en", Self.now)
-        #expect(five.stories.count == 5)
-        #expect(!five.stories.contains { $0.title.hasPrefix("Railway") })
+        let all = await research.stories("What was in the news yesterday", "en", Self.now)
+        #expect(all.stories.count == 6)
+        #expect(!all.stories.contains { $0.title.hasPrefix("Railway") })
         #expect(await research.stories("Top 3 news from yesterday", "en", Self.now).stories.count == 3)
     }
 

@@ -142,7 +142,7 @@ actor DeepWeb {
 }
 
 nonisolated struct DeepNews: Sendable {
-    static let defaultCount = 5
+    static let defaultCount = 7
     private static let resultsPerSearch = 15
     private static let nearestLimit = 60.0 * 86400
     private static let recentLimit = 14.0 * 86400

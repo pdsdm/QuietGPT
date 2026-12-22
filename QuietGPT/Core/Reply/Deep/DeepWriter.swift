@@ -25,6 +25,8 @@ nonisolated struct DeepWriter: Sendable {
 
     static let minimumWords = 45
     static let thinPage = 1500
+    static let usualStories = 5
+    static let newsWords = 1200
     static let sectionSearches = 2
 
     func answer(_ request: DeepRequest, yield: @escaping @Sendable (String) -> Void) async throws -> String {
@@ -154,6 +156,7 @@ nonisolated struct DeepWriter: Sendable {
         dayFormatter.timeZone = calendar.timeZone
         dayFormatter.setLocalizedDateFormatFromTemplate("EEEEdMMMMyyyy")
         for (index, story) in found.stories.enumerated() {
+            if index >= Self.usualStories, found.stories.count == DeepNews.defaultCount, DeepText.words(draft.text) >= Self.newsWords { break }
             let around = await next.value
             try Task.checkCancellation()
             if index + 1 < found.stories.count { next = background(index + 1) }

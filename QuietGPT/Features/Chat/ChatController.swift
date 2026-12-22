@@ -74,6 +74,14 @@ final class ChatController {
         draft = ""
     }
 
+    func show(_ request: String, answer: String, titled title: String) {
+        guard let context else { return }
+        stop()
+        let conversation = makeConversation(titled: title, in: context)
+        append(Message(role: .user, text: request), to: conversation)
+        append(Message(role: .assistant, text: answer), to: conversation)
+    }
+
     func send(_ suggestion: String? = nil, searchWeb: Bool = false, integration: Integration? = nil, readLibrary: Bool = false) {
         let prompt = (suggestion ?? draft).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty, !isResponding, let context else { return }

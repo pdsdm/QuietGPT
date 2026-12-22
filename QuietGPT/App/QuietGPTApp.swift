@@ -1,11 +1,14 @@
 import SwiftData
 import SwiftUI
+import UserNotifications
 
 @main
 struct QuietGPTApp: App {
-    private let store = ChatStore.open()
+    @State private var store: ChatStoreResult?
 
     init() {
+        UNUserNotificationCenter.current().delegate = WorkflowNotificationDelegate.shared
+        _store = State(initialValue: UIApplication.shared.isProtectedDataAvailable ? ChatStore.open() : nil)
         let group = StyleStore.group.flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }
         try? StyleStore.excludeFromBackup(preferencesIn: group)
         StyleStore.savedLayout = StyleStore.options.layoutChoice
@@ -29,7 +32,21 @@ struct QuietGPTApp: App {
                     .modelContainer(container)
             case .failed:
                 StoreFailureScreen()
+            case nil:
+                Color("LaunchBackground")
+                    .ignoresSafeArea()
+                    .onAppear(perform: openStore)
+                    .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in openStore() }
+                    .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in openStore() }
             }
         }
+        .backgroundTask(.appRefresh(WorkflowSchedule.taskIdentifier)) {
+            await WorkflowSchedule.refresh()
+        }
+    }
+
+    private func openStore() {
+        guard case nil = store, UIApplication.shared.isProtectedDataAvailable else { return }
+        store = ChatStore.open()
     }
 }

@@ -56,6 +56,8 @@ private struct AppFlow: View {
     @State private var packFailure: String?
     @State private var packRevision = 0
     @State private var temporaryNoticeClosed = false
+    @State private var handoff = WorkflowHandoff.shared
+    private let runner = WorkflowRunner.shared
 
     private var visibleTemporaryNotice: Binding<Bool> {
         Binding(
@@ -93,6 +95,16 @@ private struct AppFlow: View {
         }
     }
 
+    private func deliverWorkflow() {
+        guard let request = handoff.take(unlocked: canShowPack) else { return }
+        KeyboardDismissal.hide()
+        controller.attach(modelContext)
+        runner.start(request) { workflow, text in
+            controller.show(workflow.request, answer: text, titled: workflow.name)
+        }
+        tab = .chat
+    }
+
     var body: some View {
         ZStack {
             if onboarded {
@@ -105,6 +117,12 @@ private struct AppFlow: View {
                     withAnimation(Motion.soft) { onboarded = true }
                 }
                 .transition(.opacity.combined(with: AnyTransition(.blurReplace)))
+            }
+
+            if canShowPack && runner.state != .idle {
+                WorkflowRunScreen(runner: runner)
+                    .transition(.opacity)
+                    .zIndex(1)
             }
 
             if onboarded && lockEnabled && locked {
@@ -130,6 +148,9 @@ private struct AppFlow: View {
         .animation(Motion.soft, value: onboarded)
         .animation(Motion.soft, value: locked)
         .animation(.easeInOut(duration: 0.2), value: scenePhase)
+        .animation(Motion.soft, value: runner.state)
+        .onChange(of: handoff.pending) { deliverWorkflow() }
+        .onChange(of: canShowPack) { deliverWorkflow() }
         .onOpenURL(perform: open)
         .sheet(item: visiblePack) { opened in
             PackImportScreen(pack: opened.pack) {
@@ -148,7 +169,9 @@ private struct AppFlow: View {
             Text("QuietGPT can't open its storage on this iPhone. You can chat, but your chats go away when QuietGPT closes.")
         }
         .onAppear {
-            controller.attach(modelContext)
+            if UIApplication.shared.applicationState != .background {
+                controller.attach(modelContext)
+            }
             #if DEBUG
             DebugLaunch.apply(controller: controller, tab: &tab)
             #endif
@@ -167,7 +190,12 @@ private struct AppFlow: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                controller.attach(modelContext)
+                WorkflowSchedule.sync()
+            }
             if phase == .background {
+                WorkflowSchedule.submitRefresh()
                 KeyboardDismissal.hide()
                 controller.stop()
                 if lockEnabled {

@@ -117,6 +117,18 @@ struct ReplyEngineTests {
         #expect(engine.prompts == [ReplyEngine.firm(prompt, in: "es")])
     }
 
+    @Test func toolRepliesAskForTheLanguageAtOnce() async throws {
+        let prompt = "cuántos días faltan para el quince de marzo"
+        let engine = FakeTextEngine([.success("Faltan 83 días.")])
+        let reply = ReplyEngine(engine: engine)
+        var options = TextOptions()
+        options.tools = [CalculatorTool()]
+
+        _ = try await collect(reply.reply(to: prompt, in: UUID(), history: [], options: options))
+
+        #expect(engine.prompts == [ReplyEngine.firm(prompt, in: "es")])
+    }
+
     @Test func passesOtherErrorsThrough() async {
         let engine = FakeTextEngine([.failure(.refused)])
         let reply = ReplyEngine(engine: engine)

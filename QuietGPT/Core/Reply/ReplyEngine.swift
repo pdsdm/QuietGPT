@@ -130,7 +130,7 @@ final class ReplyEngine {
             _ = try await stream(prompt, expected: nil, conversationID: conversationID, history: history, options: options, into: continuation)
             return
         }
-        if options.directSearch != nil {
+        if options.directSearch != nil || (!options.tools.isEmpty && expected != "en") {
             _ = try await stream(Self.firm(prompt, in: expected), expected: nil, conversationID: conversationID, history: history, options: options, into: continuation)
             return
         }

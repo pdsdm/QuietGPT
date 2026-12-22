@@ -16,7 +16,7 @@ nonisolated enum LFMPrompt {
     """
 
     static let replyTokens = 700
-    static let thinkBudget = 128
+    static let thinkBudget = 256
     static let thinkingTokens = replyTokens + thinkBudget
     static let detailedTokens = 1100 + thinkBudget
 

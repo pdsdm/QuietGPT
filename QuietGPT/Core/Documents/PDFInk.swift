@@ -9,7 +9,6 @@ struct PDFTextStyle {
     var mono = false
     var lineHeight: CGFloat
 
-    static let title = PDFTextStyle(size: 27, weight: .semibold, lineHeight: 33)
     static let body = PDFTextStyle(size: 10.8, lineHeight: 16.6)
     static let quote = PDFTextStyle(size: 10.8, color: PDFInk.gray, lineHeight: 16.6)
     static let cell = PDFTextStyle(size: 9.4, lineHeight: 13.6)
@@ -55,6 +54,7 @@ enum PDFInk {
     static let soft = UIColor(white: 0.955, alpha: 1)
 
     static let link = NSAttributedString.Key("QuietGPTPDFLink")
+    static let quiet = NSAttributedString.Key("QuietGPTPDFQuiet")
     static let strike = NSAttributedString.Key("QuietGPTPDFStrike")
 
     enum Alignment {
@@ -74,7 +74,7 @@ enum PDFInk {
         NSAttributedString(string: clean(text), attributes: [.font: style.font(), .foregroundColor: style.color, .ligature: 0])
     }
 
-    static func inline(_ text: String, style: PDFTextStyle, showsHost: Bool = false) -> NSAttributedString {
+    static func inline(_ text: String, style: PDFTextStyle, showsHost: Bool = false, underlines: Bool = true) -> NSAttributedString {
         let source = clean(text).replacingOccurrences(of: #"(?i)<br\s*/?>"#, with: "\n", options: .regularExpression)
         let parsed = AttributedString.inlineMarkdown(source)
         let result = NSMutableAttributedString()
@@ -89,6 +89,7 @@ enum PDFInk {
             if intent.contains(.strikethrough) { attributes[strike] = true }
             if let url = run.link, opens(url) {
                 attributes[link] = url
+                if !underlines { attributes[quiet] = true }
                 last = url
             }
             result.append(NSAttributedString(string: String(parsed.characters[run.range]), attributes: attributes))
@@ -107,7 +108,7 @@ enum PDFInk {
         }
     }
 
-    static func lines(_ string: NSAttributedString, width: CGFloat) -> [CTLine] {
+    static func lines(_ string: NSAttributedString, width: CGFloat, justified: Bool = false) -> [CTLine] {
         let text = string.string as NSString
         var result: [CTLine] = []
         var start = 0
@@ -120,7 +121,9 @@ enum PDFInk {
                 var position = 0
                 while position < part.length {
                     let count = min(part.length - position, max(1, CTTypesetterSuggestLineBreak(typesetter, position, Double(max(1, width)))))
-                    result.append(CTTypesetterCreateLine(typesetter, CFRange(location: position, length: count)))
+                    let line = CTTypesetterCreateLine(typesetter, CFRange(location: position, length: count))
+                    let fills = justified && position + count < part.length && self.width(line) > width * 0.75
+                    result.append(fills ? CTLineCreateJustifiedLine(line, 1, Double(width)) ?? line : line)
                     position += count
                 }
             }
@@ -177,7 +180,7 @@ enum PDFInk {
     private static func marks(of line: CTLine, at origin: CGPoint, in renderer: UIGraphicsPDFRendererContext) {
         guard let runs = CTLineGetGlyphRuns(line) as? [CTRun] else { return }
         let limit = width(line)
-        var links: [(url: URL, start: CGFloat, end: CGFloat)] = []
+        var links: [(url: URL, start: CGFloat, end: CGFloat, quiet: Bool)] = []
         for run in runs {
             let attributes = CTRunGetAttributes(run) as NSDictionary
             let url = attributes[link.rawValue] as? URL
@@ -194,11 +197,11 @@ enum PDFInk {
             if let previous = links.last, previous.url == url, abs(previous.end - start) < 1 {
                 links[links.count - 1].end = end
             } else {
-                links.append((url, start, end))
+                links.append((url, start, end, attributes[quiet.rawValue] != nil))
             }
         }
         for item in links {
-            rule(from: CGPoint(x: origin.x + item.start, y: origin.y + 2.3), to: CGPoint(x: origin.x + item.end, y: origin.y + 2.3), width: 0.5, color: UIColor(white: 0.5, alpha: 1), in: renderer.cgContext)
+            if !item.quiet { rule(from: CGPoint(x: origin.x + item.start, y: origin.y + 2.3), to: CGPoint(x: origin.x + item.end, y: origin.y + 2.3), width: 0.5, color: UIColor(white: 0.5, alpha: 1), in: renderer.cgContext) }
             renderer.setURL(item.url, for: CGRect(x: origin.x + item.start, y: renderer.format.bounds.height - origin.y - 3.5, width: item.end - item.start, height: 13.5))
         }
     }

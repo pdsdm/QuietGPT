@@ -3,9 +3,9 @@ import UIKit
 
 enum ArticlePDF {
     static let page = CGRect(x: 0, y: 0, width: 595.2, height: 841.8)
-    static let margin: CGFloat = 78
-    static let top: CGFloat = 74
-    static let bottom: CGFloat = 841.8 - 86
+    static let margin: CGFloat = 66
+    static let top: CGFloat = 86
+    static let bottom: CGFloat = 841.8 - 78
     static var width: CGFloat { page.width - margin * 2 }
 
     struct Piece {
@@ -37,7 +37,8 @@ enum ArticlePDF {
                 for placed in pieces {
                     placed.piece.draw(renderer, CGPoint(x: margin, y: placed.y))
                 }
-                footer(title: index == 0 ? "" : title, number: index + 1, count: pages.count, in: renderer)
+                if index > 0 { header(title: title, in: renderer) }
+                footer(number: index + 1, count: pages.count, in: renderer)
             }
         }
     }
@@ -109,16 +110,7 @@ enum ArticlePDF {
 
     private static func opening(title: String, date: Date, locale: Locale) -> [Piece] {
         let day = date.formatted(Date.FormatStyle(date: .long, time: .omitted, locale: locale))
-        var pieces = text(PDFInk.plain(title, style: .title), style: .title)
-        var line = text(PDFInk.plain(day, style: .small.with(size: 9.8)), style: .small)
-        line[0].space = title.isEmpty ? 0 : 9
-        pieces += line
-        for index in pieces.indices { pieces[index].keeps = true }
-        pieces.append(Piece(height: 1, space: 18) { renderer, origin in
-            PDFInk.rule(from: origin, to: CGPoint(x: origin.x + width, y: origin.y), width: 0.8, color: PDFInk.black, in: renderer.cgContext)
-        })
-        pieces.append(Piece(height: 8))
-        return pieces
+        return [ArticleCover(title: title, day: day).piece(), Piece(height: 16)]
     }
 
     private static func body(_ blocks: [MarkdownBlock], locale: Locale) -> [Piece] {
@@ -132,11 +124,18 @@ enum ArticlePDF {
             case .heading(let level):
                 inSources = DeepLanguage.isSourcesTitle(words(block.text))
                 let style = PDFTextStyle.heading(level)
-                pieces = text(PDFInk.inline(block.text, style: style), style: style)
+                pieces = text(PDFInk.inline(block.text, style: style, underlines: false), style: style) { renderer, point in
+                    guard level <= 2 else { return }
+                    renderer.cgContext.setFillColor(PDFInk.black.cgColor)
+                    renderer.cgContext.fill(CGRect(x: point.x - 17, y: point.y - 9.2, width: 7, height: 7))
+                }
                 for index in pieces.indices { pieces[index].keeps = true }
                 space = level <= 2 ? 24 : 16
+            case .paragraph where block.isByline:
+                pieces = text(PDFInk.plain(words(block.text), style: .small), style: .small)
+                for index in pieces.indices { pieces[index].keeps = true }
             case .paragraph:
-                pieces = text(PDFInk.inline(block.text, style: .body, showsHost: inSources), style: .body)
+                pieces = text(PDFInk.inline(block.text, style: .body, showsHost: inSources), style: .body, justified: !inSources)
                 if block.text.hasSuffix(":"), !pieces.isEmpty { pieces[pieces.count - 1].keeps = true }
             case .bullet:
                 pieces = item(block.text, marker: nil, showsHost: inSources)
@@ -164,7 +163,7 @@ enum ArticlePDF {
             }
             guard !pieces.isEmpty else { continue }
             switch previous {
-            case .heading: space = 6
+            case .heading: space = block.isByline ? 3 : 6
             case .chart: space = max(space, 20)
             case .table, .quote, .code, .rule: space = max(space, 15)
             default: break
@@ -190,9 +189,10 @@ enum ArticlePDF {
         _ string: NSAttributedString,
         style: PDFTextStyle,
         indent: CGFloat = 0,
+        justified: Bool = false,
         first: @escaping (UIGraphicsPDFRendererContext, CGPoint) -> Void = { _, _ in }
     ) -> [Piece] {
-        let lines = PDFInk.lines(string, width: width - indent)
+        let lines = PDFInk.lines(string, width: width - indent, justified: justified)
         return lines.enumerated().map { index, line in
             Piece(height: style.lineHeight, keeps: lines.count > 1 && (index == 0 || index == lines.count - 2)) { renderer, origin in
                 let baseline = baseline(style, y: origin.y)
@@ -205,19 +205,19 @@ enum ArticlePDF {
     private static func item(_ words: String, marker: String?, showsHost: Bool) -> [Piece] {
         let string = PDFInk.inline(words, style: .body, showsHost: showsHost)
         guard let marker else {
-            return text(string, style: .body, indent: 15) { renderer, point in
+            return text(string, style: .body, indent: 15, justified: !showsHost) { renderer, point in
                 renderer.cgContext.setFillColor(PDFInk.black.cgColor)
                 renderer.cgContext.fill(CGRect(x: point.x + 1, y: point.y - 5.6, width: 3.4, height: 3.4))
             }
         }
         let style = PDFTextStyle.body.with(color: PDFInk.gray)
-        return text(string, style: .body, indent: max(18, PDFInk.width(marker, style: style) + 7)) { renderer, point in
+        return text(string, style: .body, indent: max(18, PDFInk.width(marker, style: style) + 7), justified: !showsHost) { renderer, point in
             PDFInk.draw(CTLineCreateWithAttributedString(PDFInk.plain(marker, style: style)), in: renderer, x: point.x, baseline: point.y)
         }
     }
 
     private static func quote(_ words: String) -> [Piece] {
-        text(PDFInk.inline(words, style: .quote), style: .quote, indent: 16).map { piece in
+        text(PDFInk.inline(words, style: .quote), style: .quote, indent: 16, justified: true).map { piece in
             var barred = piece
             barred.draw = { renderer, origin in
                 renderer.cgContext.setFillColor(PDFInk.black.cgColor)
@@ -283,11 +283,17 @@ enum ArticlePDF {
         return pages
     }
 
-    private static func footer(title: String, number: Int, count: Int, in renderer: UIGraphicsPDFRendererContext) {
+    private static func header(title: String, in renderer: UIGraphicsPDFRendererContext) {
+        ArticleCover.drawMark(at: CGPoint(x: margin, y: 38), size: 13, color: PDFInk.black, in: renderer.cgContext)
+        PDFInk.draw(PDFInk.fitted(title, style: .small, width: width - 24), in: renderer, x: margin + 21, baseline: 48)
+        PDFInk.rule(from: CGPoint(x: margin, y: 62), to: CGPoint(x: page.width - margin, y: 62), in: renderer.cgContext)
+    }
+
+    private static func footer(number: Int, count: Int, in renderer: UIGraphicsPDFRendererContext) {
         let baseline = page.height - 42
+        let name = PDFTextStyle.small.with(color: PDFInk.black, weight: .semibold)
+        PDFInk.draw(CTLineCreateWithAttributedString(PDFInk.plain(BrandFont.name, style: name)), in: renderer, x: margin, baseline: baseline)
         let figure = CTLineCreateWithAttributedString(PDFInk.plain("\(number) / \(count)", style: .small))
         PDFInk.draw(figure, in: renderer, x: page.width - margin, baseline: baseline, alignment: .trailing)
-        guard !title.isEmpty else { return }
-        PDFInk.draw(PDFInk.fitted(title, style: .small, width: width - 70), in: renderer, x: margin, baseline: baseline)
     }
 }

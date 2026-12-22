@@ -77,6 +77,34 @@ struct ArticlePDFTests {
     - [Decisiones de política monetaria del Banco Central Europeo](https://www.ecb.europa.eu/press/govcdec/mopo/html/index.es.html)
     """
 
+    static let news = """
+    Estas son las noticias más nuevas de Girona.
+
+    ## [El FIATC Girona da un paso de gigante hacia la siguiente ronda europea](https://www.sport.es/a)
+
+    *sport.es · 16 de diciembre a las 23:15*
+
+    El partido se disputó en Fontajau y Moncho Fernández había declarado previamente que era una "final" para el equipo. A pesar de la baja de Jassel Pérez por molestias en la espalda, Girona logró un segundo tiempo sólido (62-34) y ocho jugadores en dobles dígitos de valoración, destacando Nikola Maric y Sergi Martínez como MVPs.
+
+    El resultado marca un avance claro para Girona: ya tiene un puesto en la siguiente ronda, a falta de una jornada, y el equipo sigue celebrando alegrías en **Liga Endesa**, donde ocupa el octavo lugar tras tres victorias. Más datos en [la web del club](https://www.basquetgirona.com/x).
+
+    ## [MASCLETÁ EN FONTAJAU - Basquet Girona](https://www.basquetgirona.com/b)
+
+    *basquetgirona.com · 22 de diciembre a las 12:00*
+
+    - **Demanda:** hay más dinero que bienes, y los vendedores suben los precios con mucha rapidez.
+    - Costes: la energía, los salarios o las materias primas cuestan más, y las empresas trasladan una parte.
+
+    1. El poder de compra baja si el salario no sube al mismo ritmo durante los próximos años.
+    2. El crédito se encarece porque el banco central sube los tipos.
+
+    > Con una inflación del 8 %, mil euros guardados en casa compran al final del año lo mismo que 926 euros al principio.
+
+    En el FontaShow de la temporada, el 22 de diciembre de 2026, Baloncesto Girona venció al Valencia Basket con un marcador de 92-88. Los protagonistas fueron Juani Marcos e Ike Ireogbu, quienes anotaron la mitad de los puntos del equipo; Quino Colom aportó puntos y dos triples, mientras que Khem Birch anotó dos aros (23-20).
+
+    Este triunfo se produjo tras un inicio frenético con idas y venidas en el marcador, y refleja la capacidad de Girona para recuperar el control y generar momentos de alta intensidad. La incorporación de Joan Vila como Consejero Delegado del club, junto a la continuidad de figuras como Gregor Glas, sugiere una estrategia de renovación y consolidación antes de final de año.
+    """
+
     static let odd = """
     \(String(repeating: "supercalifragilístico", count: 60))
 
@@ -165,6 +193,24 @@ struct ArticlePDFTests {
         #expect(!text.contains("\"type\""))
     }
 
+    @Test func newsKeepTheirLinksAndBylines() throws {
+        let data = ArticlePDF.data(title: "Dame las noticias más nuevas de Girona", markdown: Self.news, date: Self.date)
+        Self.save(data, as: "news")
+        let document = try #require(PDFDocument(data: data))
+        #expect(words(document).contains("sport.es · 16 de diciembre a las 23:15"))
+        #expect(words(document).contains("QuietGPT"))
+        #expect(Set(links(document).map { $0.url.host() ?? "" }) == ["www.sport.es", "www.basquetgirona.com"])
+    }
+
+    @Test func fullLinesReachTheRightEdge() {
+        let text = PDFInk.plain(String(repeating: "Una frase normal con varias palabras. ", count: 20), style: .body)
+        let lines = PDFInk.lines(text, width: 300, justified: true)
+        #expect(lines.count > 3)
+        #expect(lines.dropLast().allSatisfy { abs(PDFInk.width($0) - 300) < 0.5 })
+        #expect(PDFInk.width(lines[lines.count - 1]) <= 300)
+        #expect(PDFInk.lines(text, width: 300).count == lines.count)
+    }
+
     @Test func linksOpenTheRightPage() throws {
         let document = try #require(PDFDocument(data: ArticlePDF.data(title: "Prueba", markdown: Self.article, date: Self.date)))
         let links = links(document)
@@ -181,7 +227,7 @@ struct ArticlePDFTests {
             let sections = (0..<14).map { "## Sección \($0)\n\n" + String(repeating: "Una frase normal con varias palabras. ", count: 14) }.joined(separator: "\n\n")
             let document = try #require(PDFDocument(data: ArticlePDF.data(title: "Título", markdown: filler + "\n\n" + sections, date: Self.date)))
             for index in 0..<document.pageCount {
-                let lines = (document.page(at: index)?.string ?? "").components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && !$0.contains(" / ") && $0 != "Título" }
+                let lines = (document.page(at: index)?.string ?? "").components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && !$0.contains(" / ") && $0 != "Título" && $0 != "QuietGPT" }
                 #expect(lines.last?.hasPrefix("Sección") != true, "extra \(extra), page \(index)")
             }
         }

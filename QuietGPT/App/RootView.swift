@@ -84,6 +84,12 @@ private struct AppFlow: View {
         return scenePhase == .background || away.isPending || (scenePhase != .active && !authenticating)
     }
 
+    private func closeSheets() {
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            scene.windows.forEach { $0.rootViewController?.dismiss(animated: false) }
+        }
+    }
+
     private func comeBack() {
         guard away.isPending else { return }
         let expired = away.comeBack(delay: lockDelay)
@@ -210,6 +216,9 @@ private struct AppFlow: View {
                 NetworkWatch.shared.scan()
                 try? await Task.sleep(for: .seconds(1))
             }
+        }
+        .onChange(of: locked) { _, isLocked in
+            if isLocked && lockEnabled { closeSheets() }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .background {

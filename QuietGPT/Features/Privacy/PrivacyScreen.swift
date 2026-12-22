@@ -286,6 +286,7 @@ struct PrivacyScreen: View {
         MCPSignIn.removeAll()
         InstalledIntegrations.shared.removeAll()
         LocalLibrary.shared.removeAll()
+        Workflows.deleteAll()
         Task { await AgentBrowser.clearData() }
         onDeleteAll()
     }

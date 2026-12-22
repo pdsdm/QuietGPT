@@ -33,10 +33,30 @@ nonisolated struct NewsFeedTool: AssistantTool {
     private static let personalNews = #"\b(my|mi|mis|meu|meva|meus|meves|bad news|good news|fake news|malas noticias|buenas noticias|noticias falsas|males noticies|bones noticies)\b"#
     private static let newsWords = #"\b(noticia|noticias|novedades|titulares|actualidad|que ha pasado|que pasa hoy|news|headlines|what happened today|noticies|titulars|novetats|actualites|nouvelles|infos|nachrichten|schlagzeilen)\b"#
 
+    static let defaultCount = 6
+    static let maximumCount = 10
+    private static let numberWords = ["one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "una": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7, "ocho": 8, "nueve": 9, "diez": 10]
+    private static let countNumber = #"(\d{1,3}|two|three|four|five|six|seven|eight|nine|ten|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)"#
+    private static let countRequest = #"\btop \#(countNumber)\b|\b\#(countNumber)(?: (?!de\b|del\b|of\b)[a-z]+){0,2} (?:noticias|titulares|news|headlines|noticies|titulars)\b"#
+
+    private let count: Int?
+    private let language: String?
     private let fetch: @Sendable (URLRequest) async throws -> (Data, URLResponse)
 
-    init(fetch: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse) = { try await ToolHTTP.load($0) }) {
+    init(count: Int? = nil, language: String? = nil, fetch: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse) = { try await ToolHTTP.load($0) }) {
+        self.count = count
+        self.language = language
         self.fetch = fetch
+    }
+
+    static func requestedCount(in query: String) -> Int {
+        let text = ToolRouter.normalized(query)
+        guard let expression = try? NSRegularExpression(pattern: countRequest),
+              let match = expression.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let range = (1..<match.numberOfRanges).lazy.compactMap({ Range(match.range(at: $0), in: text) }).first,
+              let number = Int(text[range]) ?? numberWords[String(text[range])]
+        else { return defaultCount }
+        return min(max(number, 1), maximumCount)
     }
 
     static func asksNews(_ prompt: String) -> Bool {
@@ -67,7 +87,8 @@ nonisolated struct NewsFeedTool: AssistantTool {
     }
 
     private func read(_ query: String, now: Date) async -> ToolResult {
-        let language = WikipediaSearchTool.language(of: query)
+        let language = language ?? WikipediaSearchTool.language(of: query)
+        let count = min(max(count ?? Self.requestedCount(in: query), 1), Self.maximumCount)
         let (feeds, topics, section) = Self.selection(for: query, language: language)
         let found = await withTaskGroup(of: (Int, [Headline]).self) { group in
             for (index, feed) in feeds.enumerated() {
@@ -88,10 +109,11 @@ nonisolated struct NewsFeedTool: AssistantTool {
         let chosen: [Headline]
         var text: String
         if !matches.isEmpty {
-            chosen = Array(matches.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }.prefix(6))
+            chosen = Array(Self.unique(matches.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }).prefix(count))
             text = "Recent news about the topic. List each one with its date and publisher."
         } else {
-            chosen = (0..<3).flatMap { row in recent.compactMap { $0.indices.contains(row) ? $0[row] : nil } }.prefix(6).map(\.self)
+            let mixed = (0..<count).flatMap { row in recent.compactMap { $0.indices.contains(row) ? $0[row] : nil } }
+            chosen = Array(Self.unique(mixed).prefix(count))
             text = topics.isEmpty
                 ? "The main news now. List each one with its date and publisher."
                 : "There is no recent news about the topic in these feeds. Say this first. Then list these main headlines."
@@ -124,21 +146,26 @@ nonisolated struct NewsFeedTool: AssistantTool {
         "de": ["Das sind die wichtigsten Schlagzeilen:", "Das sind die neuesten Schlagzeilen zu diesem Thema:", "Ich habe keine aktuellen Nachrichten zu diesem Thema gefunden. Das sind die wichtigsten Schlagzeilen:"],
     ]
 
-    private static func plain(_ text: String) -> String {
+    private static func unique(_ headlines: [Headline]) -> [Headline] {
+        var links: Set<String> = []
+        return headlines.filter { links.insert($0.link).inserted }
+    }
+
+    static func plain(_ text: String) -> String {
         text.replacingOccurrences(of: #"([*_`\[\]|#])"#, with: #"\\$1"#, options: .regularExpression)
     }
 
     static func topics(in query: String) -> [String] {
-        let general: Set<String> = ["mundo", "world", "importantes", "principales", "ultimas", "ultima", "recientes", "main", "top", "important", "semana", "week", "pasado", "happened", "mon", "darreres", "quelles", "quels", "sont", "les", "des", "aujourd", "hui", "dernieres", "monde", "jour", "was", "sind", "die", "der", "das", "gibt", "es", "heute", "welt", "neuesten", "aktuellen"]
+        let general: Set<String> = ["mundo", "world", "importantes", "principales", "ultimas", "ultima", "recientes", "main", "top", "important", "semana", "week", "pasado", "happened", "mon", "darreres", "quelles", "quels", "sont", "les", "des", "aujourd", "hui", "dernieres", "monde", "jour", "was", "sind", "die", "der", "das", "gibt", "es", "heute", "welt", "neuesten", "aktuellen", "items", "give"]
         let words = ToolRouter.normalized(WikipediaSearchTool.keywords(in: query)).split(separator: " ").map(String.init)
-        return words.filter { !asksNews($0) && !general.contains($0) && !$0.allSatisfy(\.isNumber) }
+        return words.filter { !asksNews($0) && !general.contains($0) && numberWords[$0] == nil && !$0.allSatisfy(\.isNumber) }
     }
 
     static func matches(_ headline: Headline, topics: [String]) -> Bool {
         guard !topics.isEmpty else { return false }
         let words = ToolRouter.normalized(headline.title + " " + headline.detail).split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
         if topics.contains(where: { $0.hasPrefix("artificia") }), words.contains(where: { ["ia", "ai", "openai", "chatgpt"].contains($0) }) { return true }
-        return topics.allSatisfy { topic in words.contains { $0.hasPrefix(topic.prefix(6)) } }
+        return topics.allSatisfy { topic in words.contains { topic.count < 3 ? $0 == topic : $0.hasPrefix(topic.prefix(6)) } }
     }
 
     private func load(_ feed: String) async -> [Headline] {

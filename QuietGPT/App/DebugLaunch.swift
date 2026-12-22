@@ -35,6 +35,7 @@ enum DebugLaunch {
         case seedCalendar = "QuietGPTSeedCalendar"
         case document = "QuietGPTDocument"
         case documentQuestion = "QuietGPTDocumentQuestion"
+        case workflows = "QuietGPTWorkflows"
     }
 
     static var weights: String? {
@@ -55,6 +56,10 @@ enum DebugLaunch {
 
     static var opensMonitor: Bool {
         UserDefaults.standard.bool(forKey: Key.monitor.rawValue)
+    }
+
+    static var workflows: String? {
+        UserDefaults.standard.string(forKey: Key.workflows.rawValue)
     }
 
     static var focusesComposer: Bool {

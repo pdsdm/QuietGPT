@@ -22,6 +22,12 @@ struct ChatToolsMenu: View {
                         row("Add files", detail: "Attach a document from your iPhone", symbol: "paperclip", disclosure: true)
                     }.buttonStyle(.plain)
 
+                    NavigationLink {
+                        WorkflowsScreen()
+                    } label: {
+                        row("Workflows", detail: "Daily news and your day", symbol: "clock.badge", disclosure: true)
+                    }.buttonStyle(.plain)
+
                     if hasTools {
                         Button(action: chooseSearch) {
                             row("Search the web", detail: "Find current information and sources", symbol: "globe")

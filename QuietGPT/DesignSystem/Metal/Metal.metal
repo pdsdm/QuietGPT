@@ -321,6 +321,27 @@ static float letters(device const half *map, int2 grid, float2 uv) {
     return half4(half3(light > 0.5 ? 0.04 : 1.0) * k, k) * color.a;
 }
 
+[[ stitchable ]] half4 metalSoft(float2 position, half4 color, float light) {
+    if (color.a <= 0.0) return color;
+    half3 v = color.rgb / color.a;
+    v = light > 0.5 ? ((v - 0.5h) * 0.45h + 0.5h) * 1.5h : ((v - 0.5h) * 0.5h + 0.5h) * 0.8h;
+    half a = color.a * 0.55h;
+    return half4(clamp(v, 0.0h, 1.0h) * a, a);
+}
+
+[[ stitchable ]] half4 metalInk(float2 position, half4 color, float2 origin, float width, float time, float light, float fold, half4 tint, half4 base) {
+    float2 px = position + origin;
+    float2 q = float2(px.x, -px.y) / max(width, 1.0) * (2.05 + fold);
+    float e = 0.012;
+    float s0 = quiet::sea(q, time);
+    float3 n = normalize(float3(s0 - quiet::sea(q + float2(e, 0), time), s0 - quiet::sea(q + float2(0, e), time), e * 3.1));
+    float3 r = reflect(float3(0.0, 0.0, -1.0), n);
+    float h = r.y + 0.35 * r.x;
+    float f = 0.10 + 0.78 * exp(-15.0 * (h - 0.40) * (h - 0.40)) * (0.55 + 0.45 * smoothstep(-0.9, 0.6, r.x)) + 0.42 * (1.0 - smoothstep(-0.80, -0.05, h)) + 0.35 * exp(-70.0 * (h + 0.30) * (h + 0.30));
+    half k = half(clamp(f, 0.0, 1.0) * (light > 0.5 ? 0.62 : 0.78));
+    return half4(mix(base.rgb, tint.rgb, k), 1.0h) * color.a;
+}
+
 [[ stitchable ]] half4 metalTitle(float2 position, half4 color, float2 size, float time, float light, float2 grid, device const void *data, int bytes) {
     device const half *map = (device const half *)data;
     int2 cells = int2(grid);

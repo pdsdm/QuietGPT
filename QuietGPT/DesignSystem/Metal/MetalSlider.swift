@@ -154,8 +154,10 @@ struct MetalToggleStyle: ToggleStyle {
                 withAnimation(.linear(duration: 0.09)) { configuration.isOn.toggle() }
             } label: {
                 ToggleMetal(value: configuration.isOn ? 1 : 0)
-                    .frame(width: 66, height: 36)
-                    .background(configuration.isOn ? palette.text : palette.line, in: .capsule)
+                    .frame(width: 54, height: 32)
+                    .background(configuration.isOn ? palette.text : .clear, in: .capsule)
+                    .overlay { Capsule().strokeBorder(palette.line, lineWidth: 1.5).opacity(configuration.isOn ? 0 : 1) }
+                    .frame(minHeight: 44)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -176,7 +178,7 @@ private struct ToggleMetal: View, Animatable {
     }
 
     var body: some View {
-        MetalBar(kind: .handle, time: 3, position: value, half: 0.34, thickness: 0.8, bright: 1)
+        MetalBar(kind: .handle, time: 3, position: value, half: 0.3, thickness: 0.8, bright: 1)
     }
 }
 

@@ -70,6 +70,7 @@ struct MetalTrack: View {
             MetalTime(interval: nil) { time in
                 let shape = drawn(time: time, aspect: aspect)
                 MetalBar(kind: .handle, time: time, position: shape.position, half: shape.half, thickness: 0.86, stretch: shape.stretch, wave: .flow(phase: shape.phase, amount: shape.amount))
+                    .modifier(SoftMetal())
             }
         }
     }
@@ -130,10 +131,11 @@ struct MetalTabBar: View {
             ZStack {
                 MetalTime { time in
                     MetalBar(kind: .capsule, time: time)
+                        .modifier(SoftMetal())
                 }
                 Image(systemName: Self.items[index].symbol)
                     .font(.system(size: 20, weight: .medium))
-                    .modifier(OnMetal())
+                    .foregroundStyle(palette.text)
             }
             .contentShape(.capsule)
         }
@@ -197,12 +199,20 @@ struct MetalTabBar: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            .modifier(OnMetal())
+            .foregroundStyle(palette.text)
             .opacity(lit ? 1 : 0)
         }
         .animation(.easeOut(duration: 0.2), value: lit)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(.rect)
+    }
+}
+
+struct SoftMetal: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content.colorEffect(ShaderLibrary.metalSoft(.float(scheme == .light ? 1 : 0)))
     }
 }
 
@@ -218,6 +228,7 @@ struct OnMetal: ViewModifier {
 
 struct MetalPicker<Value: Hashable>: View {
     let options: [(value: Value, title: String)]
+    var symbols: [String] = []
     @Binding var selection: Value
 
     @Environment(\.palette) private var palette
@@ -235,14 +246,16 @@ struct MetalPicker<Value: Hashable>: View {
                         Haptics.tick()
                         selection = option.value
                     } label: {
-                        ZStack {
+                        HStack(spacing: 7) {
+                            if symbols.indices.contains(position) {
+                                Image(systemName: symbols[position])
+                                    .font(.system(size: 15, weight: .medium))
+                                    .accessibilityHidden(true)
+                            }
                             Text(option.title)
-                                .foregroundStyle(palette.text2)
-                                .opacity(position == index ? 0 : 1)
-                            Text(option.title)
-                                .modifier(OnMetal())
-                                .opacity(position == index ? 1 : 0)
                         }
+                        .foregroundStyle(position == index ? palette.text : palette.text2)
+                        .animation(.easeOut(duration: 0.2), value: index)
                         .font(BrandFont.font(.callout, weight: .medium))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -256,6 +269,7 @@ struct MetalPicker<Value: Hashable>: View {
         }
         .frame(height: 48)
         .background(palette.background, in: .capsule)
+        .overlay { Capsule().strokeBorder(palette.line, lineWidth: 1.5) }
     }
 }
 

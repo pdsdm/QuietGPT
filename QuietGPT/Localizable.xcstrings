@@ -12,6 +12,17 @@
         }
       }
     },
+    "10 technology news items" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10 noticias de tecnología"
+          }
+        }
+      }
+    },
     "Add event" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -52,6 +63,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alarmas"
+          }
+        }
+      }
+    },
+    "All day" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo el día"
           }
         }
       }
@@ -122,6 +144,39 @@
         }
       }
     },
+    "Could not read the news. Check your connection and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No he podido leer las noticias. Revisa tu conexión e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Could not save" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido guardar"
+          }
+        }
+      }
+    },
+    "Daily news and your day" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noticias diarias y tu día"
+          }
+        }
+      }
+    },
     "Date" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -155,6 +210,50 @@
         }
       }
     },
+    "Delete workflow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar rutina"
+          }
+        }
+      }
+    },
+    "Delete workflow?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar la rutina?"
+          }
+        }
+      }
+    },
+    "Edit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar"
+          }
+        }
+      }
+    },
+    "Edit workflow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar rutina"
+          }
+        }
+      }
+    },
     "Events" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -162,6 +261,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eventos"
+          }
+        }
+      }
+    },
+    "Every day" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada día"
           }
         }
       }
@@ -199,6 +309,50 @@
         }
       }
     },
+    "Give me the top %lld news" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dame las %lld noticias principales"
+          }
+        }
+      }
+    },
+    "Give me the top %lld news about %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dame las %1$lld noticias principales sobre %2$@"
+          }
+        }
+      }
+    },
+    "Items" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cantidad"
+          }
+        }
+      }
+    },
+    "Loading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargando"
+          }
+        }
+      }
+    },
     "Move" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -221,6 +375,39 @@
         }
       }
     },
+    "My day" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mi día"
+          }
+        }
+      }
+    },
+    "New workflow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nueva rutina"
+          }
+        }
+      }
+    },
+    "News" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noticias"
+          }
+        }
+      }
+    },
     "No date" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -232,6 +419,28 @@
         }
       }
     },
+    "No events today." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoy no tienes eventos."
+          }
+        }
+      }
+    },
+    "No reminders for today." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoy no tienes recordatorios."
+          }
+        }
+      }
+    },
     "not asked" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -239,6 +448,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "sin preguntar"
+          }
+        }
+      }
+    },
+    "Notifications are off for QuietGPT. Turn them on in Settings to get this workflow on time." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las notificaciones de QuietGPT están desactivadas. Actívalas en Ajustes para recibir esta rutina a su hora."
+          }
+        }
+      }
+    },
+    "Notify me" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avísame"
           }
         }
       }
@@ -265,6 +496,17 @@
         }
       }
     },
+    "overdue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "atrasado"
+          }
+        }
+      }
+    },
     "Overlaps with %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -276,6 +518,28 @@
         }
       }
     },
+    "QuietGPT has no access to your calendar. You can allow it in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QuietGPT no tiene acceso a tu calendario. Puedes permitirlo en Ajustes."
+          }
+        }
+      }
+    },
+    "QuietGPT has no access to your reminders. You can allow it in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QuietGPT no tiene acceso a tus recordatorios. Puedes permitirlo en Ajustes."
+          }
+        }
+      }
+    },
     "Reminders" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -283,6 +547,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recordatorios"
+          }
+        }
+      }
+    },
+    "Run %@ now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejecutar %@ ahora"
           }
         }
       }
@@ -320,6 +595,39 @@
         }
       }
     },
+    "Tap to read your news." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca para leer tus noticias."
+          }
+        }
+      }
+    },
+    "Tap to see your day." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca para ver tu día."
+          }
+        }
+      }
+    },
+    "technology" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tecnología"
+          }
+        }
+      }
+    },
     "Timer" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -349,6 +657,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tareas"
+          }
+        }
+      }
+    },
+    "Topic" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tema"
+          }
+        }
+      }
+    },
+    "Topic, for example technology" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tema, por ejemplo tecnología"
           }
         }
       }
@@ -419,6 +749,39 @@
         }
       }
     },
+    "Weekdays" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Días laborables"
+          }
+        }
+      }
+    },
+    "Weekends" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fines de semana"
+          }
+        }
+      }
+    },
+    "What does my day look like?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cómo es mi día?"
+          }
+        }
+      }
+    },
     "What the chat can use" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -426,6 +789,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lo que puede usar el chat"
+          }
+        }
+      }
+    },
+    "Workflows" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rutinas"
           }
         }
       }

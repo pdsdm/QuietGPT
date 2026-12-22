@@ -8,6 +8,7 @@ struct ChatScreen: View {
     @State private var monitorShown = false
     @State private var showingTools = false
     @State private var showingHistory = false
+    @State private var showingWorkflows = false
     @State private var searchesWeb = false
     @State private var selectedIntegration: Integration?
     @State private var readsLibrary = false
@@ -87,10 +88,20 @@ struct ChatScreen: View {
             )
             .presentationDragIndicator(.visible)
         }
+        .sheet(isPresented: $showingWorkflows) {
+            WorkflowsScreen()
+                .presentationDragIndicator(.visible)
+        }
+        .onChange(of: WorkflowRunner.shared.starts) {
+            showingTools = false
+            showingHistory = false
+            showingWorkflows = false
+        }
         .onChange(of: controller.conversation?.id) { resetTools() }
         #if DEBUG
         .onAppear {
             if DebugLaunch.opensMonitor { monitorShown = true }
+            if DebugLaunch.workflows != nil { showingWorkflows = true }
         }
         #endif
     }
@@ -135,6 +146,16 @@ struct ChatScreen: View {
                 }
                 .buttonStyle(CircleIconButtonStyle())
                 .accessibilityLabel("New chat")
+                .transition(.blurReplace)
+            } else {
+                Button {
+                    KeyboardDismissal.hide()
+                    showingWorkflows = true
+                } label: {
+                    Image(systemName: "clock.badge")
+                }
+                .buttonStyle(CircleIconButtonStyle())
+                .accessibilityLabel("Workflows")
                 .transition(.blurReplace)
             }
         }

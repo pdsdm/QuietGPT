@@ -30,7 +30,8 @@ nonisolated enum DeepText {
             let start = lines.firstIndex { line in !["# ", "URL: ", "Published: ", "Author: ", "Highlights:", "Title: "].contains { line.hasPrefix($0) } } ?? lines.count
             let body = body(lines.dropFirst(start), title: title)
             guard !title.isEmpty, body.count >= 120 else { return nil }
-            return DeepSource(title: title, url: url, date: value("Published").flatMap(date), text: String(body.prefix(limit)))
+            let tables = entry.contains("|") ? lines.dropFirst(start).joined(separator: "\n") : ""
+            return DeepSource(title: title, url: url, date: value("Published").flatMap(date), text: String(body.prefix(limit)), tables: tables)
         }
     }
 
@@ -188,9 +189,21 @@ nonisolated enum DeepText {
 
     private static let talk = #"(?i)\b(the|this|these|provided|el|la|los|las|este|esta|segun el|según el|aquest|aquesta)\s+(provided\s+)?(material|sources? (say|says|do|does|provided)|section|sección|secció|article (explains|says)|art[ií]culo (explica|dice)|texto proporcionado|material proporcionado|fuentes (no|dicen|indican))\b|\b(as an ai|como (ia|inteligencia artificial))\b"#
 
+    private static let figure = #"\b((el|la|los|las|the|els|les) )?(gr[aàá]fic[oa]s?|figuras?|tablas?|cuadros?|figures?|charts?|tables?|graph|taula)( (\d+|de barras|de l[ií]neas))\b|\b(the|this|el|la) (bar |line )?(chart|graph|gr[aá]fic[oa]) (shows?|muestra|indica)\b"#
+    private static let summing = #"(?i)^(en resumen|en conjunto|en conclusi[oó]n|en definitiva|en resum|en conclusi[oó]|in summary|in conclusion|to sum up|overall)\b"#
+    private static let site = #"(?i)^(?:en|seg[uú]n|segons|according to|on|los datos|the data|data)\b[^.,;]{0,50}?\b[a-z][a-z0-9-]{1,40}(?:\.[a-z]{2,12}){1,2}\b(?:,\s*|\s(?:[\p{L}]+\s){0,4}?(?:que|that)\s)"#
+
+    private static func withoutSite(_ sentence: String) -> String {
+        guard let range = sentence.range(of: site, options: .regularExpression) else { return sentence }
+        let rest = sentence[range.upperBound...]
+        return words(String(rest)) < 4 ? sentence : rest.prefix(1).uppercased() + rest.dropFirst()
+    }
+
     static func withoutTalk(_ text: String) -> String {
         text.components(separatedBy: "\n\n").compactMap { paragraph -> String? in
-            let kept = sentences(paragraph).filter { $0.range(of: talk, options: .regularExpression) == nil }
+            let kept = sentences(paragraph).filter { sentence in
+                ![talk, "(?i)" + figure, summing].contains { sentence.range(of: $0, options: .regularExpression) != nil }
+            }.map(withoutSite)
             return kept.isEmpty ? nil : kept.joined(separator: " ")
         }.joined(separator: "\n\n")
     }

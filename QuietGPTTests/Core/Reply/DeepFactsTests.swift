@@ -43,6 +43,20 @@ struct DeepFactsTests {
         #expect(facts("A vote.", strict: false).checked("On Monday, December 21, 2026, the council voted.") == "On Monday, December 21, 2026, the council voted.")
     }
 
+    @Test func websitesFiguresAndSummariesGoAway() {
+        #expect(DeepText.withoutTalk("En epe.es se destaca que los precios suben más que los salarios. El Gráfico 12 muestra otra cosa.") == "Los precios suben más que los salarios.")
+        #expect(DeepText.withoutTalk("Según el estudio de apce.es, esta falta de suelo frena la vivienda. En resumen, falta suelo.") == "Esta falta de suelo frena la vivienda.")
+        let plain = "Según el Banco de España, comprar una vivienda exige 7,78 años de ingresos. The price of tables rose."
+        #expect(DeepText.withoutTalk(plain) == plain)
+    }
+
+    @Test func tablesOfAPageStayForTheCharts() {
+        let page = "# Precio de la vivienda en España\nURL: https://example.com/a\n\nEl precio de la vivienda sube cada año en casi todas las provincias del país, y los salarios suben menos que los precios en ese mismo tiempo.\n\n| Año | Precio |\n|---|---|\n| 2021 | 1650 |\n| 2022 | 1740 |\n| 2023 | 1820 |\n| 2024 | 2050 |"
+        let source = DeepText.sources(in: page).first
+        #expect(source?.tables.contains("| 2024 | 2050 |") == true)
+        #expect(source?.text.contains("2050") == false)
+    }
+
     @Test func thinMaterialAsksForAShortText() {
         #expect(DeepPrompt.storySize(Self.crash).words.contains("one short paragraph"))
         #expect(DeepPrompt.storySize(String(repeating: "a", count: 3000)).words.contains("four paragraphs"))

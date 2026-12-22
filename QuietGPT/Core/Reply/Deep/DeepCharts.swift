@@ -6,7 +6,7 @@ nonisolated enum DeepCharts {
         let used = open.isEmpty ? [] : Set(WorldBank.plan(for: question)?.indicators.map(\.code) ?? [])
         var found = open
         for source in sources where found.count < 3 {
-            for chart in charts(inRaw: source.text, title: source.title, host: source.host, date: source.date, question: question, language: language) where found.count < 3 {
+            for chart in charts(inRaw: source.tables.isEmpty ? source.text : source.tables, title: source.title, host: source.host, date: source.date, question: question, language: language) where found.count < 3 {
                 guard !found.contains(chart), used.isDisjoint(with: WorldBank.indicators(in: chart)) else { continue }
                 found.append(chart)
             }

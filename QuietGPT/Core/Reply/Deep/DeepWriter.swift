@@ -38,7 +38,9 @@ nonisolated struct DeepWriter: Sendable {
         let drawn = OSAllocatedUnfairLock(initialState: [String]())
         let charts = Task { [sources] in
             guard request.searches else { return }
-            let blocks = await research.charts(request.question, request.language, sources)
+            let pages = await research.read(sources.prefix(4).map(\.url))
+            guard !Task.isCancelled else { return }
+            let blocks = await research.charts(request.question, request.language, pages + sources)
             drawn.withLock { $0 = blocks }
             if !blocks.isEmpty { onStep(ToolActivity(tool: "chart", summary: String(localized: "Added \(blocks.count) charts"), ok: true)) }
         }

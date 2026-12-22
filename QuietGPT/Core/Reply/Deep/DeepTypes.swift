@@ -5,6 +5,7 @@ nonisolated struct DeepSource: Equatable, Sendable {
     let url: URL
     var date: Date?
     let text: String
+    var tables = ""
 
     var host: String {
         (url.host() ?? "").replacingOccurrences(of: "www.", with: "")

@@ -18,6 +18,7 @@ enum DebugSpeed {
         var thinks: Bool?
         var pauseSeconds: Double?
         var warm: Bool?
+        var coolSeconds: Double?
     }
 
     private struct Record: Encodable {
@@ -58,6 +59,10 @@ enum DebugSpeed {
             return
         }
         if plan.warm == true { _ = await core.warmAll() }
+        let coolEnd = ContinuousClock.now + .seconds(plan.coolSeconds ?? 0)
+        while ContinuousClock.now < coolEnd {
+            try? await Task.sleep(for: .seconds(5))
+        }
         let controller = ChatController()
         let saved = UserDefaults.standard.object(forKey: "chat.thinks")
         if let thinks = plan.thinks { controller.thinks = thinks }

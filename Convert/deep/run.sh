@@ -24,7 +24,7 @@ sources=(
   "$here"/*.swift
 )
 sources=(${sources:#*/LivePhoneData.swift})
-flags=(-O -swift-version 5 -default-isolation MainActor
+flags=(-O -swift-version 5 -enable-bare-slash-regex -default-isolation MainActor
   -enable-upcoming-feature DisableOutwardActorInference
   -enable-upcoming-feature GlobalActorIsolatedTypesUsability
   -enable-upcoming-feature InferIsolatedConformances

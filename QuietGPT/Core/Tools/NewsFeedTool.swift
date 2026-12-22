@@ -72,17 +72,35 @@ nonisolated struct NewsFeedTool: AssistantTool {
                 : "There is no recent news about the topic in these feeds. Say this first. Then list these main headlines."
         }
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        formatter.locale = Locale(identifier: language)
+        formatter.setLocalizedDateFormatFromTemplate("dMMMHHmm")
         var urls: [URL] = []
+        var items: [String] = []
         for headline in chosen {
             guard let link = URL(string: headline.link), link.scheme == "https", let host = link.host(), !urls.contains(link) else { continue }
             let date = headline.date.map(formatter.string(from:)) ?? ""
             let publisher = host.replacingOccurrences(of: "www.", with: "")
-            text += "\n\n\(ToolHTTP.untrustedText(headline.title, limit: 200)) (\(publisher), \(date))\n\(ToolHTTP.untrustedText(headline.detail, limit: 300))"
+            let title = ToolHTTP.untrustedText(headline.title, limit: 200)
+            let detail = ToolHTTP.untrustedText(headline.detail, limit: 300)
+            text += "\n\n\(title) (\(publisher), \(date))\n\(detail)"
+            items.append("**\(Self.plain(title))**\n\(publisher) · \(date)" + (detail.isEmpty ? "" : "\n\n\(Self.plain(detail))"))
             urls.append(link)
         }
-        return ToolResult(text: text, summary: String(localized: "Read \(urls.count) headlines"), sources: urls)
+        let phrases = Self.phrases[language] ?? Self.phrases["en"] ?? ["", "", ""]
+        let intro = !matches.isEmpty ? phrases[1] : topics.isEmpty ? phrases[0] : phrases[2]
+        return ToolResult(text: text, summary: String(localized: "Read \(urls.count) headlines"), ok: !matches.isEmpty || topics.isEmpty, sources: urls, answer: ([intro] + items).joined(separator: "\n\n"))
+    }
+
+    private static let phrases = [
+        "en": ["These are the main headlines now:", "These are the recent headlines on this topic:", "I found no recent news on this topic. These are the main headlines:"],
+        "es": ["Estos son los titulares principales ahora:", "Estos son los titulares recientes sobre este tema:", "No he encontrado noticias recientes sobre este tema. Estos son los titulares principales:"],
+        "ca": ["Aquests són els titulars principals ara:", "Aquests són els titulars recents sobre aquest tema:", "No he trobat notícies recents sobre aquest tema. Aquests són els titulars principals:"],
+        "fr": ["Voici les principaux titres du moment :", "Voici les titres récents sur ce sujet :", "Je n'ai pas trouvé d'actualité récente sur ce sujet. Voici les principaux titres :"],
+        "de": ["Das sind die wichtigsten Schlagzeilen:", "Das sind die neuesten Schlagzeilen zu diesem Thema:", "Ich habe keine aktuellen Nachrichten zu diesem Thema gefunden. Das sind die wichtigsten Schlagzeilen:"],
+    ]
+
+    private static func plain(_ text: String) -> String {
+        text.replacingOccurrences(of: #"([*_`\[\]|#])"#, with: #"\\$1"#, options: .regularExpression)
     }
 
     static func topics(in query: String) -> [String] {

@@ -111,8 +111,7 @@ final class ChatController {
             }
             if choice?.id == Integration.exa.id || (choice == nil && searchKey != nil) {
                 options.directSearch = prompt
-                if NewsFeedTool.asksNews(prompt) { options.tools.append(NewsFeedTool()) }
-                options.tools.append(WikipediaSearchTool())
+                options.tools.append(NewsFeedTool.asksNews(prompt) ? NewsFeedTool() : WikipediaSearchTool())
             }
             if !library.files.isEmpty, readLibrary || !mentionedFiles.isEmpty {
                 options.tools.append(LibraryReadTool(files: library.files))

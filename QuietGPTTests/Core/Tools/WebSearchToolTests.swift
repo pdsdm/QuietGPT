@@ -174,6 +174,11 @@ struct WebSearchToolTests {
         }
         #expect(await topic().sources.map(\.absoluteString) == ["https://news.test/ia"])
         #expect(await general().sources.count == 2)
+        #expect(await topic().answer?.contains("**La IA llega a las escuelas**\nnews.test") == true)
+        guard case .proposal(_, let missing) = await tool.step(["query": "Qué noticias hay hoy sobre ajedrez"], context: context) else { return }
+        let result = await missing()
+        #expect(!result.ok)
+        #expect(result.answer?.hasPrefix("No he encontrado noticias recientes") == true)
     }
 
     @Test(.enabled(if: ProcessInfo.processInfo.environment["LIVE_SEARCH"] == "1"), arguments: ["Qué noticias hay hoy", "Qué noticias hay hoy sobre inteligencia artificial", "What is in the news today", "Quelles sont les nouvelles", "Was sind die Nachrichten heute"])

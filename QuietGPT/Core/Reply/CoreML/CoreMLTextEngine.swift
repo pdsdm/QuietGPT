@@ -249,6 +249,8 @@ final class CoreMLTextEngine: TextEngine {
                 let searchTools = direct == nil ? [] : WebSearchTool.searchNames.compactMap { name in tools.first { $0.name == name } }
                 var searched: String?
                 var chart: String?
+                var ready: (text: String, sources: [URL])?
+                var found = false
                 for tool in searchTools {
                     guard let direct else { break }
                     let query = [WebSearchTool.toolName, NewsFeedTool.toolName, WikipediaSearchTool.toolName].contains(tool.name) ? direct : WebSearchTool.query(for: direct, now: context.now)
@@ -261,9 +263,17 @@ final class CoreMLTextEngine: TextEngine {
                     used = 1
                     searched = result.text
                     chart = result.chart
+                    if let answer = result.answer { ready = (answer, result.sources) }
                     guard result.ok else { continue }
+                    if result.answer == nil { ready = nil }
+                    found = true
                     sources = result.sources.isEmpty ? WebSearchTool.links(in: result.text) : result.sources
                     break
+                }
+                if let ready {
+                    continuation.yield(Self.answerWithSources(ready.text, sources: ready.sources))
+                    continuation.finish()
+                    return
                 }
                 if let searched {
                     full = LFMPrompt.text(system: system, history: recent, prompt: LFMPrompt.webPrompt(prompt, results: searched), thinking: true)
@@ -311,7 +321,8 @@ final class CoreMLTextEngine: TextEngine {
                     return
                 }
                 let answer = final ?? String(localized: "I could not finish this in a few steps. Try a simpler request.")
-                let checked = ToolGuard.checked(answer, acted: acted)
+                let guarded = ToolGuard.checked(answer, acted: acted)
+                let checked = found && final != nil ? SourceCheck(sources: searched ?? "", question: prompt, now: context.now, calendar: context.calendar).checked(ChatChart.withoutBrokenBlocks(guarded)) : guarded
                 continuation.yield(Self.answerWithSources(direct == nil ? checked : Self.adding(chart, to: checked), sources: sources))
                 continuation.finish()
             }

@@ -9,7 +9,7 @@ struct LockScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var failed = 0
     @State private var asked = false
-    @State private var lockState: LockState = .open
+    @State private var open = 0.0
 
     var body: some View {
         ZStack {
@@ -18,7 +18,8 @@ struct LockScreen: View {
             VStack(spacing: 0) {
                 Spacer()
                 VStack(spacing: 22) {
-                    AsciiLock(side: 320, state: lockState)
+                    MetalLock(open: open, turn: -0.42 + open * 0.34, tilts: true)
+                        .frame(width: 320, height: 320)
                         .keyframeAnimator(initialValue: 0.0, trigger: failed) { content, offset in
                             content.offset(x: offset)
                         } keyframes: { _ in
@@ -40,8 +41,7 @@ struct LockScreen: View {
                 }
                 Spacer()
                 VStack(spacing: 8) {
-                    Button("Unlock with Face ID") { authenticate(biometricsOnly: true) }
-                        .buttonStyle(PrimaryButtonStyle())
+                    AsciiButton("Unlock with Face ID") { authenticate(biometricsOnly: true) }
                     Button("Use passcode") { authenticate(biometricsOnly: false) }
                         .buttonStyle(QuietButtonStyle())
                 }
@@ -76,17 +76,16 @@ struct LockScreen: View {
         }
 
         authenticating = true
-        lockState = .open
         Task {
             let success = (try? await context.evaluatePolicy(policy, localizedReason: "Unlock your chats")) ?? false
             if success {
-                lockState = .playing
-                try? await Task.sleep(for: .seconds(LockEngine.closed + 0.35))
+                withAnimation(Motion.release) { open = 1 }
+                Haptics.arrive()
+                try? await Task.sleep(for: .milliseconds(620))
                 authenticating = false
                 onUnlock()
             } else {
                 authenticating = false
-                lockState = .open
                 failed += 1
             }
         }

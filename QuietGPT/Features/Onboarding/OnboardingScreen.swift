@@ -7,15 +7,14 @@ struct OnboardingScreen: View {
     @Environment(\.palette) private var palette
     @State private var page = 0
     @State private var appeared = false
+    @State private var slide = 0.0
 
     private static let pageCount = 4
 
     var body: some View {
         ZStack {
             palette.background.ignoresSafeArea()
-
-            LiquidField(mode: page == 2 ? .drift : .ripple, mask: .fadeDown)
-                .ignoresSafeArea()
+            MetalSea(edge: 0.5)
 
             VStack(spacing: 0) {
                 indicator
@@ -36,10 +35,9 @@ struct OnboardingScreen: View {
             .padding(.horizontal, 24)
             .padding(.bottom, 12)
         }
-        .animation(Motion.spring, value: page)
-        .sensoryFeedback(.selection, trigger: page)
+        .animation(Motion.soft, value: page)
         .onAppear {
-            withAnimation(Motion.gentle.delay(0.1)) { appeared = true }
+            withAnimation(Motion.soft.delay(0.1)) { appeared = true }
         }
     }
 
@@ -63,41 +61,29 @@ struct OnboardingScreen: View {
     }
 
     private var intro: some View {
-        VStack(spacing: 28) {
-            AsciiLock(side: 220)
-                .scaleEffect(appeared ? 1 : 0.7)
-                .opacity(appeared ? 1 : 0)
-            Wordmark(size: 64)
-                .opacity(appeared ? 1 : 0)
-                .offset(y: appeared ? 0 : 10)
+        VStack(spacing: 14) {
+            MetalLock(finish: .ascii, tilts: true)
+                .frame(width: 280, height: 280)
+            MetalTitle()
+                .frame(height: 92)
+                .padding(.horizontal, -6)
             Text("Your rules. One tap.")
                 .font(QuietGPTFont.lead)
                 .foregroundStyle(palette.text2)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 280)
-                .opacity(appeared ? 1 : 0)
         }
+        .opacity(appeared ? 1 : 0)
+        .offset(y: appeared ? 0 : 12)
     }
 
     private var rules: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 24) {
             Text("You write\nthe rules.")
-                .font(QuietGPTFont.largeTitle)
-                .tracking(-0.6)
+                .font(QuietGPTFont.display)
+                .tracking(-1)
                 .foregroundStyle(palette.text)
 
-            VStack(alignment: .leading, spacing: 14) {
-                exampleLine("your rule", "Do not use emoji. Use short sentences.", color: palette.text)
-                exampleLine("you write", "hey!! can u send me the file by tomorrow pls 🙏", color: palette.text2)
-                exampleLine("one tap", "Can you send me the file by tomorrow? Thanks.", color: palette.text)
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.surface.opacity(0.9), in: .rect(cornerRadius: Radius.card, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                    .strokeBorder(palette.line, lineWidth: 1)
-            }
+            RuleDemo()
 
             Text("Your rules work in the QuietGPT keyboard, in any app. To add it, go to Settings > General > Keyboard > Keyboards > Add New Keyboard > QuietGPT.")
                 .font(QuietGPTFont.subheadline)
@@ -107,24 +93,13 @@ struct OnboardingScreen: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func exampleLine(_ label: LocalizedStringKey, _ text: LocalizedStringKey, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label)
-                .font(QuietGPTFont.mono)
-                .foregroundStyle(palette.text3)
-            Text(text)
-                .font(QuietGPTFont.callout)
-                .foregroundStyle(color)
-        }
-    }
-
     private var proof: some View {
-        VStack(alignment: .leading, spacing: 24) {
+        VStack(alignment: .leading, spacing: 28) {
             Text("Nothing leaves\nthis phone.")
-                .font(QuietGPTFont.largeTitle)
-                .tracking(-0.6)
+                .font(QuietGPTFont.display)
+                .tracking(-1)
                 .foregroundStyle(palette.text)
-            TerminalLines(lines: [
+            ProofLines(lines: [
                 (String(localized: "account"), String(localized: "none")),
                 (String(localized: "cloud"), String(localized: "none")),
                 (String(localized: "tracking"), String(localized: "none")),
@@ -136,91 +111,140 @@ struct OnboardingScreen: View {
     }
 
     private var lock: some View {
-        VStack(spacing: 22) {
-            Image(systemName: "faceid")
-                .font(.system(size: 64, weight: .ultraLight))
-                .foregroundStyle(palette.text)
-                .symbolEffect(.pulse, options: .repeating)
+        VStack(spacing: 18) {
+            MetalLock(open: 1 - slide, turn: -0.42 + (1 - slide) * 0.34, tilts: true)
+                .frame(width: 280, height: 280)
             Text("Lock your chats")
-                .font(QuietGPTFont.title)
+                .font(QuietGPTFont.display)
+                .tracking(-1)
                 .foregroundStyle(palette.text)
-            Text("Only your face opens QuietGPT. You can change this later in Privacy.")
+            Text("Only your face opens QuietGPT. You can change this later in Settings.")
                 .font(QuietGPTFont.subheadline)
                 .foregroundStyle(palette.text2)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 280)
+                .frame(maxWidth: 290)
         }
     }
 
     @ViewBuilder
     private var actions: some View {
         VStack(spacing: 8) {
-            if page == 1 {
-                Button("Open Settings") {
-                    page += 1
+            switch page {
+            case 0:
+                LiquidButton("Begin") { page = 1 }
+                    .transition(.blurReplace)
+            case 1:
+                ShrinkButton("Open Settings") {
+                    page = 2
                     if let url = URL(string: UIApplication.openSettingsURLString) {
                         UIApplication.shared.open(url)
                     }
                 }
-                .buttonStyle(PrimaryButtonStyle())
                 .transition(.blurReplace)
-                Button("Later") { page += 1 }
+                Button("Later") { page = 2 }
                     .buttonStyle(QuietButtonStyle())
                     .transition(.opacity)
-            } else if page < Self.pageCount - 1 {
-                Button(page == 0 ? "Begin" : "Continue") {
-                    page += 1
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                .transition(.blurReplace)
-            } else {
-                Button("Use Face ID") { onFinish(true) }
-                    .buttonStyle(PrimaryButtonStyle())
+            case 2:
+                ShrinkButton("Continue") { page = 3 }
                     .transition(.blurReplace)
+            default:
+                MetalSlider(title: String(localized: "Slide to lock"), done: String(localized: "Locked"), value: $slide, height: 68) {
+                    onFinish(true)
+                }
+                .transition(.blurReplace)
                 Button("Not now") { onFinish(false) }
                     .buttonStyle(QuietButtonStyle())
                     .transition(.opacity)
             }
         }
-        .frame(minHeight: 106, alignment: .bottom)
+        .frame(minHeight: 120, alignment: .bottom)
     }
 }
 
-private struct TerminalLines: View {
+private struct RuleDemo: View {
+    @Environment(\.palette) private var palette
+    @State private var applied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            line("your rule", "Do not use emoji. Use short sentences.")
+            Rectangle()
+                .fill(palette.line)
+                .frame(height: 1)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(applied ? "one tap" : "you write")
+                    .font(QuietGPTFont.mono)
+                    .foregroundStyle(palette.text2)
+                    .contentTransition(.opacity)
+                ZStack(alignment: .topLeading) {
+                    if applied {
+                        Text("Can you send me the file by tomorrow? Thanks.")
+                            .foregroundStyle(palette.text)
+                            .transition(.blurReplace)
+                    } else {
+                        Text("hey!! can u send me the file by tomorrow pls 🙏")
+                            .foregroundStyle(palette.text2)
+                            .transition(.blurReplace)
+                    }
+                }
+                .font(QuietGPTFont.lead)
+                .frame(maxWidth: .infinity, minHeight: 58, alignment: .topLeading)
+            }
+        }
+        .animation(Motion.soft, value: applied)
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(applied ? 3.2 : 1.8))
+                if !Task.isCancelled { applied.toggle() }
+            }
+        }
+    }
+
+    private func line(_ label: LocalizedStringKey, _ text: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label)
+                .font(QuietGPTFont.mono)
+                .foregroundStyle(palette.text2)
+            Text(text)
+                .font(QuietGPTFont.callout)
+                .foregroundStyle(palette.text)
+        }
+    }
+}
+
+private struct ProofLines: View {
     let lines: [(label: String, value: String)]
 
     @Environment(\.palette) private var palette
     @State private var visible = 0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(spacing: 0) {
             ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
-                HStack(spacing: 0) {
-                    Text("> \(line.label)")
+                HStack {
+                    Text(line.label)
                         .foregroundStyle(palette.text2)
                     Spacer()
-                    Text(line.value)
-                        .foregroundStyle(line.value == "none" ? palette.text : palette.local)
+                    ScrambleText(final: line.value, active: index < visible)
+                        .foregroundStyle(palette.text)
                 }
                 .font(QuietGPTFont.mono)
+                .frame(height: 46)
+                .overlay(alignment: .bottom) {
+                    if index < lines.count - 1 {
+                        Rectangle().fill(palette.line).frame(height: 1)
+                    }
+                }
                 .opacity(index < visible ? 1 : 0)
                 .offset(y: index < visible ? 0 : 6)
-                .blur(radius: index < visible ? 0 : 4)
             }
-        }
-        .padding(16)
-        .background(palette.surface.opacity(0.9), in: .rect(cornerRadius: Radius.card, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                .strokeBorder(palette.line, lineWidth: 1)
         }
         .task {
             for index in 1...lines.count {
                 try? await Task.sleep(for: .milliseconds(220))
                 if Task.isCancelled { return }
-                withAnimation(Motion.spring) { visible = index }
+                withAnimation(Motion.soft) { visible = index }
             }
         }
-        .sensoryFeedback(.selection, trigger: visible)
     }
 }

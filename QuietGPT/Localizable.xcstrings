@@ -221,6 +221,17 @@
         }
       }
     },
+    "News" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noticias"
+          }
+        }
+      }
+    },
     "No date" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -305,6 +316,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buscar en internet automáticamente"
+          }
+        }
+      }
+    },
+    "Searched the web" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Búsqueda en internet hecha"
           }
         }
       }
@@ -448,6 +470,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lo que puede usar el chat"
+          }
+        }
+      }
+    },
+    "Wikipedia" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wikipedia"
           }
         }
       }

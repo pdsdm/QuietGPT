@@ -27,7 +27,8 @@ struct ToolSteps: View {
         case "contacts_find": "person.crop.circle"
         case "alarm_set": "alarm"
         case "timer_start": "timer"
-        case "web_search": "globe"
+        case "web_search", "mcp_web_search_exa", "mcp_web_search": "globe"
+        case "wikipedia_search": "book"
         case "news_headlines": "newspaper"
         default: "wrench.adjustable"
         }
@@ -52,7 +53,9 @@ struct ToolSteps: View {
         case "contacts_find": "Contact"
         case "alarm_set": "Alarm"
         case "timer_start": "Timer"
-        case "web_search": "Web search"
+        case "web_search", "mcp_web_search_exa", "mcp_web_search": "Web search"
+        case "wikipedia_search": "Wikipedia"
+        case "news_headlines": "News"
         default: "Step"
         }
     }

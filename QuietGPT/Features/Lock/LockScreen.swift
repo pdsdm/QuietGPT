@@ -12,20 +12,10 @@ struct LockScreen: View {
     @State private var failed = 0
     @State private var asked = false
     @State private var passed = false
-    @State private var elapsed: Double
-
-    init(authenticating: Binding<Bool>, closes: Bool, onUnlock: @escaping () -> Void) {
-        _authenticating = authenticating
-        _elapsed = State(initialValue: closes ? 0 : SplashPose.settled)
-        self.onUnlock = onUnlock
-    }
-
-    private var closed: Bool {
-        elapsed >= SplashPose.settled
-    }
+    @State private var elapsed = 0.0
 
     private var waits: Bool {
-        asked && !authenticating && !passed && closed
+        asked && !authenticating && !passed
     }
 
     var body: some View {
@@ -78,36 +68,33 @@ struct LockScreen: View {
             if phase == .background {
                 asked = false
                 passed = false
+                elapsed = 0
             }
             askOnce()
         }
-        .task { await close() }
-        .onChange(of: passed && closed) { _, ready in
-            if ready { onUnlock() }
+        .task(id: passed) {
+            guard passed else { return }
+            await close()
+            if !Task.isCancelled { onUnlock() }
         }
     }
 
     private func close() async {
-        guard !closed else { return }
         guard !reduceMotion else {
             elapsed = SplashPose.settled
-            askOnce()
+            try? await Task.sleep(for: .milliseconds(250))
             return
         }
         await MetalLock.prepare(.chrome)
         await DisplayFrames.play(to: SplashPose.settled / Self.speed) { time in
-            let shuts = elapsed < SplashPose.closed && time * Self.speed >= SplashPose.closed
-            elapsed = min(SplashPose.settled, time * Self.speed)
-            if shuts {
-                Haptics.arrive()
-                askOnce()
-            }
+            let next = min(SplashPose.settled, time * Self.speed)
+            if elapsed < SplashPose.closed, next >= SplashPose.closed { Haptics.arrive() }
+            elapsed = next
         }
-        elapsed = SplashPose.settled
     }
 
     private func askOnce() {
-        guard !asked, elapsed >= SplashPose.closed, scenePhase == .active else { return }
+        guard !asked, scenePhase == .active else { return }
         asked = true
         authenticate(biometricsOnly: false)
     }

@@ -55,7 +55,6 @@ private struct AppFlow: View {
     @State private var locked = AppFlow.startsLocked
     @State private var away = LockTimer()
     @State private var loading = !AppFlow.opensLocked
-    @State private var launching = true
     @State private var leaving = false
     @State private var authenticating = false
     @State private var unlocking = false
@@ -182,7 +181,7 @@ private struct AppFlow: View {
             }
 
             if onboarded && lockEnabled && locked {
-                LockScreen(authenticating: asking, closes: launching) {
+                LockScreen(authenticating: asking) {
                     withAnimation(.easeInOut(duration: 0.4)) { locked = false }
                 }
                 .transition(.asymmetric(insertion: .identity, removal: AnyTransition.opacity.combined(with: .scale(scale: 1.06))))
@@ -253,7 +252,6 @@ private struct AppFlow: View {
                 WorkflowSchedule.sync()
             }
             if phase == .background {
-                launching = false
                 WorkflowSchedule.submitRefresh()
                 KeyboardDismissal.hide()
                 controller.stop()
@@ -368,9 +366,10 @@ private struct PrivacyCover: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
+        let pose = SplashPose(at: 0)
         ZStack {
             palette.background.ignoresSafeArea()
-            LockStage(lock: MetalLock(tilts: true, fluid: true)) {}
+            LockStage(lock: MetalLock(open: pose.open, turn: pose.turn, tilts: true, fluid: true)) {}
         }
     }
 }

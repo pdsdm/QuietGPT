@@ -24,7 +24,8 @@ nonisolated struct DeepFacts {
     func checked(_ text: String) -> String {
         text.components(separatedBy: "\n\n").compactMap { paragraph -> String? in
             let kept = DeepText.sentences(paragraph).map(withRightDay).filter { !accusesWrongly($0) && (!strict || isSupported($0)) }
-            return kept.isEmpty ? nil : kept.joined(separator: " ")
+            let result = kept.joined(separator: " ")
+            return DeepText.words(result) < 5 ? nil : result
         }.joined(separator: "\n\n")
     }
 
@@ -34,7 +35,7 @@ nonisolated struct DeepFacts {
         return Self.names(in: sentence).allSatisfy { name in Self.tokens(name).allSatisfy { words.contains($0) || $0.count < 3 } }
     }
 
-    private static let harm = #"^(shot|shoot\w*|kill\w*|murder\w*|stabb\w*|rap(e|ed|ist)|attack\w*|assault\w*|abus\w*|brib\w*|stole|steal\w*|fraud\w*|arrest\w*|convict\w*|guilty|indict\w*|charged|accused|dispar\w*|balead\w*|mato|mata\w*|asesin\w*|apunal\w*|viol(o|ado|ada|ador|acion)|agred\w*|ataca\w*|ataco|abuso|abusado|sobor\w*|robo|robado|robaron|estaf\w*|deten(ido|ida|idos|idas)|arrestad\w*|condenad\w*|culpable\w*|imputad\w*|acusad\w*|matar|mort|mata|detingu\w*|condemnat\w*)$"#
+    private static let harm = #"^(shot|shoot\w*|kill\w*|murder\w*|stabb\w*|rap(e|ed|ist)|attack\w*|assault\w*|abus\w*|brib\w*|stole|steal\w*|fraud\w*|arrest\w*|convict\w*|guilty|indict\w*|charged|accused|dispar\w*|balead\w*|mato|mata\w*|asesin\w*|apunal\w*|viol(o|ado|ada|ador|acion)|agred\w*|ataca\w*|ataco|abuso|abusado|sobor\w*|robo|robado|robaron|estaf\w*|deten(ido|ida|idos|idas)|arrestad\w*|conden(o|a|aron|ad\w*)|pena|penas|procesad\w*|sentenciad\w*|sentenced|prosecuted|jailed|culpable\w*|imputad\w*|acusad\w*|matar|mort|mata|detingu\w*|condemnat\w*)$"#
 
     func accusesWrongly(_ sentence: String) -> Bool {
         let own = Self.tokens(sentence)

@@ -58,7 +58,8 @@ nonisolated struct DeepWriter: Sendable {
         }
         place(drawn, in: &draft, yield: yield)
 
-        let count = request.extended ? 7 : sources.isEmpty ? 4 : 5
+        let isThin = !sources.isEmpty && Set(sources.map(\.host)).count == 1
+        let count = isThin ? 3 : request.extended ? 7 : sources.isEmpty ? 4 : 5
         let titles = try await outline(request, sources: sources, count: count)
         let pages = await reading.value
         sources = pages + sources.filter { source in !pages.contains { $0.url == source.url } }
@@ -69,7 +70,8 @@ nonisolated struct DeepWriter: Sendable {
         var next = search(for: 0)
         defer { next.cancel() }
         for (index, title) in titles.enumerated() {
-            let fresh = await next.value
+            var fresh = await next.value
+            if research.isLimited() { fresh.removeAll { DeepText.stems($0.title).isDisjoint(with: DeepText.stems(request.question)) } }
             try Task.checkCancellation()
             if !fresh.isEmpty { report(fresh, about: title) }
             if index + 1 < titles.count { next = search(for: index + 1) }
@@ -92,7 +94,11 @@ nonisolated struct DeepWriter: Sendable {
         await charts.value
         while place(drawn, in: &draft, yield: yield) {}
         guard !draft.parts.isEmpty else { throw TextEngineError.failed }
-        if sources.isEmpty { draft.parts.append("*\(DeepLanguage.offline(request.language))*") }
+        if sources.isEmpty {
+            draft.parts.append("*\(DeepLanguage.offline(request.language))*")
+        } else if request.searches, research.isLimited() {
+            draft.parts.append("*\(DeepLanguage.limited(request.language))*")
+        }
         return finished(draft, titles: Dictionary(sources.map { ($0.url, $0.title) }, uniquingKeysWith: { first, _ in first }), language: request.language)
     }
 

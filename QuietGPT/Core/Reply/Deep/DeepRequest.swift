@@ -180,6 +180,16 @@ nonisolated enum DeepLanguage {
         }
     }
 
+    static func limited(_ code: String) -> String {
+        switch code {
+        case "es": "La búsqueda gratuita ha llegado a su límite de hoy. Esta respuesta usa menos fuentes y puede no tener datos recientes."
+        case "ca": "La cerca gratuïta ha arribat al límit d'avui. Aquesta resposta fa servir menys fonts i pot no tenir dades recents."
+        case "fr": "La recherche gratuite a atteint sa limite du jour. Cette réponse utilise moins de sources et peut manquer de données récentes."
+        case "de": "Die kostenlose Suche hat ihr Tageslimit erreicht. Diese Antwort nutzt weniger Quellen und enthält vielleicht keine aktuellen Daten."
+        default: "The free search has reached its limit for today. This answer uses fewer sources and may not have recent data."
+        }
+    }
+
     static func noNews(_ code: String) -> String {
         switch code {
         case "es": "No he encontrado noticias recientes sobre este tema. Estas son las noticias principales."

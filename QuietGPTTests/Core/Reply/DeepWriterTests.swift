@@ -73,6 +73,25 @@ struct DeepWriterTests {
         #expect(text.contains("https://example.com/rome"))
     }
 
+    @Test func aSearchLimitGivesAShorterHonestAnswer() async throws {
+        let source = DeepSource(title: "Rome", url: URL(string: "https://example.com/rome")!, text: Self.filler)
+        let other = DeepSource(title: "Biography of a singer", url: URL(string: "https://example.org/singer")!, text: Self.filler)
+        let research = DeepResearch(search: { query, _ in query.contains(":") ? [other] : [source] }, read: { _ in [] }, stories: { _, _, _ in DeepStories() }, charts: { _, _, _ in [] }, isLimited: { true })
+        let prompts = OSAllocatedUnfairLock(initialState: [String]())
+        let count = OSAllocatedUnfairLock(initialState: 0)
+        let writer = DeepWriter(research: research, now: .now, calendar: Calendar(identifier: .gregorian), pass: { work, _ in
+            prompts.withLock { $0.append(work.prompt) }
+            if work.maxTokens == DeepPrompt.outlineTokens { return "1. Military pressure on borders\n2. Economic trouble and taxes\n3. Modern debate among scholars" }
+            let index = count.withLock { value in defer { value += 1 }; return value }
+            return Self.bodies[index % 3]
+        }, onStep: { _ in })
+        let text = try await writer.answer(DeepRequest(kind: .topic, question: "Why did Rome fall?", language: "en", searches: true)) { _ in }
+
+        #expect(text.contains("reached its limit for today"))
+        #expect(!text.contains("example.org"))
+        #expect(prompts.withLock { $0.contains { $0.contains("Write 3 section titles") } })
+    }
+
     @Test func aPausedPassRunsAgain() async throws {
         let count = OSAllocatedUnfairLock(initialState: 0)
         let story = DeepStory(title: "Senate votes on grain taxes", url: URL(string: "https://example.com/story")!)

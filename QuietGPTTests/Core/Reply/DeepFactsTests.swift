@@ -32,6 +32,14 @@ struct DeepFactsTests {
         #expect(facts("Former commissioner Eric Ulrich was found guilty on Tuesday of two counts of bribery.").checked(guilty) == guilty)
     }
 
+    @Test func aVictimIsNotTheConvict() {
+        let source = "Leopoldo Luque, el neurocirujano que trataba a Maradona, fue condenado este martes a diez años de prisión. Agustina Cosachov recibió una condena de nueve años. La muerte de Diego Maradona ocurrió en 2020."
+        #expect(facts(source, strict: false).checked("Las penas para Maradona son las más altas: diez años de cárcel.").isEmpty)
+        let right = "Leopoldo Luque fue condenado a diez años de prisión."
+        #expect(facts(source, strict: false).checked(right) == right)
+        #expect(facts(source, strict: false).checked("A partir de ahora.").isEmpty)
+    }
+
     @Test func unknownNamesGoAwayInNews() {
         #expect(facts(Self.crash).checked("La policía de Chicago dijo que Rolando Vasquez vio el accidente en la carretera.").isEmpty)
     }

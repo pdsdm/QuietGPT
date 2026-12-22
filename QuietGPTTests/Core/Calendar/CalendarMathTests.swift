@@ -33,27 +33,19 @@ struct CalendarMathTests {
         ]
 
         #expect(CalendarMath.busy(items, on: time(16, 12), calendar: calendar) == [0...60, 570...660])
-        #expect(CalendarMath.busyMinutes(items, on: time(16, 12), calendar: calendar) == 150)
         #expect(CalendarMath.allDay(items, on: time(16, 12), calendar: calendar).map(\.id) == ["d"])
     }
 
-    @Test func freeTimeMatchesTheToolRule() {
+    @Test func freeTimeKeepsGapsOfOneHourOrMore() {
         let items = [
             item("bank", time(16, 9, 30), time(16, 10, 15)),
             item("lunch", time(16, 13), time(16, 14)),
             item("padel", time(16, 18), time(16, 19, 30)),
-            item("short", time(16, 19, 45), time(16, 21, 40)),
+            item("short", time(16, 20, 15), time(16, 21, 40)),
         ]
 
         #expect(CalendarMath.free(items, on: time(16, 0), calendar: calendar) == [480...570, 615...780, 840...1080])
         #expect(CalendarMath.free([], on: time(16, 0), calendar: calendar) == [480...1320])
-    }
-
-    @Test func meterFillsFromTheBottom() {
-        #expect(CalendarMath.meter(busyMinutes: 0, rows: 3) == [" ", " ", " "])
-        #expect(CalendarMath.meter(busyMinutes: 10, rows: 3) == [".", " ", " "])
-        #expect(CalendarMath.meter(busyMinutes: 840, rows: 3) == ["@", "@", "@"])
-        #expect(CalendarMath.meter(busyMinutes: 420, rows: 3) == ["@", "+", " "])
     }
 
     @Test func overlappingEventsShareColumns() {
@@ -73,8 +65,8 @@ struct CalendarMathTests {
 
     @Test func formatsTimesAndLengths() {
         #expect(CalendarMath.clock(570) == "09:30")
-        #expect(CalendarMath.length(45) == "45 min")
-        #expect(CalendarMath.length(120) == "2 h")
-        #expect(CalendarMath.length(135) == "2 h 15 min")
+        #expect(CalendarMath.length(45, locale: Locale(identifier: "en_US")) == "45 min")
+        #expect(CalendarMath.length(120, locale: Locale(identifier: "en_US")) == "2 h")
+        #expect(CalendarMath.length(150, locale: Locale(identifier: "en_US")) == "2.5 h")
     }
 }

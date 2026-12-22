@@ -6,6 +6,11 @@ nonisolated struct CalendarItem: Identifiable, Equatable, Sendable {
     let start: Date
     let end: Date
     let allDay: Bool
+    var color = 0
+
+    var identifier: String {
+        String(id.prefix { $0 != "|" })
+    }
 }
 
 nonisolated struct PlacedItem: Equatable, Sendable {
@@ -17,7 +22,7 @@ nonisolated struct PlacedItem: Equatable, Sendable {
 nonisolated enum CalendarMath {
     static let dayStart = 8 * 60
     static let dayEnd = 22 * 60
-    static let shortestFree = 30
+    static let shortestFree = 60
 
     static func weekStart(for date: Date, calendar: Calendar) -> Date {
         let day = calendar.startOfDay(for: date)
@@ -57,10 +62,6 @@ nonisolated enum CalendarMath {
         return merged
     }
 
-    static func busyMinutes(_ items: [CalendarItem], on day: Date, calendar: Calendar) -> Int {
-        busy(items, on: day, calendar: calendar).reduce(0) { $0 + $1.upperBound - $1.lowerBound }
-    }
-
     static func free(_ items: [CalendarItem], on day: Date, calendar: Calendar) -> [ClosedRange<Int>] {
         var cursor = dayStart
         var slots: [ClosedRange<Int>] = []
@@ -76,16 +77,6 @@ nonisolated enum CalendarMath {
             slots.append(cursor...dayEnd)
         }
         return slots
-    }
-
-    static func meter(busyMinutes: Int, rows: Int) -> [Character] {
-        let ramp = AsciiGlyphs.ramp
-        let level = Double(min(busyMinutes, dayEnd - dayStart)) / Double(dayEnd - dayStart) * Double(rows)
-        return (0..<rows).map { row in
-            let fill = min(1, max(0, level - Double(row)))
-            if busyMinutes > 0, row == 0, fill < 0.2 { return ramp[1] }
-            return ramp[Int((fill * Double(ramp.count - 1)).rounded())]
-        }
     }
 
     static func placed(_ items: [CalendarItem]) -> [PlacedItem] {
@@ -122,10 +113,9 @@ nonisolated enum CalendarMath {
         String(format: "%02d:%02d", minutes / 60 % 24, minutes % 60)
     }
 
-    static func length(_ minutes: Int) -> String {
-        let hours = minutes / 60
-        let rest = minutes % 60
-        if hours == 0 { return "\(rest) min" }
-        return rest == 0 ? "\(hours) h" : "\(hours) h \(rest) min"
+    static func length(_ minutes: Int, locale: Locale = .current) -> String {
+        guard minutes >= 60 else { return "\(minutes) min" }
+        let hours = (Double(minutes) / 60).formatted(.number.precision(.fractionLength(0...1)).locale(locale))
+        return "\(hours) h"
     }
 }

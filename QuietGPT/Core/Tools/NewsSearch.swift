@@ -8,7 +8,7 @@ nonisolated enum NewsSearch {
 
     typealias Search = @Sendable (String) async -> Found
 
-    private static let words = ["en": "news", "es": "noticias", "ca": "notícies", "fr": "actualités", "de": "Nachrichten"]
+    static let words = ["en": "news", "es": "noticias", "ca": "notícies", "fr": "actualités", "de": "Nachrichten"]
 
     static var automatic: Search? {
         UserDefaults.standard.object(forKey: SettingsKey.autoSearch) as? Bool ?? true ? live : nil

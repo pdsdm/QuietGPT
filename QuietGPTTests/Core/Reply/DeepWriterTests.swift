@@ -91,6 +91,8 @@ struct DeepWriterTests {
         var said: [Set<String>] = []
         let text = DeepText.withoutRepeats("The river flooded several villages during autumn storms.\n\nThe river flooded several villages during autumn storms. Then engineers built stronger wooden bridges upstream.", earlier: &said)
         #expect(text == "The river flooded several villages during autumn storms.\n\nThen engineers built stronger wooden bridges upstream.")
+        #expect(DeepText.withoutOrphans("They melt fast. Snow fell on hills.", original: "Flakes are 99 % air. They melt fast. Snow fell on hills.") == "Snow fell on hills.")
+        #expect(DeepText.withoutOrphans("Snow fell. It melted.", original: "Snow fell. It melted.") == "Snow fell. It melted.")
         #expect(DeepText.withoutTalk("The material does not say it. Snow fell.") == "Snow fell.")
     }
 }

@@ -172,9 +172,10 @@ nonisolated struct DeepWriter: Sendable {
             }
             var said = draft.said
             var text = DeepText.withoutTitle(DeepText.prose(LFMPrompt.clean(raw, thinking: false, final: true)), title)
+            let original = text
             text = DeepText.withoutTalk(DeepText.ended(text))
             if !material.isEmpty { text = checked(text, material: material, question: request.question) }
-            text = DeepText.withoutRepeats(text, earlier: &said)
+            text = DeepText.withoutOrphans(DeepText.withoutRepeats(text, earlier: &said), original: original)
             let isRight = !TextLanguage.differs(text, from: request.language)
             if isRight, DeepText.words(text) > best.map({ DeepText.words($0.text) }) ?? 0 { best = (text, said) }
             if isRight, DeepText.words(text) >= minimum { break }

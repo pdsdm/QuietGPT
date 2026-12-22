@@ -195,6 +195,22 @@ nonisolated enum DeepText {
         }.joined(separator: "\n\n")
     }
 
+    private static let pointer = #"(?i)^(these|those|this|it|they|such|he|she|however|instead|therefore|estos|estas|esos|esas|esto|este|esta|ello|ellos|ellas|dichos|dichas|sin embargo|además|por eso|aquests|aquestes|això|aquest|aquesta|a més)\b"#
+
+    static func withoutOrphans(_ text: String, original: String) -> String {
+        let before = sentences(original)
+        return text.components(separatedBy: "\n\n").enumerated().compactMap { index, paragraph -> String? in
+            var kept = sentences(paragraph)
+            while let first = kept.first, first.range(of: pointer, options: .regularExpression) != nil {
+                let place = before.firstIndex(of: first)
+                let lostLead = place.map { $0 > 0 && !text.contains(before[$0 - 1]) } ?? false
+                guard lostLead || (index == 0 && place == 0) || (kept.count == 1 && words(first) < 14) else { break }
+                kept.removeFirst()
+            }
+            return kept.isEmpty ? nil : kept.joined(separator: " ")
+        }.joined(separator: "\n\n")
+    }
+
     static func withoutTitle(_ text: String, _ title: String) -> String {
         guard !title.isEmpty, let end = text.range(of: "\n\n") else { return text }
         let first = text[..<end.lowerBound].trimmingCharacters(in: CharacterSet(charactersIn: "*#:. "))

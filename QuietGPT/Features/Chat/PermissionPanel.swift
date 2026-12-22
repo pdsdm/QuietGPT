@@ -124,7 +124,7 @@ struct PermissionWords {
             case "calendar_move_event": self = .move
             case "calendar_delete_event": self = .delete
             case "alarm_set", "timer_start": self = .start
-            case WebSearchTool.toolName, WikipediaSearchTool.toolName: self = .send
+            case WikipediaSearchTool.toolName: self = .send
             default: self = .other
             }
         }
@@ -164,7 +164,7 @@ private struct ProposalChange: View {
     }
 
     private var destination: String {
-        proposal.tool == WikipediaSearchTool.toolName ? "Wikipedia" : "Brave Search"
+        "Wikipedia"
     }
 
     private var journey: some View {

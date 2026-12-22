@@ -77,6 +77,53 @@ struct MCPConnectorTests {
         #expect(messages.withLock { $0 } == ["initialize", "notifications/initialized", "tools/list", "tools/call", "DELETE"])
     }
 
+    @Test func waitsAndRetriesWhenTheFreeSearchIsLimited() async throws {
+        let endpoint = try #require(MCPConnection.endpoint(from: "https://search.example.test/mcp"))
+        let attempts = OSAllocatedUnfairLock(initialState: [String: Int]())
+        let connector = MCPConnector(connection: MCPConnection(endpoint: endpoint, token: nil, allowedTools: []), limitPause: .milliseconds(1)) { request in
+            let body = try #require(try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: Any])
+            let method = try #require(body["method"] as? String)
+            let attempt = attempts.withLock { counts in
+                counts[method, default: 0] += 1
+                return counts[method, default: 0]
+            }
+            func reply(_ result: [String: Any], status: Int = 200) throws -> (Data, URLResponse) {
+                let data = try JSONSerialization.data(withJSONObject: ["jsonrpc": "2.0", "id": body["id"] as? String ?? "", "result": result], options: .withoutEscapingSlashes)
+                return (data, HTTPURLResponse(url: endpoint, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!)
+            }
+            switch method {
+            case "initialize": return try reply(["protocolVersion": "2025-11-25"])
+            case "tools/list":
+                if attempt == 1 { return try reply([:], status: 429) }
+                return try reply(["tools": [["name": "web_search_exa", "inputSchema": ["type": "object", "properties": ["query": ["type": "string"]]]]]])
+            case "tools/call":
+                if attempt == 1 { return try reply(["_meta": ["ai.exa/rateLimited": true], "content": [["type": "text", "text": "rate limit"]], "isError": true]) }
+                return try reply(["content": [["type": "text", "text": "1 euro is 1.07 dollars"]]])
+            default: return try reply([:])
+            }
+        }
+        let tool = try #require(try await connector.tools().first)
+        let result = try await connector.call(tool.remoteName, arguments: ["query": "euro"], parameters: tool.parameters)
+        #expect(result.ok)
+        #expect(result.text == "1 euro is 1.07 dollars")
+        #expect(attempts.withLock { $0["tools/list"] } == 2)
+        #expect(attempts.withLock { $0["tools/call"] } == 2)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["LIVE_SEARCH"] == "1"))
+    func liveFreeSearch() async throws {
+        let connection = try #require(Integration.exa.connection)
+        for question in ["A cuánto está el euro hoy", "Resultado del Barça ayer", "Quién ganó el Gordo de Navidad 2026", "Precio gasolina hoy España"] {
+            let connector = MCPConnector(connection: connection)
+            let tool = try #require(try await connector.tools().first)
+            let result = try await connector.call(tool.remoteName, arguments: WebSearchTool.arguments(query: question, for: tool.parameters), parameters: tool.parameters)
+            print("SEARCH \(question) | \(result.ok) | \(result.text.replacingOccurrences(of: "\n", with: " ").prefix(300))")
+            #expect(result.ok)
+            #expect(!WebSearchTool.links(in: result.text).isEmpty)
+            await connector.close()
+        }
+    }
+
     @Test func disallowsCredentialsInTheURLAndPlainHTTPToRemoteHosts() {
         #expect(MCPConnection.endpoint(from: "http://bridge.example.test/mcp") == nil)
         #expect(MCPConnection.endpoint(from: "https://user:pass@bridge.example.test/mcp") == nil)

@@ -56,9 +56,11 @@ actor MCPConnector {
     private var signIn: MCPSignIn?
     private var signInLoaded = false
     private(set) var challenge: String?
+    private let limitPause: Duration
 
-    init(connection: MCPConnection, fetch: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse) = { try await ToolHTTP.load($0) }) {
+    init(connection: MCPConnection, limitPause: Duration = .seconds(1), fetch: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse) = { try await ToolHTTP.load($0) }) {
         self.connection = connection
+        self.limitPause = limitPause
         self.fetch = fetch
     }
 
@@ -152,7 +154,7 @@ actor MCPConnector {
         throw MCPConnectorError.invalidResponse
     }
 
-    private func post(_ message: [String: Any], retry: Bool = true) async throws -> (Data, HTTPURLResponse) {
+    private func post(_ message: [String: Any], retry: Bool = true, waits: Int = 3) async throws -> (Data, HTTPURLResponse) {
         var request = await makeRequest(method: "POST")
         request.httpBody = try JSONSerialization.data(withJSONObject: message)
         let (data, response): (Data, URLResponse)
@@ -163,6 +165,10 @@ actor MCPConnector {
             throw MCPConnectorError.unreachable
         }
         guard let http = response as? HTTPURLResponse else { throw MCPConnectorError.invalidResponse }
+        if waits > 0, http.statusCode == 429 || data.range(of: Data(#""ai.exa/rateLimited":true"#.utf8)) != nil {
+            try await Task.sleep(for: limitPause)
+            return try await post(message, retry: retry, waits: waits - 1)
+        }
         if http.statusCode == 401 || http.statusCode == 403 {
             challenge = http.value(forHTTPHeaderField: "WWW-Authenticate")
             if connection.token != nil { throw MCPConnectorError.unauthorized }

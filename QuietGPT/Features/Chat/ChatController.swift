@@ -106,25 +106,21 @@ final class ChatController {
         let previous = history.last(where: { $0.role == .user })?.text
         let usesFiles = !mentionedFiles.isEmpty || !library.mentions(in: previous ?? "").isEmpty
         let searches = searchWeb || (engine.supportsTools && Self.searchesAutomatically(prompt, integration: integration, readLibrary: readLibrary, usesFiles: usesFiles))
-        let searchKey = searches ? WebSearchKey.read() : nil
-        let choice = integration ?? (searches && searchKey == nil ? .exa : nil)
+        let choice = integration ?? (searches ? .exa : nil)
         let connector = engine.supportsTools ? choice?.connection.map { MCPConnector(connection: $0) } : nil
         var options = TextOptions(thinking: thinks && canThink)
         options.localDocuments = library.context(for: prompt, previous: previous)
-        let readsNews = choice == nil && !searches && !readLibrary && mentionedFiles.isEmpty && NewsFeedTool.requestsHeadlines(prompt)
+        let readsNews = choice == nil && !readLibrary && mentionedFiles.isEmpty && NewsFeedTool.requestsHeadlines(prompt)
         if engine.supportsTools {
             if let native = choice?.nativeTool {
                 options.tools = [native]
-            } else if let searchKey {
-                options.tools = [WebSearchTool(key: searchKey)]
-                options.directSearch = prompt
             } else if readsNews {
                 options.tools = [NewsFeedTool()]
                 options.directSearch = prompt
             } else if connector == nil, !readLibrary, mentionedFiles.isEmpty {
                 options.tools = ToolRouter.tools(for: prompt)
             }
-            if choice?.id == Integration.exa.id || (choice == nil && searchKey != nil) {
+            if choice?.id == Integration.exa.id {
                 options.directSearch = prompt
                 options.tools.append(NewsFeedTool.asksNews(prompt) ? NewsFeedTool() : WikipediaSearchTool())
             }
@@ -140,7 +136,7 @@ final class ChatController {
                     self.streamingTools.append(activity)
                 }
             }
-            let searchOnly = choice?.id == Integration.exa.id || (choice == nil && searchKey != nil)
+            let searchOnly = choice?.id == Integration.exa.id
             options.confirm = { [weak self] proposals in
                 if searchOnly, Self.isSearch(proposals) { return true }
                 return await self?.ask(proposals, token: token) ?? false

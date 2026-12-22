@@ -287,13 +287,13 @@
         }
       }
     },
-    "Questions about current facts are sent to Exa or Brave." : {
+    "Questions about current facts are sent to Exa, a search service." : {
       "extractionState" : "manual",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las preguntas sobre datos actuales se envían a Exa o Brave."
+            "value" : "Las preguntas sobre datos actuales se envían a Exa, un buscador."
           }
         }
       }
@@ -3092,61 +3092,6 @@
         }
       }
     },
-    "Brave Search API key" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clave de la API de Brave Search"
-          }
-        }
-      }
-    },
-    "Could not update the search key" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo actualizar la clave de búsqueda"
-          }
-        }
-      }
-    },
-    "Each search shows the query before sending it to Brave. The answer is generated on this iPhone." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Puedes revisar la consulta antes de enviarla a Brave. Este iPhone genera la respuesta."
-          }
-        }
-      }
-    },
-    "Found %lld web sources" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Encontradas %lld fuentes web"
-          }
-        }
-      }
-    },
-    "Get an API key from Brave" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conseguir una clave de la API de Brave"
-          }
-        }
-      }
-    },
     "No sources found" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3180,28 +3125,6 @@
         }
       }
     },
-    "Remove search key" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quitar la clave de búsqueda"
-          }
-        }
-      }
-    },
-    "Search key rejected" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clave de búsqueda rechazada"
-          }
-        }
-      }
-    },
     "Search limit reached" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3209,17 +3132,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se alcanzó el límite de búsqueda"
-          }
-        }
-      }
-    },
-    "Search settings" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajustes de búsqueda"
           }
         }
       }
@@ -3235,17 +3147,6 @@
         }
       }
     },
-    "Search the web on the next message" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buscar en internet con el próximo mensaje"
-          }
-        }
-      }
-    },
     "Sources" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3253,17 +3154,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fuentes"
-          }
-        }
-      }
-    },
-    "This query will be sent to Brave Search." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta consulta se enviará a Brave Search."
           }
         }
       }
@@ -4012,17 +3902,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buscar integraciones"
-          }
-        }
-      }
-    },
-    "Search provider" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Proveedor de búsqueda"
           }
         }
       }

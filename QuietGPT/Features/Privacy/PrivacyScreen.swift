@@ -13,7 +13,6 @@ struct PrivacyScreen: View {
     @State private var confirmingDelete = false
     @State private var showingAgent = false
     @State private var showingLegacyConnection = false
-    @State private var showingSearchProvider = false
     @State private var appeared = false
     @State private var access: [PhoneAccess: LivePhoneData.Status] = [:]
     @Environment(\.scenePhase) private var scenePhase
@@ -61,7 +60,7 @@ struct PrivacyScreen: View {
                         .toggleStyle(MetalToggleStyle())
                         .modifier(SettingsLine())
                         Toggle(isOn: $autoSearch) {
-                            rowText("Search the web automatically", detail: "Questions about current facts are sent to Exa or Brave.")
+                            rowText("Search the web automatically", detail: "Questions about current facts are sent to Exa, a search service.")
                         }
                         .toggleStyle(MetalToggleStyle())
                         .modifier(SettingsLine())
@@ -103,11 +102,6 @@ struct PrivacyScreen: View {
                         .modifier(SettingsLine())
                         Button { showingAgent = true } label: {
                             linkRow("Web agent", detail: "Works on a web page for you. Uses the internet only when you turn it on.")
-                        }
-                        .buttonStyle(PressableStyle(scale: 0.98))
-                        .modifier(SettingsLine())
-                        Button { showingSearchProvider = true } label: {
-                            linkRow("Search provider")
                         }
                         .buttonStyle(PressableStyle(scale: 0.98))
                         .modifier(SettingsLine())
@@ -155,9 +149,6 @@ struct PrivacyScreen: View {
         .sheet(isPresented: $showingAgent) {
             AgentScreen()
                 .presentationDragIndicator(.visible)
-        }
-        .sheet(isPresented: $showingSearchProvider) {
-            WebSearchSetup { _ in }
         }
         .sheet(isPresented: $showingLegacyConnection) {
             MCPConnectorSetup { saved in
@@ -290,8 +281,7 @@ struct PrivacyScreen: View {
         controller.deleteAll()
         StyleStore.reset()
         UserDefaults.standard.removeObject(forKey: SettingsKey.agentOnline)
-        WebSearchKey.remove()
-        ExaKey.remove()
+        ToolCredential.removeAll(service: "web-search")
         MCPConnection.remove()
         MCPSignIn.removeAll()
         InstalledIntegrations.shared.removeAll()

@@ -7,6 +7,7 @@ struct PrivacyScreen: View {
 
     @Environment(\.palette) private var palette
     @AppStorage(SettingsKey.lockEnabled) private var lockEnabled = true
+    @AppStorage(SettingsKey.autoSearch) private var autoSearch = true
     @AppStorage(Appearance.key) private var appearance = Appearance.dark
     @ScaledMetric(relativeTo: .largeTitle) private var counterSize: CGFloat = 84
     @State private var confirmingDelete = false
@@ -56,6 +57,11 @@ struct PrivacyScreen: View {
                     group("Privacy") {
                         Toggle(isOn: $lockEnabled) {
                             rowText("Face ID lock", detail: "Only your face opens QuietGPT.")
+                        }
+                        .toggleStyle(MetalToggleStyle())
+                        .modifier(SettingsLine())
+                        Toggle(isOn: $autoSearch) {
+                            rowText("Search the web automatically", detail: "Questions about current facts are sent to Exa or Brave.")
                         }
                         .toggleStyle(MetalToggleStyle())
                         .modifier(SettingsLine())

@@ -92,15 +92,17 @@ final class ChatController {
 
         let token = UUID()
         reply = (token, conversation.id)
-        let searchKey = searchWeb ? WebSearchKey.read() : nil
-        let choice = integration ?? (searchWeb && searchKey == nil ? .exa : nil)
-        let connector = engine.supportsTools ? choice?.connection.map { MCPConnector(connection: $0) } : nil
-        var options = TextOptions(thinking: thinks && canThink)
         let library = LocalLibrary.shared
         let mentionedFiles = library.mentions(in: prompt)
         let previous = history.last(where: { $0.role == .user })?.text
+        let usesFiles = !mentionedFiles.isEmpty || !library.mentions(in: previous ?? "").isEmpty
+        let searches = searchWeb || (engine.supportsTools && Self.searchesAutomatically(prompt, integration: integration, readLibrary: readLibrary, usesFiles: usesFiles))
+        let searchKey = searches ? WebSearchKey.read() : nil
+        let choice = integration ?? (searches && searchKey == nil ? .exa : nil)
+        let connector = engine.supportsTools ? choice?.connection.map { MCPConnector(connection: $0) } : nil
+        var options = TextOptions(thinking: thinks && canThink)
         options.localDocuments = library.context(for: prompt, previous: previous)
-        let readsNews = choice == nil && !searchWeb && !readLibrary && mentionedFiles.isEmpty && NewsFeedTool.requestsHeadlines(prompt)
+        let readsNews = choice == nil && !searches && !readLibrary && mentionedFiles.isEmpty && NewsFeedTool.requestsHeadlines(prompt)
         if engine.supportsTools {
             if let native = choice?.nativeTool {
                 options.tools = [native]
@@ -214,6 +216,11 @@ final class ChatController {
 
     nonisolated static func isSearch(_ proposals: [ToolProposal]) -> Bool {
         !proposals.isEmpty && proposals.allSatisfy { WebSearchTool.searchNames.contains($0.tool) }
+    }
+
+    nonisolated static func searchesAutomatically(_ prompt: String, integration: Integration?, readLibrary: Bool, usesFiles: Bool, defaults: UserDefaults = .standard) -> Bool {
+        guard defaults.object(forKey: SettingsKey.autoSearch) as? Bool ?? true else { return false }
+        return integration == nil && !readLibrary && !usesFiles && SearchIntent.needsSearch(prompt)
     }
 
     private func ask(_ proposals: [ToolProposal], token: UUID) async -> Bool {

@@ -276,6 +276,17 @@
         }
       }
     },
+    "Questions about current facts are sent to Exa or Brave." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las preguntas sobre datos actuales se envían a Exa o Brave."
+          }
+        }
+      }
+    },
     "Reminders" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -283,6 +294,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recordatorios"
+          }
+        }
+      }
+    },
+    "Search the web automatically" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar en internet automáticamente"
           }
         }
       }

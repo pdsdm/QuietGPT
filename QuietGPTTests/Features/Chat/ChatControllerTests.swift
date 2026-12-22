@@ -86,6 +86,24 @@ struct ChatControllerTests {
         #expect(try context.fetch(FetchDescriptor<Message>()).count == 2)
     }
 
+    @Test func currentFactsSearchAutomaticallyUnlessSomethingElseIsChosen() throws {
+        let suite = "ChatControllerTests.autoSearch"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let prompt = "What is the price of bitcoin?"
+        func searches(integration: Integration? = nil, readLibrary: Bool = false, usesFiles: Bool = false) -> Bool {
+            ChatController.searchesAutomatically(prompt, integration: integration, readLibrary: readLibrary, usesFiles: usesFiles, defaults: defaults)
+        }
+
+        #expect(searches())
+        #expect(!searches(integration: .exa))
+        #expect(!searches(readLibrary: true))
+        #expect(!searches(usesFiles: true))
+        defaults.set(false, forKey: SettingsKey.autoSearch)
+        #expect(!searches())
+    }
+
     @Test func searchToolsRunWithoutAsking() {
         let search = ToolProposal(tool: "mcp_web_search_exa", title: "Run connected tool", lines: ["web_search_exa"])
         let brave = ToolProposal(tool: WebSearchTool.toolName, title: "Search the web", lines: ["Paris"])

@@ -12,8 +12,8 @@ enum DebugLaunch {
 
     | Change | Effect |
     | --- | --- |
-    | Same wake time | High |
-    | Less light | Medium |
+    | Same wake time | High. Your body starts to feel tired at the same hour each night, so you fall asleep faster and wake up less. |
+    | Less light | **Medium**, mostly from the phone |
 
     > Give it two weeks. Most people notice a change by then.
     """

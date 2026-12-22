@@ -55,7 +55,9 @@ enum MarkdownBlocks {
             paragraph.append(text)
         }
 
-        for rawLine in source.split(separator: "\n", omittingEmptySubsequences: false) {
+        var lines = source.split(separator: "\n", omittingEmptySubsequences: false)
+        if streaming, let last = lines.last, isUnfinishedMark(last) { lines.removeLast() }
+        for rawLine in lines {
             let line = String(rawLine)
             let lineStart = offset
             offset += line.count + 1
@@ -112,6 +114,50 @@ enum MarkdownBlocks {
         }
         flushParagraph()
         return blocks
+    }
+
+    static func isUnfinishedMark(_ line: Substring) -> Bool {
+        let text = line.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty, text.count <= 6 else { return false }
+        if text.allSatisfy({ "-*•#`|>".contains($0) }) { return text != "```" }
+        return text.count <= 4 && text.hasSuffix(".") && text.dropLast().allSatisfy(\.isNumber)
+    }
+
+    static func closingMarks(_ source: String) -> String {
+        var text = source
+        if let open = text.range(of: #"\[[^\[\]]*\]\([^)]*$"#, options: .regularExpression) {
+            let label = text[open].dropFirst().prefix { $0 != "]" }
+            text.replaceSubrange(open, with: String(label))
+        }
+        while let last = text.last, last == "*" || last == "`" { text.removeLast() }
+        var code = false, strong = false, emphasis = false
+        var index = text.startIndex
+        while index < text.endIndex {
+            let next = text.index(after: index)
+            if text[index] == "`" {
+                code.toggle()
+            } else if !code, text[index] == "*" {
+                if next < text.endIndex, text[next] == "*" {
+                    strong.toggle()
+                    index = text.index(after: next)
+                    continue
+                }
+                if emphasis || (next < text.endIndex && !text[next].isWhitespace) { emphasis.toggle() }
+            }
+            index = next
+        }
+        let marks = (code ? "`" : "") + (emphasis ? "*" : "") + (strong ? "**" : "")
+        guard !marks.isEmpty else { return text }
+        let space = text.reversed().prefix { $0.isWhitespace }.count
+        text.insert(contentsOf: marks, at: text.index(text.endIndex, offsetBy: -space))
+        return text
+    }
+
+    static func rows(_ table: String) -> [[String]] {
+        table.split(separator: "\n").map(String.init)
+            .filter { !isDivider($0) }
+            .map(cells)
+            .filter { row in row.contains { !$0.isEmpty } }
     }
 
     static func cells(_ row: String) -> [String] {

@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import QuietGPT
 
@@ -129,5 +130,42 @@ struct MarkdownBlocksTests {
         let bad = "```chart\n{\"type\":\"bar\",\"value\":1}\n```"
         #expect(ChatChart.withoutBrokenBlocks("Uno\n\n\(bad)\n\nDos\n\n\(good)") == "Uno\n\nDos\n\n\(good)")
         #expect(ChatChart.withoutBrokenBlocks("Uno\n\n```chart\n{") == "Uno")
+    }
+
+    @Test func closesOpenMarksWhileStreaming() {
+        #expect(MarkdownBlocks.closingMarks("Keep **one wake") == "Keep **one wake**")
+        #expect(MarkdownBlocks.closingMarks("Keep **one ") == "Keep **one** ")
+        #expect(MarkdownBlocks.closingMarks("Keep **one time*") == "Keep **one time**")
+        #expect(MarkdownBlocks.closingMarks("Keep **one time**") == "Keep **one time**")
+        #expect(MarkdownBlocks.closingMarks("Run `swift bu") == "Run `swift bu`")
+        #expect(MarkdownBlocks.closingMarks("See [the page](https://exa") == "See the page")
+        #expect(MarkdownBlocks.closingMarks("2 * 3 = 6") == "2 * 3 = 6")
+    }
+
+    @Test func visibleTextOnlyGrowsWhileStreaming() {
+        let answer = "Keep **one wake time**, *also* on `weekends` and 2 * 3 days."
+        var before = ""
+        for length in 1...answer.count {
+            let shown = String(AttributedString.inlineMarkdown(MarkdownBlocks.closingMarks(String(answer.prefix(length)))).characters)
+            #expect(shown.hasPrefix(before.trimmingCharacters(in: .whitespaces)), "\(length): \(shown)")
+            before = shown
+        }
+        #expect(before == "Keep one wake time, also on weekends and 2 * 3 days.")
+    }
+
+    @Test func holdsBackALonelyMarkWhileStreaming() {
+        #expect(MarkdownBlocks.parse("Hello\n\n-", streaming: true).map(\.text) == ["Hello"])
+        #expect(MarkdownBlocks.parse("Hello\n\n2.", streaming: true).map(\.text) == ["Hello"])
+        #expect(MarkdownBlocks.parse("Hello\n\n- a", streaming: true).map(\.text) == ["Hello", "a"])
+    }
+
+    @Test func tableRowsDropDividersAndEmptyRows() {
+        #expect(MarkdownBlocks.rows("| A | B |\n|---|---|\n| 1 | 2 |\n|") == [["A", "B"], ["1", "2"]])
+    }
+
+    @Test func tableGivesTheRoomToTheLongColumn() {
+        #expect(TableLayout.share([80, 90], available: 300) == [80, 220])
+        #expect(TableLayout.share([100, 900], available: 360) == [100, 260])
+        #expect(TableLayout.share([900, 900, 900, 900], available: 360) == [124, 124, 124, 124])
     }
 }

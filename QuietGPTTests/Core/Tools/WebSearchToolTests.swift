@@ -135,9 +135,27 @@ struct WebSearchToolTests {
         #expect(result.results.first?.contains("Argentina ganó la final") == true)
     }
 
+    @Test func asksWikidataFirstForFacts() {
+        #expect(WikipediaSearchTool.asksFacts("Cuántos habitantes tenía Barcelona en 2002 vs ahora"))
+        #expect(WikipediaSearchTool.asksFacts("Quién es el presidente de España"))
+        #expect(!WikipediaSearchTool.asksFacts("Quién ganó el mundial de fútbol de 2022"))
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["LIVE_SEARCH"] == "1"), arguments: [("Cuántos habitantes tenía Barcelona en 2002 vs ahora", true), ("Quién es el presidente de España", true), ("Cuántos habitantes tenía París en 2002 vs ahora", false)])
+    func liveExactFacts(question: String, exact: Bool) async {
+        let context = ToolContext(now: .now, calendar: .current, data: MockPhoneData(.init()))
+        guard case .proposal(_, let apply) = await WikipediaSearchTool().step(["query": question], context: context) else { return }
+        let result = await apply()
+        print("FACTS \(question) | \(result.exact) | \(result.text.prefix(900).replacingOccurrences(of: "\n", with: " "))")
+        #expect(result.exact == exact)
+        #expect(!result.text.contains("Felipe VI"))
+        try? await Task.sleep(for: .seconds(15))
+    }
+
     @Test func choosesTheHolderOfTheAskedOffice() {
         #expect(WikipediaSearchTool.holding(["rey de España desde 2014", "presidente del Gobierno de España"], question: "Quién es el presidente de España") == 1)
         #expect(WikipediaSearchTool.holding(["rey de España desde 2014", "presidente del Gobierno de España"], question: "Quién es el rey de España") == 0)
+        #expect(WikipediaSearchTool.holding(["rey de España", "texto falso"], question: "Quién es el presidente de España") == 1)
         #expect(WikipediaSearchTool.holding(["político francés", "político"], question: "Quién es el presidente de Francia") == nil)
     }
 

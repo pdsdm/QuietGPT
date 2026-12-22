@@ -109,6 +109,7 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
         var text = "Wikipedia (\(language)) articles. Give the year of each figure. If the year the user asks for is not here, say so and use the nearest year."
         var urls: [URL] = []
         var chart: String?
+        var exact = false
         for page in pages {
             guard let link = page.fullurl.flatMap(URL.init(string:)), link.scheme == "https", link.host()?.hasSuffix("wikipedia.org") == true,
                   let extract = page.extract, !extract.isEmpty else { continue }
@@ -120,10 +121,12 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
                     block += "\n" + Self.summary(of: figures, question: question)
                     chart = Self.chart(of: figures, title: page.title, language: language)
                     hasFigures = true
+                    exact = Self.years(in: question).allSatisfy { figures[$0] != nil }
                     item = URL(string: "https://www.wikidata.org/wiki/\(id)")
                 }
                 if let id = page.pageprops?.wikibase_item, let holders = try? await holders(of: id, question: question, language: language), !holders.isEmpty {
                     block += "\nWho holds the office now (Wikidata): \(holders.joined(separator: "; ")). Answer with the name."
+                    exact = true
                     item = URL(string: "https://www.wikidata.org/wiki/\(id)")
                     hasFigures = true
                 }
@@ -144,10 +147,14 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
         guard !urls.isEmpty else {
             return ToolResult(text: "Wikipedia had no article for these words. Tell the user what remains unverified.", summary: String(localized: "No sources found"), ok: false)
         }
-        return ToolResult(text: text, summary: String(localized: "Found \(urls.count) open sources"), sources: urls, chart: chart)
+        return ToolResult(text: text, summary: String(localized: "Found \(urls.count) open sources"), sources: urls, chart: chart, exact: exact)
     }
 
     private static let textLimit = 3800
+
+    static func asksFacts(_ question: String) -> Bool {
+        asksPopulation(question) || !offices(in: question).isEmpty
+    }
 
     static func asksPopulation(_ question: String) -> Bool {
         ToolRouter.normalized(question).range(of: #"\b(habitant|poblaci|population|inhabitant|how many people|cuanta gente|quanta gent)"#, options: .regularExpression) != nil
@@ -269,8 +276,7 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
             let entity = labels.entities?[office.person]
             guard let names = entity?.labels, let name = (names[language] ?? names["en"] ?? names["mul"])?.value else { return nil }
             let described = entity?.descriptions?[language]?.value ?? ""
-            let detail = [described.isEmpty ? nil : ToolHTTP.untrustedText(described, limit: 100), office.since.map { "since \($0)" }].compactMap(\.self).joined(separator: ", ")
-            return ("\(office.title): \(ToolHTTP.untrustedText(name, limit: 80))" + (detail.isEmpty ? "" : " (\(detail))"), described)
+            return ("\(office.title): \(ToolHTTP.untrustedText(name, limit: 80))" + (office.since.map { " (since \($0))" } ?? ""), described)
         }
         let asked = Self.holding(people.map(\.description), question: question)
         return asked.map { [people[$0].text] } ?? people.map(\.text)
@@ -289,7 +295,10 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
         }
         let asked = roles(question)
         let matches = descriptions.indices.filter { !roles(descriptions[$0]).isDisjoint(with: asked) }
-        return matches.count == 1 ? matches[0] : nil
+        if matches.count == 1 { return matches[0] }
+        guard !asked.isEmpty, descriptions.count > 1 else { return nil }
+        let possible = descriptions.indices.filter { roles(descriptions[$0]).isEmpty || !roles(descriptions[$0]).isDisjoint(with: asked) }
+        return possible.count == 1 ? possible[0] : nil
     }
 
     static func summary(of figures: [Int: Int], question: String) -> String {

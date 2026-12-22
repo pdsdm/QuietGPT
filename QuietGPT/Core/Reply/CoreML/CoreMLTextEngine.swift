@@ -246,12 +246,14 @@ final class CoreMLTextEngine: TextEngine {
                 var sources: [URL] = []
                 var final: String?
                 let callable = direct == nil ? tools : tools.filter { !WebSearchTool.searchNames.contains($0.name) }
-                let searchTools = direct == nil ? [] : WebSearchTool.searchNames.compactMap { name in tools.first { $0.name == name } }
+                var searchTools = direct == nil ? [] : WebSearchTool.searchNames.compactMap { name in tools.first { $0.name == name } }
+                let facts = direct.flatMap { WikipediaSearchTool.asksFacts($0) ? tools.first { $0.name == WikipediaSearchTool.toolName } : nil }
+                if let facts { searchTools.insert(facts, at: 0) }
                 var searched: String?
                 var chart: String?
                 var ready: (text: String, sources: [URL])?
                 var found = false
-                for tool in searchTools {
+                for (index, tool) in searchTools.enumerated() {
                     guard let direct else { break }
                     let query = [WebSearchTool.toolName, NewsFeedTool.toolName, WikipediaSearchTool.toolName].contains(tool.name) ? direct : WebSearchTool.query(for: direct, now: context.now)
                     let result: ToolResult
@@ -259,6 +261,7 @@ final class CoreMLTextEngine: TextEngine {
                     case .result(let value): result = value
                     case .proposal(_, let apply): result = await apply()
                     }
+                    if facts != nil, index == 0, !result.exact { continue }
                     onTool?(ToolActivity(tool: tool.name, summary: result.summary, ok: result.ok))
                     used = 1
                     searched = result.text

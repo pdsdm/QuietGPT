@@ -27,6 +27,7 @@ nonisolated struct ToolResult: Sendable, Equatable {
     var performedAction = false
     var chart: String?
     var answer: String?
+    var exact = false
 }
 
 nonisolated struct ToolContext: Sendable {

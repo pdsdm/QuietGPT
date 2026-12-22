@@ -125,6 +125,7 @@ func runConversations(_ mode: String) async throws {
         var history: [ChatTurn] = []
         var rows: [Row] = []
         let chat = BaselineChat()
+        chat.offline = CommandLine.arguments.contains("--offline")
         for (index, prompt) in question.turns.enumerated() {
             let started = Date()
             let request = mode == "deep" ? DeepIntent.request(prompt, history: history, autoSearch: true) : nil

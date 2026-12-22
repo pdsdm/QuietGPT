@@ -1,0 +1,76 @@
+import Foundation
+
+nonisolated enum SearchIntent {
+    static let pasteLength = 200
+
+    private static func compile(_ patterns: [String]) -> [NSRegularExpression] {
+        patterns.compactMap { try? NSRegularExpression(pattern: $0, options: [.caseInsensitive]) }
+    }
+
+    private static let personal = compile([
+        #"\b(my|mine|our|mi|mis|mio|mia|nuestro|nuestra|nuestros|nuestras|meu|meva|meus|meves|nostre|nostra|nostres|unser|unsere|mein|meine|meinem|meinen|meiner)\b"#,
+        #"\b(mon|ma|mes) (compte|rendez|contacts|rappels|messages|mails|notes|agenda|calendrier|alarmes)\b"#,
+        #"\b(i am|i m|i have|i ve|i live|do i|am i|can i|should i|tengo|estoy|vivo|me llamo|tinc|estic|visc|j ai|je suis|ich habe|ich bin)\b"#,
+        #"\b(calendar|calendario|calendari|calendrier|kalender|agenda|reminder|reminders|remind|recordatorio|recordatorios|recordatori|recordatoris|recuerdame|recordam|rappel|rappelle|contact|contacts|contacto|contactos|contacte|contactes|alarm|alarms|alarma|alarmas|alarmes|timer|temporizador|temporitzador|password|contrasena|contrasenya|inbox)\b"#,
+        #"[a-z0-9._+-]+@[a-z0-9-]+\.[a-z]{2,}|\d{7,}"#,
+    ])
+
+    private static let requests = compile([
+        #"^\W*((please|pls|hey|oye|hola|por favor|porfa|can you|could you|puedes|podrias|pots|podries|si us plau) )*(search (for|the web|the internet|online)|google (it|for|who|what|when|where|how)|googlea\w*|googleja\w*|(look up|look it up|check|find)\b.*\b(online|on the web|on the internet)|(busca|buscar|buscame|buscalo|mira|miralo|consulta|consultalo|averigua|comprueba|compruebalo)( me)? (en|por) (internet|la web|google|la red)|busca (informacion|info) (sobre|de|acerca)|(cerca|busca|mira|consulta)( ho)? (a|per|en) (internet|google|la web|la xarxa)|(cherche|recherche)( moi)? (sur|en) (internet|le web|google|ligne)|(such|suche)( mir)? (im internet|im web|online|bei google|nach))\b"#,
+        #"\b(search (the web|the internet|online)|look it up|(busca|miralo|buscalo) en (internet|google)|googlealo|busca ho a internet)\W*$"#,
+    ])
+
+    private static let openingHours = compile([
+        #"\b(opening hours|opening times|what time (does|do|will) .{1,40}\b(open|close|opens|closes)|(is|are) .{1,30}\bopen (today|now|tonight|on))\b"#,
+        #"\b(horarios? (de apertura|del? (la |el )?(museo|tienda|farmacia|supermercado|biblioteca|piscina|banco|restaurante))|a que hora (abre|abren|cierra|cierran)|esta abiert[oa]|estan abiert[oa]s)\b"#,
+        #"\b(horaris? (d obertura|de la |del |de l )|a quina hora (obre|obren|tanca|tanquen)|esta obert[a]?)\b"#,
+        #"\b(horaires d ouverture|offnungszeiten)\b"#,
+    ])
+
+    private static let excluded = compile([
+        #"\b(write|rewrite|draft|compose|translate|summari[sz]e|shorten|polish|proofread|rephrase|correct|improve|make (this|it)|poem|story|essay|email|letter|message|how do you say)\b"#,
+        #"\b(escribe|escribeme|escribele|redacta|reescribe|traduce|traducir|traduccion|resume|resumeme|resumir|acorta|corrige|mejora|poema|cuento|correo|carta|mensaje|como se dice)\b"#,
+        #"\b(escriu|reescriu|tradueix|traduir|resumeix|corregeix|millora|conte|missatge|com es diu|ecris|redige|traduis|corrige|schreib|schreibe|ubersetze|ubersetz|zusammenfassen)\b"#,
+        #"\b(code|codigo|codi|swift|python|javascript|function|funcion|funcio)\b"#,
+        #"\b(war|guerra|battle|batalla|vale la pena)\b"#,
+        #"\d+([.,]\d+)?\s*(€|\$|eur\b|euros\b|dollars\b|usd\b)"#,
+    ])
+
+    private static let current = compile([
+        #"\b(price of|prices of|stock price|share price|how much (does|do) .{1,40}\bcost|(bitcoin|btc|ethereum|gold|oil|petrol|gas|tesla|apple|nvidia) (price|value|stock))\b"#,
+        #"\b(precios? (de|del)|cuanto (cuesta|cuestan|vale|valen|esta el|esta la)|a cuanto (esta|cotiza)|cotizacion)\b"#,
+        #"\b(preus? (de |del |d )|quant (costa|costen|val|valen)|a quant (esta|va)|cotitzacio|prix (de|du|d )|combien (coute|vaut)|preis (von|fur|des)|was kostet|wie viel kostet|aktienkurs)"#,
+        #"\b(exchange rate|tipo de cambio|cambio del? (euro|dolar|libra|yen)|tipus de canvi|taux de change|wechselkurs)\b"#,
+        #"\b(bitcoin|btc|ethereum|ibex|nasdaq|dow jones|euribor|euro|dollar|dolar|libra|pound)\b.*\b(today|now|hoy|ahora|avui|aujourd hui|heute)\b"#,
+        #"\b(what s|what is|how s|how is) the weather\b|\bweather (in|for|at|today|tomorrow|tonight|this week|this weekend|forecast)\b|\b(will it|is it going to) rain\b|\bis it raining\b"#,
+        #"\b(que tiempo (hace|hara|va a hacer)|el tiempo (en|hoy|manana)|va a llover|llovera|esta lloviendo|pronostico del tiempo|prevision del tiempo|temperatura (en|hoy|ahora))\b"#,
+        #"\b(quin temps (fa|fara)|el temps (a|d avui|avui|dema)|plour[a]|esta plovent|quel temps|meteo|il va pleuvoir|wie ist das wetter|wetter (in|heute|morgen)|regnet es)\b"#,
+        #"\b(who won|who is winning|who s winning|score of|league table|next (match|game)|when (do|does) .{1,30}\bplay( next)?\W*$)\b"#,
+        #"\b(quien (gano|ha ganado|va ganando)|(como|com) (va|quedo|ha quedado|ha quedat|va quedar) (el|la) (partido|liga|champions|mundial|carrera|tour|partit|lliga|cursa|barca|madrid)|resultados? (de|del) (el |la )?(partido|liga|champions|carrera)|clasificacion (de|del)|proximo partido|cuando juega)\b"#,
+        #"\b(qui (ha )?guanya(t)?|resultats? (del |de la )(partit|lliga|champions|cursa)|quan juga|proxim partit|qui a gagne|wer hat gewonnen)\b"#,
+        #"\b(election results|resultados? (de las )?elecciones|resultats? (de les )?eleccions|encuestas electorales|(next|proximas|properes) (election|elecciones|eleccions))\b"#,
+        #"\bwho (is|s) (the )?((current|new) )?(president|prime minister|mayor|pope|king|queen|ceo|chancellor|governor|secretary general|champion)\b|\bwho s the (president|prime minister|mayor|pope|king|ceo)\b"#,
+        #"\bquien es (el |la )?((actual|nuevo|nueva) )?(presidente|presidenta|primer ministro|primera ministra|alcalde|alcaldesa|papa|rey|reina|ceo|director general|canciller|ministro|ministra|entrenador|campeon)\b"#,
+        #"\b(qui es (el |la |l )?((actual|nou|nova) )?(president|presidenta|primer ministre|alcalde|alcaldessa|papa|rei|reina|conseller|entrenador)|qui est le (president|premier ministre|maire)|wer ist (der|die) ((aktuelle|neue) )?(prasident|bundeskanzler|kanzler|burgermeister))\b"#,
+        #"\b(release date|when (does|will|is) .{1,40}\b(come out|coming out|be released|release)|cuando (sale|saldra|se estrena|estrenan)|fecha de (lanzamiento|estreno|salida)|quan (surt|sortira|s estrena)|data (de llancament|d estrena)|quand sort|wann erscheint)\b"#,
+        #"\b(what s|what is|what are|whats) the (latest|newest|current)\b|\b(latest|newest) (version|model|iphone|news|release|update|season|episode|album|movie|film)\b"#,
+        #"\b(ultima|ultimo|darrera|darrer) (version|modelo|model|temporada|capitulo|episodio|capitol|disco|pelicula|actualizacion|actualitzacio|iphone)\b"#,
+        #"\b(currently|right now|actualmente|ahora mismo|actualment|ara mateix|en este momento)\b"#,
+        #"\b(what happened|que ha pasado|que ha passat)\b.*\b(today|hoy|avui)\b"#,
+    ])
+
+    static func needsSearch(_ prompt: String) -> Bool {
+        let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count < pasteLength else { return false }
+        let text = ToolRouter.normalized(trimmed)
+        let range = NSRange(text.startIndex..., in: text)
+        func matches(_ patterns: [NSRegularExpression]) -> Bool {
+            patterns.contains { $0.firstMatch(in: text, range: range) != nil }
+        }
+        guard !matches(personal), !NewsFeedTool.requestsHeadlines(trimmed) else { return false }
+        if matches(requests) { return true }
+        guard !matches(excluded) else { return false }
+        if matches(openingHours) { return true }
+        return !ToolRouter.needsTools(trimmed) && matches(current)
+    }
+}

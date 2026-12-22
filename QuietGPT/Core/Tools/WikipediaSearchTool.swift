@@ -21,14 +21,14 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
         "quin", "quina", "quins", "quines", "quan", "quant", "quanta", "quants", "quantes", "te", "tenen", "ara", "avui", "actualment", "amb", "dels", "les", "els", "per",
     ]
 
-    static func keywords(in prompt: String) -> String {
+    static func keywords(in prompt: String, limit: Int = 6) -> String {
         let words = prompt.split(whereSeparator: { !$0.isLetter && !$0.isNumber && $0 != "-" }).map(String.init)
         let kept = words.filter { word in
             if word.allSatisfy(\.isNumber) { return word.count == 4 }
             guard word.count > 2 else { return false }
             return !stopWords.contains(ToolRouter.normalized(word))
         }
-        let text = (kept.isEmpty ? words : kept).prefix(6).joined(separator: " ")
+        let text = (kept.isEmpty ? words : kept).prefix(limit).joined(separator: " ")
         return String(text.prefix(200))
     }
 

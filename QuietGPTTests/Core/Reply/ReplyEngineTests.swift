@@ -12,6 +12,8 @@ final class FakeTextEngine: TextEngine {
     var unavailableReply = "Not ready."
     var readiness = TextReadiness.ready
     var supportsThinking = false
+    var supportsTools = false
+    var options: [TextOptions] = []
     var prepared = 0
 
     init(_ replies: [Result<String, TextEngineError>]) {
@@ -24,6 +26,7 @@ final class FakeTextEngine: TextEngine {
 
     func reply(to prompt: String, in conversationID: UUID, history: [ChatTurn], options: TextOptions) -> AsyncThrowingStream<String, Error> {
         prompts.append(prompt)
+        self.options.append(options)
         histories.append(history)
         let next = replies.removeFirst()
         return AsyncThrowingStream { continuation in

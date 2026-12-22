@@ -61,6 +61,28 @@ nonisolated enum SearchIntent {
         #"\b(what happened|que ha pasado|que ha passat)\b.*\b(today|hoy|avui)\b"#,
     ])
 
+    private static let noAccess = compile([
+        #"\bi (don t|do not|can t|cannot|can not|am unable|am not able|m unable|m not able|lack)\b.{0,60}\b(real.time|internet|the web|online|browse|brows\w+|up.to.date|breaking|(live|current|latest|recent|today s) (news|data|information|info|events|headlines|updates|prices|access|feeds?|results|scores|weather|conditions))\b"#,
+        #"\bmy (knowledge|information|training|data)\b.{0,40}\b(stops|ends|cutoff|cut off|only goes|goes up to|is limited)\b"#,
+        #"\bno (tengo|puedo|dispongo|cuento|tinc|puc|disposo)\b.{0,60}\b(tiempo real|temps real|internet|la web|en linea|en directo|en directe|en vivo|navegar|actualizad\w+|actualitzad\w+|(noticias|informacion|datos|noticies|informacio|dades) (de hoy|de ultima hora|actual\w*|recientes?|d avui|recents?))\b"#,
+        #"\bmi (conocimiento|informacion|entrenamiento)\b.{0,40}\b(llega|termina|acaba|se detiene|esta limitad\w)\b"#,
+        #"\bje (n ai pas|ne peux pas|ne dispose pas)\b.{0,60}\b(temps reel|internet|en ligne|en direct|actualites)\b"#,
+        #"\bich (habe|kann)\b.{0,40}\b(kein\w*|nicht)\b.{0,40}\b(echtzeit\w*|internet|aktuelle\w*|live)\b"#,
+    ])
+
+    static func saysNoAccess(_ reply: String) -> Bool {
+        let text = ToolRouter.normalized(String(reply.prefix(400)))
+        let range = NSRange(text.startIndex..., in: text)
+        return noAccess.contains { $0.firstMatch(in: text, range: range) != nil }
+    }
+
+    static func maySearch(_ prompt: String) -> Bool {
+        let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = ToolRouter.normalized(trimmed)
+        let range = NSRange(text.startIndex..., in: text)
+        return !trimmed.isEmpty && trimmed.count < pasteLength && !personal.contains { $0.firstMatch(in: text, range: range) != nil }
+    }
+
     static func needsSearch(_ prompt: String) -> Bool {
         let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed.count < pasteLength else { return false }

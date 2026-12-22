@@ -88,7 +88,7 @@ actor MCPConnector {
         return tools
     }
 
-    func call(_ name: String, arguments: [String: String], parameters: [ToolParameter]) async throws -> (text: String, ok: Bool) {
+    func call(_ name: String, arguments: [String: String], parameters: [ToolParameter], limit: Int = 2800) async throws -> (text: String, ok: Bool) {
         let typed = Dictionary(uniqueKeysWithValues: parameters.compactMap { parameter -> (String, Any)? in
             guard let value = arguments[parameter.name], let decoded = Self.argument(value, as: parameter.type) else { return nil }
             return (parameter.name, decoded)
@@ -102,7 +102,7 @@ actor MCPConnector {
         }
         let ok = result["isError"] as? Bool != true && !text.isEmpty
         if text.isEmpty { text = "The connector did not return text or structured data." }
-        return (ToolHTTP.untrustedText(text, limit: 2800), ok)
+        return (ToolHTTP.untrustedText(text, limit: limit), ok)
     }
 
     func close() async {

@@ -13,6 +13,8 @@ struct SearchIntentTests {
         "What's the weather in Girona?",
         "¿Qué tiempo hará mañana en Madrid?",
         "Quin temps farà demà a Vic?",
+        "El tiempo hoy en Barcelona y qué ropa me pongo",
+        "Weather in Barcelona today and what to wear",
         "Quelle météo à Paris ?",
         "Who won the match yesterday?",
         "¿Quién ganó las elecciones en Francia?",
@@ -81,5 +83,35 @@ struct SearchIntentTests {
     @Test func pastedTextStaysOnThePhone() {
         let pasted = "Search the web. " + String(repeating: "The price of bread went up again this week. ", count: 6)
         #expect(!SearchIntent.needsSearch(pasted))
+    }
+
+    @Test(arguments: [
+        "I don't have access to live news, so I can't tell you.",
+        "I'm unable to browse the internet.",
+        "I can't provide real-time updates from New York.",
+        "My knowledge stops before this date.",
+        "No tengo acceso a noticias en tiempo real.",
+        "Lo siento, no puedo navegar por internet.",
+        "No tinc accés a informació actualitzada.",
+    ])
+    func noticesAReplyWithoutAccess(_ reply: String) {
+        #expect(SearchIntent.saysNoAccess(reply))
+    }
+
+    @Test(arguments: [
+        "Paris is the capital of France.",
+        "You can't live without water.",
+        "I can't tell you which one is best.",
+        "No tengo una opinión sobre eso.",
+        "An insulator cannot carry current.",
+    ])
+    func otherRepliesStay(_ reply: String) {
+        #expect(!SearchIntent.saysNoAccess(reply))
+    }
+
+    @Test func personalQuestionsAreNotSearchedAgain() {
+        #expect(SearchIntent.maySearch("What is going on in New York"))
+        #expect(!SearchIntent.maySearch("What did my doctor say"))
+        #expect(!SearchIntent.maySearch(String(repeating: "a ", count: 150)))
     }
 }

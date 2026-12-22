@@ -149,4 +149,18 @@ extension ChatControllerTests {
         #expect(controller.askAboutDocument("Where?", documents: "Page 2: here") == nil)
         controller.stop()
     }
+
+    @Test func aReplyWithoutAccessSearchesTheWebOnce() async throws {
+        let container = try ModelContainer(for: Conversation.self, Message.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let engine = FakeTextEngine([.success("I don't have access to live news."), .success("I don't have access to live news.")])
+        engine.supportsTools = true
+        let controller = ChatController(engine: ReplyEngine(engine: engine))
+        controller.attach(ModelContext(container))
+
+        controller.send("Tell me the mood in New York")
+        await waitUntilIdle(controller)
+
+        #expect(engine.options.map { $0.directSearch != nil } == [false, true])
+        #expect(controller.conversation?.orderedMessages.map(\.role) == [.user, .assistant])
+    }
 }

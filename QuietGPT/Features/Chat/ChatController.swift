@@ -90,6 +90,19 @@ final class ChatController {
         append(Message(role: .assistant, text: answer), to: conversation)
     }
 
+    func start(_ prompt: String, titled title: String) {
+        guard context != nil else { return }
+        stop()
+        if let reply, let conversation, conversation.id == reply.conversationID {
+            finishReply(reply.token, in: conversation)
+        }
+        dropReply()
+        conversation = nil
+        send(prompt)
+        conversation?.title = String(title.prefix(Conversation.titleLength))
+        try? context?.save()
+    }
+
     func send(_ suggestion: String? = nil, searchWeb: Bool = false, integration: Integration? = nil, readLibrary: Bool = false) {
         let prompt = (suggestion ?? draft).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty, !isResponding, let context else { return }
@@ -119,14 +132,15 @@ final class ChatController {
         let connector = engine.supportsTools ? choice?.connection.map { MCPConnector(connection: $0) } : nil
         var options = TextOptions(thinking: thinks && canThink)
         options.localDocuments = library.context(for: prompt, previous: previous)
-        let readsNews = choice == nil && !readLibrary && mentionedFiles.isEmpty && NewsFeedTool.requestsHeadlines(prompt)
+        let followUp = usesFiles ? nil : NewsFeedTool.followUp(prompt, previous: previous)
+        let readsNews = choice == nil && !readLibrary && mentionedFiles.isEmpty && (followUp != nil || NewsFeedTool.requestsHeadlines(prompt))
         var refusal: String?
         if engine.supportsTools {
             if let native = choice?.nativeTool {
                 options.tools = [native]
             } else if readsNews {
-                options.tools = [NewsFeedTool()]
-                options.directSearch = prompt
+                options.tools = [NewsFeedTool(language: followUp == nil ? nil : previous.map(WikipediaSearchTool.language), search: NewsSearch.automatic)]
+                options.directSearch = followUp ?? prompt
             } else if connector == nil, !readLibrary, mentionedFiles.isEmpty {
                 let wanted = ToolRouter.tools(for: prompt)
                 options.tools = AccessSwitches.offered(wanted)
@@ -134,7 +148,7 @@ final class ChatController {
             }
             if choice?.id == Integration.exa.id {
                 options.directSearch = prompt
-                options.tools.append(NewsFeedTool.asksNews(prompt) ? NewsFeedTool() : WikipediaSearchTool())
+                options.tools.append(NewsFeedTool.asksNews(prompt) ? NewsFeedTool(search: NewsSearch.live) : WikipediaSearchTool())
             }
             if !library.files.isEmpty, readLibrary || !mentionedFiles.isEmpty {
                 options.tools.append(LibraryReadTool(files: library.files))
@@ -170,6 +184,7 @@ final class ChatController {
             finishReply(token, in: conversation)
             return
         }
+        let maySearch = engine.supportsTools && options.tools.isEmpty && connector == nil && Self.retriesWithSearch(prompt, readLibrary: readLibrary, usesFiles: usesFiles)
         task = Task { [weak self, engine] in
             defer {
                 if let connector { Task { await connector.close() } }
@@ -190,6 +205,12 @@ final class ChatController {
                 let stream = engine.reply(to: prompt, in: conversation.id, history: history, options: requestOptions)
                 for try await text in stream {
                     guard let self, self.reply?.token == token else { return }
+                    if maySearch, SearchIntent.saysNoAccess(text) {
+                        self.sendOptions[message.id] = SendOptions(searchWeb: true)
+                        self.dropReply()
+                        self.regenerate()
+                        return
+                    }
                     self.liveMetrics?.received(text)
                     if self.phase == .thinking { self.phase = .streaming }
                     self.readiness = .ready
@@ -272,6 +293,11 @@ final class ChatController {
     nonisolated static func searchesAutomatically(_ prompt: String, integration: Integration?, readLibrary: Bool, usesFiles: Bool, defaults: UserDefaults = .standard) -> Bool {
         guard defaults.object(forKey: SettingsKey.autoSearch) as? Bool ?? true else { return false }
         return integration == nil && !readLibrary && !usesFiles && SearchIntent.needsSearch(prompt)
+    }
+
+    nonisolated static func retriesWithSearch(_ prompt: String, readLibrary: Bool, usesFiles: Bool, defaults: UserDefaults = .standard) -> Bool {
+        guard defaults.object(forKey: SettingsKey.autoSearch) as? Bool ?? true else { return false }
+        return !readLibrary && !usesFiles && SearchIntent.maySearch(prompt)
     }
 
     private func ask(_ proposals: [ToolProposal], token: UUID) async -> Bool {

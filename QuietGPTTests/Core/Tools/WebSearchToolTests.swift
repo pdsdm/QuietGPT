@@ -139,12 +139,12 @@ struct WebSearchToolTests {
         #expect(result.answer?.hasPrefix("No he encontrado noticias recientes") == true)
     }
 
-    @Test(arguments: ["Qué noticias hay de hoy de España", "¿Qué noticias hay de hoy de España?", "Dame las 10 noticias más importantes de tecnología", "What is in the news today", "Últimas noticias"])
+    @Test(arguments: ["Qué noticias hay de hoy de España", "¿Qué noticias hay de hoy de España?", "Dame las 10 noticias más importantes de tecnología", "What is in the news today", "Últimas noticias", "Give me the next news from today in New York City", "Can you give me today's news in New York City?", "NYC news", "I want the news from New York", "What's happening in New York City today?", "Me puedes dar las noticias de Nueva York", "Quiero las noticias de hoy", "Is there any news about the strike?", "¿Qué está pasando hoy en Girona?", "Ponme al día de España"])
     func readsNewsWithoutTheSearchButton(prompt: String) {
         #expect(NewsFeedTool.requestsHeadlines(prompt))
     }
 
-    @Test(arguments: ["Write a message with the news that I am pregnant", "Tell me how to give bad news to a friend", "Recuérdame leer las noticias", "Dame ideas para contar mis noticias", "Cuántos habitantes tiene París"])
+    @Test(arguments: ["Write a message with the news that I am pregnant", "Tell me how to give bad news to a friend", "Recuérdame leer las noticias", "Dame ideas para contar mis noticias", "I have news!", "Why is the news so negative", "Translate this news headline", "Cuántos habitantes tiene París"])
     func otherRequestsDoNotReadNews(prompt: String) {
         #expect(!NewsFeedTool.requestsHeadlines(prompt))
     }
@@ -166,6 +166,65 @@ struct WebSearchToolTests {
             return
         }
         #expect(await apply().sources.count == expected)
+    }
+
+    @Test(arguments: [("Give me the next news from today in New York City", ["new", "york", "city"]), ("Dame las noticias de hoy", []), ("Can you please tell me the news about AI", ["ai"]), ("Me puedes dar las noticias de Nueva York", ["nueva", "york"])] as [(String, [String])])
+    func newsKeepsOnlyTheTopic(prompt: String, topics: [String]) {
+        #expect(NewsFeedTool.topics(in: prompt) == topics)
+    }
+
+    @Test func newsWithoutAMatchInTheFeedsSearchesTheWeb() async {
+        let found = """
+        Title: Subway fares change
+        URL: https://city.test/subway
+        Published: 2026-12-21T09:00:00.000Z
+        Author: N/A
+        Highlights:
+        Text.
+
+        ---
+
+        Title: Old story
+        URL: https://city.test/old
+        Published: 2026-02-01T09:00:00.000Z
+
+        ---
+
+        Title: Home page
+        URL: https://city.test/
+        Published: N/A
+        """
+        #expect(NewsSearch.headlines(in: found).map(\.title) == ["Subway fares change", "Old story"])
+        let tool = NewsFeedTool(search: { query in
+            #expect(query == "new york city news December 22, 2026")
+            return NewsSearch.Found(headlines: NewsSearch.headlines(in: found), text: found)
+        }) { request in
+            (Data("<rss><channel><item><title>Other</title><link>https://news.test/o</link><pubDate>Mon, 21 Dec 2026 08:00:00 GMT</pubDate></item></channel></rss>".utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        let context = ToolContext(now: Self.date(2026, 12, 22), calendar: .current, data: MockPhoneData(.init()))
+        guard case .proposal(_, let apply) = await tool.step(["query": "Give me the next news from today in New York City"], context: context) else { return }
+        let result = await apply()
+        #expect(result.ok)
+        #expect(result.sources.map(\.absoluteString) == ["https://city.test/subway"])
+        #expect(result.answer?.hasPrefix("These are the recent headlines on this topic") == true)
+    }
+
+    @Test func aShortFollowUpKeepsAskingForNews() {
+        let previous = "¿Qué noticias hay de hoy de España?"
+        #expect(NewsFeedTool.followUp("¿Y en Nueva York?", previous: previous) == "news: Nueva York")
+        #expect(NewsFeedTool.followUp("And in New York City?", previous: "News today") == "news: New York City")
+        #expect(NewsFeedTool.followUp("¿Y en Nueva York?", previous: "¿Quién fue Gaudí?") == nil)
+        #expect(NewsFeedTool.followUp("Explain the first one", previous: previous) == nil)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["LIVE_SEARCH"] == "1"), arguments: ["Give me the next news from today in New York City", "Noticias de Girona de hoy", "Latest news about AI", "news: Tokyo"])
+    func liveTopicNews(question: String) async {
+        let context = ToolContext(now: .now, calendar: .current, data: MockPhoneData(.init()))
+        guard case .proposal(_, let apply) = await NewsFeedTool(search: NewsSearch.live).step(["query": question], context: context) else { return }
+        let result = await apply()
+        print("TOPIC \(question) | \(result.sources.count) | \(result.answer?.replacingOccurrences(of: "\n", with: " ") ?? "TEXT \(result.text.prefix(300))")")
+        #expect(result.ok)
+        #expect(result.sources.count > 0)
     }
 
     @Test func newsRemovesTheReadMoreLink() {

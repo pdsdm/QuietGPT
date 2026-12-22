@@ -29,23 +29,28 @@ nonisolated struct NewsFeedTool: AssistantTool {
             "en": ["https://feeds.arstechnica.com/arstechnica/index", "https://feeds.bbci.co.uk/news/technology/rss.xml"],
         ]),
     ]
-    private static let headlineRequest = #"^\W*((oye|hey|hola|y|and|and also) )?(que|cuales|dime|dame|cuentame|muestrame|ensename|busca|hay|las|los|ultimas|principales|noticias|titulares|resumen|what|which|tell me|give me|show me|find|any|are there|the|latest|top|today|news|headlines|quines|digue m|mostra m|hi ha|noticies|titulars)\b.*\b(noticias|titulares|news|headlines|noticies|titulars)\b"#
+    private static let headlineWords = #"\b(noticia|noticias|titulares|news|headlines|noticies|titulars|nouvelles|actualites|nachrichten|schlagzeilen)\b|\b(what s|what is|whats) (happening|going on|new)\b.*\b(today|now|this week)\b|\bque (esta )?pasa(ndo)?\b.*\b(hoy|ahora|esta semana)\b|\bque ha pasado hoy\b|\bque (esta )?passa(nt)?\b.*\b(avui|ara|aquesta setmana)\b|\bponme al dia\b|\bposa m al dia\b|\bcatch me up\b"#
+    private static let otherUse = #"\b(write|rewrite|draft|compose|translate|escribe|escribeme|redacta|reescribe|traduce|escriu|redacta|tradueix|how (do|does|to|can|did)|why|explain|history of|como|por que|explica|explicame|historia de|per que|newspaper|poem|poema|ideas|(have|got|some|the) news that|i (have|got|ve got) (some |great |big )?news|tengo (una |unas )?noticias?|tinc (una |unes )?notici(a|es))\b"#
+    private static let followUpStart = #"^\W*(ok(ay)?|vale|now|ahora|ara)?\W*(and|y|i|et|und|what about|how about|que tal|now|ahora|ara)( (in|from|about|for|of|at|en|de|del|desde|sobre|a|sur|aus|uber))*\s+"#
     private static let personalNews = #"\b(my|mi|mis|meu|meva|meus|meves|bad news|good news|fake news|malas noticias|buenas noticias|noticias falsas|males noticies|bones noticies)\b"#
     private static let newsWords = #"\b(noticia|noticias|novedades|titulares|actualidad|que ha pasado|que pasa hoy|news|headlines|what happened today|noticies|titulars|novetats|actualites|nouvelles|infos|nachrichten|schlagzeilen)\b"#
 
     static let defaultCount = 6
     static let maximumCount = 10
+    private static let enough = 4
     private static let numberWords = ["one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "una": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7, "ocho": 8, "nueve": 9, "diez": 10]
     private static let countNumber = #"(\d{1,3}|two|three|four|five|six|seven|eight|nine|ten|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)"#
     private static let countRequest = #"\btop \#(countNumber)\b|\b\#(countNumber)(?: (?!de\b|del\b|of\b)[a-z]+){0,2} (?:noticias|titulares|news|headlines|noticies|titulars)\b"#
 
     private let count: Int?
     private let language: String?
+    private let search: NewsSearch.Search?
     private let fetch: @Sendable (URLRequest) async throws -> (Data, URLResponse)
 
-    init(count: Int? = nil, language: String? = nil, fetch: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse) = { try await ToolHTTP.load($0) }) {
+    init(count: Int? = nil, language: String? = nil, search: NewsSearch.Search? = nil, fetch: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse) = { try await ToolHTTP.load($0) }) {
         self.count = count
         self.language = language
+        self.search = search
         self.fetch = fetch
     }
 
@@ -65,8 +70,18 @@ nonisolated struct NewsFeedTool: AssistantTool {
 
     static func requestsHeadlines(_ prompt: String) -> Bool {
         let text = ToolRouter.normalized(prompt)
-        guard text.count <= 160, !ToolRouter.needsTools(prompt), text.range(of: personalNews, options: .regularExpression) == nil else { return false }
-        return text.range(of: headlineRequest, options: .regularExpression) != nil
+        guard text.count <= 160, !ToolRouter.needsTools(prompt) else { return false }
+        func has(_ pattern: String) -> Bool { text.range(of: pattern, options: .regularExpression) != nil }
+        return !has(personalNews) && !has(otherUse) && has(headlineWords)
+    }
+
+    static func followUp(_ prompt: String, previous: String?) -> String? {
+        guard let previous, requestsHeadlines(previous), prompt.count <= 60, !ToolRouter.needsTools(prompt) else { return nil }
+        let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        guard let start = text.range(of: followUpStart, options: [.regularExpression, .caseInsensitive]) else { return nil }
+        let subject = text[start.upperBound...]
+        guard !subject.isEmpty, subject.split(separator: " ").count <= 4, ToolRouter.normalized(String(subject)).range(of: personalNews, options: .regularExpression) == nil else { return nil }
+        return "news: \(subject)"
     }
 
     static func selection(for query: String, language: String) -> (feeds: [String], topics: [String], section: Bool) {
@@ -80,7 +95,7 @@ nonisolated struct NewsFeedTool: AssistantTool {
 
     func step(_ arguments: [String: String], context: ToolContext) async -> ToolStep {
         let query = arguments["query"] ?? ""
-        let proposal = ToolProposal(tool: name, title: String(localized: "Read news headlines"), lines: [String(localized: "Your question is not sent. The app reads public news feeds.")])
+        let proposal = ToolProposal(tool: name, title: String(localized: "Read news headlines"), lines: [search == nil ? String(localized: "Your question is not sent. The app reads public news feeds.") : String(localized: "The app reads public news feeds. It can send the topic to Exa.")])
         return .proposal(proposal) {
             await read(query, now: context.now)
         }
@@ -102,14 +117,21 @@ nonisolated struct NewsFeedTool: AssistantTool {
             list.filter { headline in headline.date.map { now.timeIntervalSince($0) < 3 * 86400 } ?? false }
         }
         let all = recent.flatMap(\.self)
-        guard !all.isEmpty else {
+        var matches = all.filter { Self.matches($0, topics: topics) }.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+        if !topics.isEmpty, Self.unique(matches).count < min(count, Self.enough), let search {
+            let web = await search(NewsSearch.query(topics: topics, language: language, now: now))
+            matches += web.headlines.filter { headline in headline.date.map { abs(now.timeIntervalSince($0)) < 3 * 86400 } ?? false }
+            if matches.isEmpty, !web.text.isEmpty {
+                return ToolResult(text: web.text, summary: String(localized: "Searched the web"), sources: WebSearchTool.links(in: web.text))
+            }
+        }
+        guard !all.isEmpty || !matches.isEmpty else {
             return ToolResult(text: "The news feeds did not answer. Tell the user you could not read today's news.", summary: String(localized: "News feeds failed"), ok: false)
         }
-        let matches = all.filter { Self.matches($0, topics: topics) }
         let chosen: [Headline]
         var text: String
         if !matches.isEmpty {
-            chosen = Array(Self.unique(matches.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }).prefix(count))
+            chosen = Array(Self.unique(matches).prefix(count))
             text = "Recent news about the topic. List each one with its date and publisher."
         } else {
             let mixed = (0..<count).flatMap { row in recent.compactMap { $0.indices.contains(row) ? $0[row] : nil } }
@@ -166,9 +188,11 @@ nonisolated struct NewsFeedTool: AssistantTool {
     }
 
     static func topics(in query: String) -> [String] {
-        let general: Set<String> = ["mundo", "world", "importantes", "principales", "ultimas", "ultima", "recientes", "main", "top", "important", "semana", "week", "pasado", "happened", "mon", "darreres", "quelles", "quels", "sont", "les", "des", "aujourd", "hui", "dernieres", "monde", "jour", "was", "sind", "die", "der", "das", "gibt", "es", "heute", "welt", "neuesten", "aktuellen", "items", "give"]
-        let words = ToolRouter.normalized(WikipediaSearchTool.keywords(in: query)).split(separator: " ").map(String.init)
-        return words.filter { !asksNews($0) && !general.contains($0) && numberWords[$0] == nil && !$0.allSatisfy(\.isNumber) }
+        let general: Set<String> = ["mundo", "world", "importantes", "principales", "ultimas", "ultima", "recientes", "main", "top", "important", "semana", "week", "pasado", "happened", "mon", "darreres", "quelles", "quels", "sont", "les", "des", "aujourd", "hui", "dernieres", "monde", "jour", "was", "sind", "die", "der", "das", "gibt", "es", "heute", "welt", "neuesten", "aktuellen", "items", "give", "next", "please", "want", "tell", "show", "see", "read", "hear", "get", "can", "could", "would", "you", "like", "find", "any", "some", "there", "okay", "also", "happening", "going", "whats", "right", "breaking", "local", "every", "all", "catch", "quiero", "quisiera", "puedes", "podrias", "dar", "darme", "dame", "decir", "decirme", "dime", "cuentame", "muestrame", "ensename", "ponme", "pon", "busca", "buscame", "leer", "ver", "resumen", "resume", "resumeme", "siguientes", "proximas", "nuevas", "todas", "pasa", "pasando", "esta", "favor", "vull", "pots", "podries", "dona", "donam", "digues", "mostra", "totes", "passa", "aquesta", "setmana", "voila", "donne", "moi", "gib", "mir", "zeig"]
+        let short = query.split { !$0.isLetter }.map(String.init).filter { $0.count == 2 && $0 == $0.uppercased() }.map(ToolRouter.normalized)
+        let words = ToolRouter.normalized(WikipediaSearchTool.keywords(in: query, limit: 24)).split(separator: " ").map(String.init)
+        let long = words.filter { $0.count > 2 && !asksNews($0) && !general.contains($0) && numberWords[$0] == nil && !$0.allSatisfy(\.isNumber) }
+        return Array((short + long).prefix(6))
     }
 
     static func matches(_ headline: Headline, topics: [String]) -> Bool {

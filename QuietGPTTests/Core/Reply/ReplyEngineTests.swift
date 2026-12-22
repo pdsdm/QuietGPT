@@ -58,6 +58,13 @@ struct ReplyEngineTests {
         (1...count).map { ChatTurn(role: $0.isMultiple(of: 2) ? .assistant : .user, text: "Turn number \($0) about the weather") }
     }
 
+    @Test func explainsWhenThereIsNoSpace() {
+        #expect(CoreMLCore.lacksSpace(1_226_000_000))
+        #expect(!CoreMLCore.lacksSpace(20_000_000_000))
+        #expect(!CoreMLCore.lacksSpace(nil))
+        #expect(ReplyEngine.message(for: TextEngineError.noSpace) != ReplyEngine.message(for: TextEngineError.failed))
+    }
+
     @Test func retriesWithShorterHistoryWhenTheChatIsTooLong() async throws {
         let engine = FakeTextEngine([.failure(.tooLong), .success("It will be sunny all week, with a light wind in the afternoon.")])
         let reply = ReplyEngine(engine: engine)

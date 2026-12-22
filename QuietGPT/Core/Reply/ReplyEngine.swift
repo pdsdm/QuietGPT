@@ -31,6 +31,8 @@ final class ReplyEngine {
             String(localized: "I need a moment. Please try again.")
         case .tooLong:
             String(localized: "This chat is too long for me now. Please start a new chat.")
+        case .noSpace:
+            String(localized: "This iPhone has no free space for me to get ready. Free at least 4 GB in Settings > General > iPhone Storage, then try again.")
         case .notReady:
             String(localized: "Apple Intelligence is still getting ready on this iPhone. Try again soon. Your chats stay on this device.")
         default:

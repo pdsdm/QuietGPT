@@ -585,6 +585,7 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
         do {
             loaded = try MLModel(contentsOf: compiled, configuration: configuration)
         } catch {
+            guard !Self.lacksSpace(Self.freeSpace()) else { throw TextEngineError.noSpace }
             try? FileManager.default.removeItem(at: compiled)
             try FileManager.default.moveItem(at: try Self.compile(package), to: compiled)
             loaded = try MLModel(contentsOf: compiled, configuration: configuration)
@@ -592,6 +593,14 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
         let footprint = EngineMetrics.memory().0
         Self.logger.notice("Loaded \(graph.file, privacy: .public) \(graph.function ?? "main", privacy: .public): footprint \(footprint) MB")
         return loaded
+    }
+
+    static func lacksSpace(_ free: Int64?) -> Bool {
+        free.map { $0 < 3_000_000_000 } ?? false
+    }
+
+    private static func freeSpace() -> Int64? {
+        (try? URL.homeDirectory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage
     }
 
     private static func compile(_ package: URL) throws -> URL {

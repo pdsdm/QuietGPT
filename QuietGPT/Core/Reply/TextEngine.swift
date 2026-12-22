@@ -6,6 +6,7 @@ enum TextEngineError: Error, Equatable {
     case unsupportedLanguage
     case busy
     case tooLong
+    case noSpace
     case failed
 }
 

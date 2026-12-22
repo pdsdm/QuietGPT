@@ -167,6 +167,8 @@ enum StyleStore {
     private static let optionsKey = "keyboardOptions"
     private static let rulesKey = "rules"
     private static let peopleKey = "people"
+    private static let pausedRulesKey = "pausedRules"
+    private static let ruleOrderKey = "ruleOrder"
     private static let localLanguageKey = "localLanguage"
 
     static var shared: UserDefaults {
@@ -210,6 +212,17 @@ enum StyleStore {
     static var rules: [String] {
         get { decode([String].self, rulesKey) ?? [] }
         set { encode(newValue, rulesKey) }
+    }
+
+    static var ruleBook: RuleBook {
+        get {
+            RuleBook(active: rules, paused: decode([String].self, pausedRulesKey) ?? [], order: decode([String].self, ruleOrderKey) ?? [])
+        }
+        set {
+            rules = newValue.active
+            encode(newValue.paused, pausedRulesKey)
+            encode(newValue.order, ruleOrderKey)
+        }
     }
 
     static func instructions(usesRules: Bool) -> String {
@@ -274,6 +287,8 @@ enum StyleStore {
         shared.removeObject(forKey: optionsKey)
         shared.removeObject(forKey: rulesKey)
         shared.removeObject(forKey: peopleKey)
+        shared.removeObject(forKey: pausedRulesKey)
+        shared.removeObject(forKey: ruleOrderKey)
         savedLayout = nil
     }
 

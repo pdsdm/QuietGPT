@@ -140,11 +140,15 @@ final class LocalLibrary {
         }
     }
 
-    func context(for prompt: String, previous: String?) -> String {
+    func selected(for prompt: String, previous: String?) -> [LibraryFile] {
         let explicit = mentions(in: prompt)
-        let selected = explicit.isEmpty ? mentions(in: previous ?? "") : explicit
-        var parts = selected.prefix(3).map { file in
-            "\(file.name):\n\(file.excerpt(for: prompt, limit: 1150))"
+        return Array((explicit.isEmpty ? mentions(in: previous ?? "") : explicit).prefix(3))
+    }
+
+    func context(for prompt: String, previous: String?, excerpts: [UUID: String] = [:]) -> String {
+        let selected = selected(for: prompt, previous: previous)
+        var parts = selected.map { file in
+            "\(file.name):\n\(excerpts[file.id] ?? file.excerpt(for: prompt, limit: 1150))"
         }
         if let profile = files.first(where: { $0.id == profileID }), !selected.contains(profile) {
             parts.append("User profile — \(profile.name):\n\(profile.excerpt(for: prompt, limit: 1400))")
@@ -152,7 +156,24 @@ final class LocalLibrary {
         return ToolHTTP.untrustedText(parts.joined(separator: "\n\n"), limit: 4400)
     }
 
-    private func original(_ file: LibraryFile) -> URL {
+    func passages(for prompt: String, previous: String?) async -> (context: String, place: DocumentPlace?)? {
+        let files = selected(for: prompt, previous: previous)
+        let question = files.reduce(prompt) { $0.replacingOccurrences(of: $1.mention, with: " ", options: .caseInsensitive) }
+        var excerpts: [UUID: String] = [:]
+        var place: DocumentPlace?
+        for file in files {
+            let url = original(file)
+            guard let data = try? Data(contentsOf: url, options: .mappedIfSafe), DocumentReading.isPDF(data) else { continue }
+            let found = await PassageLibrary.shared.index(id: file.id, original: url, text: file.text).search(question)
+            guard let best = found.first else { continue }
+            excerpts[file.id] = PassageIndex.excerpt(found, limit: 1150, numbered: true)
+            place = place ?? DocumentPlace(fileID: file.id, passage: best)
+        }
+        guard !excerpts.isEmpty else { return nil }
+        return (context(for: prompt, previous: previous, excerpts: excerpts), place)
+    }
+
+    func original(_ file: LibraryFile) -> URL {
         folder.appending(path: file.id.uuidString)
     }
 

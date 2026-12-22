@@ -3,28 +3,39 @@ import SwiftUI
 
 struct PrivacyScreen: View {
     var controller: ChatController
+    @Binding var authenticating: Bool
+    var onAsk: (String) -> Void
     var onDeleteAll: () -> Void
 
     @Environment(\.palette) private var palette
-    @AppStorage(SettingsKey.lockEnabled) private var lockEnabled = true
-    @AppStorage(SettingsKey.autoSearch) private var autoSearch = true
-    @AppStorage(Appearance.key) private var appearance = Appearance.dark
-    @ScaledMetric(relativeTo: .largeTitle) private var counterSize: CGFloat = 84
-    @State private var confirmingDelete = false
-    @State private var showingAgent = false
-    @State private var showingLegacyConnection = false
-    @State private var appeared = false
-    @State private var access: [PhoneAccess: LivePhoneData.Status] = [:]
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(SettingsKey.lockEnabled) private var lockEnabled = true
+    @AppStorage(SettingsKey.lockDelay) private var lockDelay = LockDelay.immediately
+    @AppStorage(SettingsKey.autoSearch) private var autoSearch = true
+    @AppStorage(SettingsKey.agentOnline) private var agentOnline = false
+    @AppStorage(Appearance.key) private var appearance = Appearance.dark
+    @State private var sheet: Sheet?
+    @State private var showingApps = false
+    @State private var showingAgent = false
+    @State private var allowed: Set<PhoneAccess> = []
+    @State private var usage: SpaceUsage?
+    @State private var measurement = 0
+    @State private var slide = 0.0
 
+    private let installed = InstalledIntegrations.shared
     private var network: NetworkWatch { .shared }
 
-    private static let checks: [(title: LocalizedStringKey, body: LocalizedStringKey)] = [
-        ("Runs on this iPhone", "QuietGPT answers on the device. No server."),
-        ("Encrypted storage", "Chats are locked with your passcode."),
-        ("No account, no analytics", "No tracking, no crash reports, no ads.")
-    ]
+    private enum Sheet: String, Identifiable {
+        case webSearch, delete, privacy, source, contact
+
+        var id: String { rawValue }
+    }
+
+    private enum Part: String {
+        case lock, appearance, access, connections, space, about, end
+    }
 
     private static let policyURL = (Bundle.main.object(forInfoDictionaryKey: "QuietGPTPrivacyPolicyURL") as? String)
         .flatMap { URL(string: $0) }
@@ -33,247 +44,408 @@ struct PrivacyScreen: View {
 
     private static let mailURL = URL(string: "mailto:pepmoyanofont@gmail.com")
 
+    private static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+
     var body: some View {
         ZStack(alignment: .top) {
             palette.background.ignoresSafeArea()
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Settings")
-                        .font(QuietGPTFont.largeTitle)
-                        .foregroundStyle(palette.text)
-                        .padding(.top, 24)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Settings")
+                    .font(QuietGPTFont.largeTitle)
+                    .foregroundStyle(palette.text)
+                    .accessibilityAddTraits(.isHeader)
+                    .frame(minHeight: 66)
+                    .padding(.horizontal, 20)
 
-                    counter
-                        .padding(.top, 28)
-
-                    group("Appearance") {
-                        MetalPicker(options: Appearance.allCases.map { ($0, $0.title) }, selection: $appearance)
-                            .overlay { Capsule().strokeBorder(palette.line, lineWidth: 1) }
-                            .padding(.vertical, 8)
-                    }
-
-                    group("Privacy") {
-                        Toggle(isOn: $lockEnabled) {
-                            rowText("Face ID lock", detail: "Only your face opens QuietGPT.")
+                ScrollViewReader { scroll in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            lockRows.id(Part.lock)
+                            appearancePicker.id(Part.appearance)
+                            accessRows.id(Part.access)
+                            connectionRows.id(Part.connections)
+                            spaceRows.id(Part.space)
+                            aboutRows.id(Part.about)
+                            Text("QuietGPT \(Self.version)")
+                                .font(QuietGPTFont.mono)
+                                .foregroundStyle(palette.text2)
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, 22)
+                                .padding(.bottom, 16)
+                                .id(Part.end)
                         }
-                        .toggleStyle(MetalToggleStyle())
-                        .modifier(SettingsLine())
-                        Toggle(isOn: $autoSearch) {
-                            rowText("Search the web automatically", detail: "Questions about current facts are sent to Exa, a search service.")
-                        }
-                        .toggleStyle(MetalToggleStyle())
-                        .modifier(SettingsLine())
-                        ForEach(Array(Self.checks.enumerated()), id: \.offset) { _, check in
-                            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                rowText(check.title, detail: check.body)
-                                Spacer(minLength: 0)
-                                Image(systemName: "checkmark")
-                                    .font(.system(size: 14, weight: .medium))
-                                    .foregroundStyle(palette.text)
-                            }
-                            .accessibilityElement(children: .combine)
-                            .modifier(SettingsLine())
-                        }
-                        networkRow("Connections opened by QuietGPT", value: "\(network.total.connections)")
-                            .modifier(SettingsLine(last: true))
-                        note("iOS does not count the bytes of Apple's writing service. To check network activity on this iPhone, go to Settings > Privacy & Security > App Privacy Report.")
+                        .padding(.horizontal, 20)
                     }
-
-                    group("What the chat can use") {
-                        ForEach(Array(Self.accessRows.enumerated()), id: \.element.access) { index, row in
-                            accessRow(row.title, status: access[row.access] ?? .notAsked)
-                                .modifier(SettingsLine(last: index == Self.accessRows.count - 1))
-                        }
-                        note("The chat asks the first time it needs each one, and every change waits for your slide. Nothing leaves this iPhone.")
-                        if access.values.contains(.denied), let settings = URL(string: UIApplication.openSettingsURLString) {
-                            Button("Change in Settings") { openURL(settings) }
-                                .buttonStyle(QuietButtonStyle(color: palette.text))
-                        }
-                    }
-
-                    group("Connections") {
-                        NavigationLink {
-                            IntegrationScreen(installed: .shared)
-                        } label: {
-                            linkRow("MCPs & CLIs", detail: "Discover and install integrations")
-                        }
-                        .buttonStyle(PressableStyle(scale: 0.98))
-                        .modifier(SettingsLine())
-                        Button { showingAgent = true } label: {
-                            linkRow("Web agent", detail: "Works on a web page for you. Uses the internet only when you turn it on.")
-                        }
-                        .buttonStyle(PressableStyle(scale: 0.98))
-                        .modifier(SettingsLine())
-                        Button { showingLegacyConnection = true } label: {
-                            linkRow("Custom MCP server")
-                        }
-                        .buttonStyle(PressableStyle(scale: 0.98))
-                        .modifier(SettingsLine(last: true))
-                    }
-
-                    Text("Test it: turn on airplane mode and keep chatting.")
-                        .font(QuietGPTFont.lead)
-                        .foregroundStyle(palette.text)
-                        .padding(.top, 40)
-                        .padding(.bottom, 16)
-
-                    if let policyURL = Self.policyURL {
-                        Link("Privacy policy", destination: policyURL)
-                            .modifier(TextLink())
-                    }
-                    if let sourceURL = Self.sourceURL {
-                        Link("Open source project", destination: sourceURL)
-                            .modifier(TextLink())
-                    }
-                    if let mailURL = Self.mailURL {
-                        Link("Write to the developer", destination: mailURL)
-                            .modifier(TextLink())
-                    }
-                    Button("Delete all data", role: .destructive) {
-                        confirmingDelete = true
-                    }
-                    .modifier(TextLink(color: palette.danger))
-                    .padding(.bottom, 32)
+                    .scrollIndicators(.hidden)
+                    .shrinksTabBar()
+                    .onAppear { applyDebugLaunch(scroll) }
                 }
-                .padding(.horizontal, 20)
             }
-            .scrollIndicators(.hidden)
-            .shrinksTabBar()
         }
-        .confirmationDialog("Delete all data?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-            Button("Delete all data", role: .destructive, action: deleteAll)
-        } message: {
-            Text("This removes every chat, rule, person and style from this iPhone. It cannot be undone.")
+        .sheet(item: $sheet) { sheet in
+            switch sheet {
+            case .webSearch: webSearchSheet
+            case .delete: deleteSheet
+            case .privacy: privacySheet
+            case .source: linkSheet("Source code", text: "The code of QuietGPT is public.", action: "Open the project", url: Self.sourceURL)
+            case .contact: linkSheet("Contact", text: "Write to the person who makes QuietGPT.", action: "Write a message", url: Self.mailURL)
+            }
         }
         .sheet(isPresented: $showingAgent) {
             AgentScreen()
                 .presentationDragIndicator(.visible)
         }
-        .sheet(isPresented: $showingLegacyConnection) {
-            MCPConnectorSetup { saved in
-                if saved { InstalledIntegrations.shared.add(.savedBridge) }
-                else { InstalledIntegrations.shared.remove(.savedBridge) }
-            }
+        .navigationDestination(isPresented: $showingApps) {
+            IntegrationScreen(installed: installed)
         }
         .toolbar(.hidden, for: .navigationBar)
-        .sensoryFeedback(.warning, trigger: confirmingDelete) { _, new in new }
+        .sensoryFeedback(.warning, trigger: sheet) { _, new in new == .delete }
         .onAppear {
-            appeared = true
             refreshAccess()
+            network.refresh()
+            measurement += 1
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { refreshAccess() }
-        }
-        .onDisappear { appeared = false }
-    }
-
-    private func group<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(title)
-                .font(QuietGPTFont.lead)
-                .foregroundStyle(palette.text)
-                .padding(.bottom, 8)
-                .accessibilityAddTraits(.isHeader)
-            content()
-        }
-        .padding(.top, 40)
-    }
-
-    private func note(_ text: LocalizedStringKey) -> some View {
-        Text(text)
-            .font(QuietGPTFont.footnote)
-            .foregroundStyle(palette.text2)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 6)
-    }
-
-    private func rowText(_ title: LocalizedStringKey, detail: LocalizedStringKey? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(QuietGPTFont.body)
-                .foregroundStyle(palette.text)
-            if let detail {
-                Text(detail)
-                    .font(QuietGPTFont.subheadline)
-                    .foregroundStyle(palette.text2)
+            if phase == .active {
+                refreshAccess()
+                measurement += 1
+            }
+            if phase == .background {
+                sheet = nil
             }
         }
-        .multilineTextAlignment(.leading)
+        .task(id: measurement) { await measure() }
     }
 
-    private func linkRow(_ title: LocalizedStringKey, detail: LocalizedStringKey? = nil) -> some View {
-        HStack(spacing: 12) {
-            rowText(title, detail: detail)
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(palette.text2)
-                .accessibilityHidden(true)
-        }
-        .contentShape(.rect)
-    }
+    private var lockRows: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    MetalLock(open: lockEnabled ? 0 : 1, turn: -0.42)
+                        .frame(width: 118, height: 128)
+                        .animation(reduceMotion ? nil : Motion.release, value: lockEnabled)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Face ID")
+                            .font(BrandFont.font(.title2))
+                            .foregroundStyle(palette.text)
+                        ZStack(alignment: .leading) {
+                            Text(lockEnabled ? String(localized: "Locked") : String(localized: "Open"))
+                                .font(QuietGPTFont.callout)
+                                .foregroundStyle(palette.text2)
+                                .id(lockEnabled)
+                                .transition(reduceMotion ? .identity : .push(from: .bottom))
+                        }
+                        .clipped()
+                        .animation(Motion.soft, value: lockEnabled)
+                    }
+                    Spacer(minLength: 8)
+                }
+                .contentShape(.rect)
+                .onTapGesture { lockBinding.wrappedValue.toggle() }
+                .accessibilityElement(children: .combine)
 
-    private var counter: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 7) {
-                LiveDot(color: palette.text)
-                Text("live")
+                Toggle(isOn: lockBinding) { EmptyView() }
+                    .toggleStyle(MetalToggleStyle())
+                    .fixedSize()
+                    .accessibilityLabel("Face ID lock")
             }
-            .font(QuietGPTFont.footnote)
-            .foregroundStyle(palette.text)
+            .padding(.leading, -14)
 
-            ScrambleText(final: NetworkMeter.format(network.total.sentBytes), active: appeared)
-                .font(.system(size: counterSize, weight: .light, design: .monospaced))
-                .tracking(-3)
-                .foregroundStyle(palette.text)
-
-            Text("sent by QuietGPT. Measured each second on this iPhone.")
-                .font(QuietGPTFont.subheadline)
-                .foregroundStyle(palette.text2)
+            if lockEnabled {
+                VStack(spacing: 0) {
+                    Hairline()
+                    Button {
+                        Haptics.tick()
+                        withAnimation(Motion.soft) { lockDelay = lockDelay.next }
+                    } label: {
+                        IconRow(symbol: "clock", title: String(localized: "Lock again"), on: true) {
+                            Text(title(of: lockDelay))
+                                .font(QuietGPTFont.callout)
+                                .foregroundStyle(palette.text2)
+                                .contentTransition(.numericText())
+                                .multilineTextAlignment(.trailing)
+                        }
+                    }
+                    .buttonStyle(PressableStyle(scale: 0.98))
+                }
+                .transition(.opacity)
+            }
         }
-        .accessibilityElement(children: .combine)
+        .animation(Motion.soft, value: lockEnabled)
     }
 
-    private static let accessRows: [(access: PhoneAccess, title: LocalizedStringKey)] = [
-        (.calendar, "Calendar"),
-        (.reminders, "Reminders"),
-        (.contacts, "Contacts"),
-        (.alarms, "Alarms"),
-    ]
-
-    private func accessRow(_ title: LocalizedStringKey, status: LivePhoneData.Status) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(title)
-                .font(QuietGPTFont.body)
-                .foregroundStyle(palette.text)
-            Spacer(minLength: 0)
-            Group {
-                switch status {
-                case .allowed: Text("allowed")
-                case .denied: Text("off")
-                case .notAsked: Text("not asked")
+    private var lockBinding: Binding<Bool> {
+        Binding(
+            get: { lockEnabled },
+            set: { on in
+                if on {
+                    lockEnabled = true
+                } else {
+                    turnOffLock()
                 }
             }
-            .font(QuietGPTFont.mono)
-            .foregroundStyle(status == .allowed ? palette.text : palette.text2)
+        )
+    }
+
+    private func turnOffLock() {
+        guard !authenticating else { return }
+        switch LockAuthentication.check(biometricsOnly: false) {
+        case .unprotected:
+            lockEnabled = false
+        case .unavailable:
+            Haptics.tick()
+        case .ready(let context, let policy):
+            authenticating = true
+            Task {
+                if await LockAuthentication.passes(context, policy, reason: String(localized: "Turn off the lock")) {
+                    lockEnabled = false
+                }
+                authenticating = false
+            }
         }
-        .accessibilityElement(children: .combine)
+    }
+
+    private func title(of delay: LockDelay) -> String {
+        switch delay {
+        case .immediately: String(localized: "Right away")
+        case .oneMinute: String(localized: "After 1 minute")
+        case .fifteenMinutes: String(localized: "After 15 minutes")
+        }
+    }
+
+    private var appearancePicker: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            GroupTitle("Appearance")
+            MetalPicker(
+                options: Appearance.allCases.map { ($0, $0 == .system ? String(localized: "Auto") : $0.title) },
+                symbols: ["moon", "sun.max", "circle.lefthalf.filled"],
+                selection: $appearance
+            )
+        }
+    }
+
+    private static var accessItems: [(access: PhoneAccess, symbol: String, title: String, question: String)] {
+        [
+            (.calendar, "calendar", String(localized: "Calendar"), String(localized: "Am I free on Friday?")),
+            (.reminders, "checklist", String(localized: "To-dos"), String(localized: "Remind me to buy milk.")),
+            (.contacts, "person.crop.circle", String(localized: "Contacts"), String(localized: "What is Ana’s number?")),
+            (.alarms, "alarm", String(localized: "Alarms"), String(localized: "Wake me up at 7.")),
+        ]
+    }
+
+    private var accessRows: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            GroupTitle("The chat can use")
+            ForEach(Self.accessItems, id: \.access) { item in
+                SwitchRow(name: item.title, isOn: accessBinding(item.access)) {
+                    Button {
+                        onAsk(item.question)
+                    } label: {
+                        HStack(spacing: 14) {
+                            IconDisc(symbol: item.symbol, on: allowed.contains(item.access))
+                            RowText(title: item.title, detail: "“\(item.question)”")
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(PressableStyle(scale: 0.98))
+                    .accessibilityHint("Writes this question in the chat")
+                }
+                Hairline()
+            }
+        }
+    }
+
+    private func accessBinding(_ access: PhoneAccess) -> Binding<Bool> {
+        Binding(
+            get: { allowed.contains(access) },
+            set: { setAccess(access, on: $0) }
+        )
+    }
+
+    private func setAccess(_ access: PhoneAccess, on: Bool) {
+        AccessSwitches.set(access, off: !on)
+        if on {
+            switch LivePhoneData.status(access) {
+            case .allowed:
+                break
+            case .notAsked:
+                Task {
+                    _ = await LivePhoneData.shared.ask(access)
+                    refreshAccess()
+                }
+            case .denied:
+                if let settings = URL(string: UIApplication.openSettingsURLString) {
+                    openURL(settings)
+                }
+            }
+        }
+        refreshAccess()
     }
 
     private func refreshAccess() {
-        access = Dictionary(uniqueKeysWithValues: PhoneAccess.allCases.map { ($0, LivePhoneData.status($0)) })
+        allowed = Set(PhoneAccess.allCases.filter { LivePhoneData.status($0) == .allowed && !AccessSwitches.isOff($0) })
     }
 
-    private func networkRow(_ title: LocalizedStringKey, value: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(title)
+    private var connectionRows: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            GroupTitle("Connections")
+            let names = installed.items.map(\.name)
+            navigationRow("powerplug", String(localized: "Apps"), detail: names.isEmpty ? String(localized: "None") : names.joined(separator: ", "), value: names.isEmpty ? String(localized: "off") : String(localized: "\(names.count) on"), on: !names.isEmpty) {
+                showingApps = true
+            }
+            Hairline()
+            navigationRow("magnifyingglass", String(localized: "Web search"), detail: Self.searchProviders, value: onOff(autoSearch), on: autoSearch) {
+                sheet = .webSearch
+            }
+            Hairline()
+            navigationRow("wrench.adjustable", String(localized: "Web agent"), detail: String(localized: "Does tasks on web pages"), value: onOff(agentOnline), on: agentOnline) {
+                showingAgent = true
+            }
+        }
+    }
+
+    private static var searchProviders: String {
+        String(localized: "Exa, Wikipedia and news sites")
+    }
+
+    private func onOff(_ on: Bool) -> String {
+        on ? String(localized: "on") : String(localized: "off")
+    }
+
+    private func navigationRow(_ symbol: String, _ title: String, detail: String, value: String? = nil, on: Bool = false, danger: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            IconRow(symbol: symbol, title: title, detail: detail, on: on, danger: danger) {
+                ValueChevron(value: value)
+            }
+        }
+        .buttonStyle(PressableStyle(scale: 0.98))
+    }
+
+    private var spaceRows: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            GroupTitle("Space on this iPhone")
+            SpaceBar(usage: usage)
+            navigationRow("trash", String(localized: "Delete all data"), detail: String(localized: "Chats, files, rules and styles"), danger: true) {
+                slide = 0
+                sheet = .delete
+            }
+        }
+    }
+
+    private func measure() async {
+        let support = URL.applicationSupportDirectory
+        let legacy = StyleStore.group
+            .flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }?
+            .appending(path: "Library/Application Support", directoryHint: .isDirectory)
+        let places = SpaceUsage.Places(
+            app: [Bundle.main.bundleURL, CoreMLTextEngine.storeFolder, URL.cachesDirectory],
+            files: [support.appending(path: "LocalFiles", directoryHint: .isDirectory)],
+            chats: [support.appending(path: "Chats", directoryHint: .isDirectory)]
+                + ["default.store", "default.store-wal", "default.store-shm"].compactMap { legacy?.appending(path: $0) }
+        )
+        let measured = await Task.detached(priority: .utility) { SpaceUsage.measure(places) }.value
+        guard !Task.isCancelled else { return }
+        usage = measured
+    }
+
+    private var aboutRows: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            GroupTitle("About")
+            navigationRow("checkmark.shield", String(localized: "Privacy"), detail: String(localized: "No account, no ads")) {
+                sheet = .privacy
+            }
+            Hairline()
+            navigationRow("chevron.left.forwardslash.chevron.right", String(localized: "Source code"), detail: String(localized: "Anyone can read it")) {
+                sheet = .source
+            }
+            Hairline()
+            navigationRow("envelope", String(localized: "Contact"), detail: String(localized: "Ideas and problems")) {
+                sheet = .contact
+            }
+        }
+    }
+
+    private var webSearchSheet: some View {
+        SettingsSheet(title: String(localized: "Web search")) {
+            VStack(spacing: 0) {
+                SwitchRow(name: String(localized: "Search the web automatically"), isOn: $autoSearch) {
+                    HStack(spacing: 14) {
+                        IconDisc(symbol: "magnifyingglass", on: autoSearch)
+                        RowText(title: String(localized: "Search the web automatically"), detail: Self.searchProviders)
+                    }
+                }
+                Hairline()
+                fact("arrow.up", String(localized: "Only your question leaves this iPhone"))
+                Hairline()
+                fact("checkmark.shield", String(localized: "Your chats and files stay here"))
+            }
+        }
+    }
+
+    private func fact(_ symbol: String, _ title: String, detail: String? = nil) -> some View {
+        IconRow(symbol: symbol, title: title, detail: detail) { EmptyView() }
+            .accessibilityElement(children: .combine)
+    }
+
+    private var deleteSheet: some View {
+        SettingsSheet(title: String(localized: "Delete all data?")) {
+            Text("Chats, files, rules and styles. You cannot undo it.")
                 .font(QuietGPTFont.body)
-                .foregroundStyle(palette.text)
-            Spacer(minLength: 0)
-            Text(value)
-                .font(QuietGPTFont.mono)
-                .foregroundStyle(palette.text)
+                .foregroundStyle(palette.text2)
+                .fixedSize(horizontal: false, vertical: true)
+            MetalSlider(title: String(localized: "Slide to delete"), done: String(localized: "Deleted"), value: $slide, danger: true) {
+                deleteAll()
+                sheet = nil
+            }
+            Button {
+                sheet = nil
+            } label: {
+                Text("Not now")
+                    .font(QuietGPTFont.body)
+                    .foregroundStyle(palette.text2)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(PressableStyle(scale: 0.97))
+        }
+    }
+
+    private var privacySheet: some View {
+        SettingsSheet(title: String(localized: "Privacy")) {
+            VStack(spacing: 0) {
+                fact("iphone", String(localized: "Runs on this iPhone"), detail: String(localized: "QuietGPT answers on the device. No server."))
+                Hairline()
+                fact("lock", String(localized: "Encrypted storage"), detail: String(localized: "Chats are locked with your passcode."))
+                Hairline()
+                fact("person.slash", String(localized: "No account, no analytics"), detail: String(localized: "No tracking, no crash reports, no ads."))
+                Hairline()
+                IconRow(symbol: "arrow.up", title: String(localized: "Sent by QuietGPT")) {
+                    Text(NetworkMeter.format(network.total.sentBytes))
+                        .font(QuietGPTFont.mono)
+                        .foregroundStyle(palette.text)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Text("iOS does not count the bytes of Apple's writing service. To check network activity on this iPhone, go to Settings > Privacy & Security > App Privacy Report.")
+                .font(QuietGPTFont.footnote)
+                .foregroundStyle(palette.text2)
+                .fixedSize(horizontal: false, vertical: true)
+            if let url = Self.policyURL {
+                PrimaryLink(title: String(localized: "Read the policy"), url: url)
+            }
+        }
+    }
+
+    private func linkSheet(_ title: String.LocalizationValue, text: LocalizedStringKey, action: String.LocalizationValue, url: URL?) -> some View {
+        SettingsSheet(title: String(localized: title)) {
+            Text(text)
+                .font(QuietGPTFont.body)
+                .foregroundStyle(palette.text2)
+                .fixedSize(horizontal: false, vertical: true)
+            if let url {
+                PrimaryLink(title: String(localized: action), url: url)
+            }
         }
     }
 
@@ -281,41 +453,41 @@ struct PrivacyScreen: View {
         controller.deleteAll()
         StyleStore.reset()
         UserDefaults.standard.removeObject(forKey: SettingsKey.agentOnline)
+        UserDefaults.standard.removeObject(forKey: SettingsKey.lockDelay)
+        AccessSwitches.reset()
         ToolCredential.removeAll(service: "web-search")
         MCPConnection.remove()
         MCPSignIn.removeAll()
         InstalledIntegrations.shared.removeAll()
         LocalLibrary.shared.removeAll()
         Workflows.deleteAll()
-        Task { await AgentBrowser.clearData() }
+        Task {
+            await AgentBrowser.clearData()
+            measurement += 1
+        }
+        refreshAccess()
+        measurement += 1
         onDeleteAll()
     }
-}
 
-private struct SettingsLine: ViewModifier {
-    var last = false
-
-    @Environment(\.palette) private var palette
-
-    func body(content: Content) -> some View {
-        content
-            .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-            .padding(.vertical, 10)
-            .overlay(alignment: .bottom) {
-                if !last { Rectangle().fill(palette.line).frame(height: 1) }
+    private func applyDebugLaunch(_ scroll: ScrollViewProxy) {
+        #if DEBUG
+        let defaults = UserDefaults.standard
+        if let part = defaults.string(forKey: "QuietGPTSettingsScroll").flatMap(Part.init(rawValue:)) {
+            Task {
+                try? await Task.sleep(for: .milliseconds(300))
+                scroll.scrollTo(part, anchor: part == .end ? .bottom : .top)
             }
-    }
-}
-
-private struct TextLink: ViewModifier {
-    var color: Color?
-
-    @Environment(\.palette) private var palette
-
-    func body(content: Content) -> some View {
-        content
-            .font(QuietGPTFont.body)
-            .foregroundStyle(color ?? palette.text2)
-            .frame(minHeight: 44)
+        }
+        guard let name = defaults.string(forKey: "QuietGPTSettingsSheet") else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            switch name {
+            case "apps": showingApps = true
+            case "agent": showingAgent = true
+            default: sheet = Sheet(rawValue: name)
+            }
+        }
+        #endif
     }
 }

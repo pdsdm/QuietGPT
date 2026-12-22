@@ -40,6 +40,7 @@ private struct AppFlow: View {
 
     @AppStorage(SettingsKey.onboarded) private var onboarded = false
     @AppStorage(SettingsKey.lockEnabled) private var lockEnabled = true
+    @AppStorage(SettingsKey.lockDelay) private var lockDelay = LockDelay.immediately
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.modelContext) private var modelContext
@@ -48,7 +49,8 @@ private struct AppFlow: View {
 
     @State private var controller = ChatController()
     @State private var tab: AppTab = .chat
-    @State private var locked = true
+    @State private var locked = AppFlow.startsLocked
+    @State private var away = LockTimer()
     @State private var loading = true
     @State private var leaving = false
     @State private var authenticating = false
@@ -59,6 +61,13 @@ private struct AppFlow: View {
     @State private var handoff = WorkflowHandoff.shared
     private let runner = WorkflowRunner.shared
 
+    private static var startsLocked: Bool {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "QuietGPTUnlocked") { return false }
+        #endif
+        return true
+    }
+
     private var visibleTemporaryNotice: Binding<Bool> {
         Binding(
             get: { chatsAreTemporary && canShowPack && !temporaryNoticeClosed },
@@ -67,7 +76,20 @@ private struct AppFlow: View {
     }
 
     private var canShowPack: Bool {
-        onboarded && !loading && !(lockEnabled && locked)
+        onboarded && !loading && !(lockEnabled && (locked || away.isPending))
+    }
+
+    private var covered: Bool {
+        guard onboarded && lockEnabled else { return false }
+        return scenePhase == .background || away.isPending || (scenePhase != .active && !authenticating)
+    }
+
+    private func comeBack() {
+        guard away.isPending else { return }
+        let expired = away.comeBack(delay: lockDelay)
+        if expired && lockEnabled {
+            locked = true
+        }
     }
 
     private var visiblePack: Binding<OpenedPack?> {
@@ -108,7 +130,7 @@ private struct AppFlow: View {
     var body: some View {
         ZStack {
             if onboarded {
-                MainTabs(controller: controller, tab: $tab, packRevision: $packRevision)
+                MainTabs(controller: controller, tab: $tab, packRevision: $packRevision, authenticating: $authenticating)
                     .transition(AnyTransition.opacity.combined(with: .scale(scale: 1.04)))
             } else {
                 OnboardingScreen { useLock in
@@ -129,11 +151,11 @@ private struct AppFlow: View {
                 LockScreen(authenticating: $authenticating) {
                     withAnimation(Motion.soft) { locked = false }
                 }
-                .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.96)).combined(with: AnyTransition(.blurReplace)))
+                .transition(.asymmetric(insertion: .identity, removal: AnyTransition.opacity.combined(with: .scale(scale: 0.96)).combined(with: AnyTransition(.blurReplace))))
                 .zIndex(2)
             }
 
-            if scenePhase != .active && onboarded && lockEnabled && !authenticating {
+            if covered {
                 PrivacyCover()
                     .transition(.opacity)
                     .zIndex(3)
@@ -190,6 +212,9 @@ private struct AppFlow: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
+            if phase != .background {
+                comeBack()
+            }
             if phase == .active {
                 controller.attach(modelContext)
                 WorkflowSchedule.sync()
@@ -198,8 +223,12 @@ private struct AppFlow: View {
                 WorkflowSchedule.submitRefresh()
                 KeyboardDismissal.hide()
                 controller.stop()
-                if lockEnabled {
-                    locked = true
+                if lockEnabled && !locked {
+                    if lockDelay == .immediately {
+                        locked = true
+                    } else {
+                        away.leave()
+                    }
                 }
             }
         }
@@ -215,6 +244,7 @@ private struct MainTabs: View {
     var controller: ChatController
     @Binding var tab: AppTab
     @Binding var packRevision: Int
+    @Binding var authenticating: Bool
 
     @Environment(\.palette) private var palette
     @State private var compact = false
@@ -250,7 +280,10 @@ private struct MainTabs: View {
             }
             Tab("Settings", systemImage: "gearshape", value: AppTab.settings) {
                 NavigationStack {
-                    PrivacyScreen(controller: controller) {
+                    PrivacyScreen(controller: controller, authenticating: $authenticating) { question in
+                        controller.draft = question
+                        tab = .chat
+                    } onDeleteAll: {
                         packRevision += 1
                     }
                     .modifier(TabRoom())

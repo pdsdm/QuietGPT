@@ -27,6 +27,20 @@ nonisolated enum DeepCharts {
         }
     }
 
+    static func facts(in blocks: [String]) -> String {
+        blocks.compactMap { block -> String? in
+            guard let chart = ChatChart.parse(block.replacingOccurrences(of: "```chart", with: "").replacingOccurrences(of: "```", with: "")) else { return nil }
+            let step = max(1, Int((Double(chart.labels.count) / 7).rounded(.up)))
+            let places = chart.labels.indices.filter { $0 % step == 0 || $0 == chart.labels.count - 1 }
+            let lines = chart.series.map { series in
+                let values = places.map { "\(chart.labels[$0]): \(series.values[$0].formatted(.number.grouping(.never).precision(.fractionLength(0...2)).locale(Locale(identifier: "en_US_POSIX"))))" }.joined(separator: "; ")
+                let change = chart.type == .line && series.values.count > 1 ? (series.values[series.values.count - 1] > series.values[0] ? " It is higher at the end than at the start." : " It is lower at the end than at the start.") : ""
+                return "\(series.name): \(values).\(change)"
+            }
+            return ([chart.title + (chart.unit.map { " (\($0))" } ?? "")] + lines).joined(separator: "\n")
+        }.joined(separator: "\n")
+    }
+
     static func block(type: String, title: String, unit: String?, labels: [String], series: [(name: String, values: [Double])], note: String?) -> String? {
         struct Item: Encodable {
             let name: String

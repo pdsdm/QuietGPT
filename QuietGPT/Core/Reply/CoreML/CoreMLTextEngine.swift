@@ -257,6 +257,7 @@ final class CoreMLTextEngine: TextEngine {
                 do {
                     var raw = ""
                     var sampler = CoreMLSampler()
+                    sampler.penalty = DeepPrompt.penalty
                     let metrics = try core.generate(
                         conversation: conversation,
                         turns: 0,

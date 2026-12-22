@@ -89,7 +89,7 @@ struct DeepWriterTests {
 
         #expect(text.contains("reached its limit for today"))
         #expect(!text.contains("example.org"))
-        #expect(prompts.withLock { $0.contains { $0.contains("Write 3 section titles") } })
+        #expect(prompts.withLock { $0.contains { $0.contains("Write exactly 3 section titles") } })
     }
 
     @Test func aPausedPassRunsAgain() async throws {

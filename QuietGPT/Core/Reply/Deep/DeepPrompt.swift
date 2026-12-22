@@ -1,7 +1,8 @@
 import Foundation
 
 nonisolated enum DeepPrompt {
-    static let sectionTokens = 620
+    static let sectionTokens = 700
+    static let penalty: Float = 1.05
     static let openingTokens = 260
     static let outlineTokens = 160
     static let passageLimit = 3600
@@ -12,8 +13,13 @@ nonisolated enum DeepPrompt {
         Write only flowing paragraphs of three to five sentences. Never use lists, headings, tables or links.
         Explain what happens, why it happens and what it means, with the concrete names, dates and figures of the material.
         Start with the facts at once. Never mention the material, the article or yourself.
-        \(LFMPrompt.dateLine(now, calendar: calendar))
+        \(dateLine(now, calendar: calendar))
         """
+    }
+
+    private static func dateLine(_ now: Date, calendar: Calendar) -> String {
+        let line = LFMPrompt.dateLine(now, calendar: calendar)
+        return line.range(of: ". ").map { String(line[..<$0.lowerBound]) + "." } ?? line
     }
 
     static func opening(_ question: String, material: String, language: String) -> String {
@@ -29,7 +35,7 @@ nonisolated enum DeepPrompt {
         return block(material) + """
         Question: \(question)\(known)
 
-        Write \(count) section titles in \(DeepLanguage.name(language)) for a complete article that answers the question. Each title has three to seven words and covers a different part, such as the causes, how it works, the people, the figures, the effects or what comes next. No introduction and no conclusion. Write one title on each line, with a number.
+        Write exactly \(count) section titles in \(DeepLanguage.name(language)) for a complete article that answers the question. Each title has three to seven words and covers a different part, such as the causes, how it works, the effects or what comes next. No introduction and no conclusion. Write only the \(count) titles, one on each line, with a number. Write nothing after them.
         """
     }
 
@@ -39,7 +45,7 @@ nonisolated enum DeepPrompt {
         Article: \(question)
         Section to write now: \(title)\(rest)
 
-        Write this section in \(DeepLanguage.name(language)): four paragraphs, about 300 words. Give details and explain the reasons behind them.
+        Write this section in \(DeepLanguage.name(language)): four paragraphs, about 300 words. Stay on the topic of this section. Take every fact, name and figure from the material, and explain the reasons behind each one in full. End with a concrete fact, never with a summary.
         """
     }
 

@@ -38,19 +38,27 @@ nonisolated struct DeepWriter: Sendable {
         try Task.checkCancellation()
         if request.searches { report(sources, about: nil) }
         let drawn = OSAllocatedUnfairLock(initialState: [String]())
+        let facts = OSAllocatedUnfairLock<String?>(initialState: nil)
         let reading = Task { [sources] in request.searches ? await research.read(sources.prefix(4).map(\.url)) : [] }
         defer { reading.cancel() }
         let charts = Task { [sources] in
+            defer { facts.withLock { $0 = $0 ?? "" } }
             guard request.searches else { return }
             let pages = await reading.value
             guard !Task.isCancelled else { return }
             let blocks = await research.charts(request.question, request.language, pages + sources)
             drawn.withLock { $0 = blocks }
+            facts.withLock { $0 = DeepCharts.facts(in: blocks) }
             if !blocks.isEmpty { onStep(ToolActivity(tool: "chart", summary: String(localized: "Added \(blocks.count) charts"), ok: true)) }
         }
         defer { charts.cancel() }
 
-        let first = DeepText.passages(for: request.question, question: request.question, in: sources, used: [], limit: DeepPrompt.passageLimit)
+        for _ in 0..<40 where facts.withLock({ $0 == nil }) { try await Task.sleep(for: .milliseconds(100)) }
+        func withFacts(_ text: String) -> String {
+            [facts.withLock { $0 } ?? "", text].filter { !$0.isEmpty }.joined(separator: "\n\n")
+        }
+        var first = DeepText.passages(for: request.question, question: request.question, in: sources, used: [], limit: DeepPrompt.passageLimit)
+        first.text = withFacts(first.text)
         if let opening = try await write(DeepPrompt.opening(request.question, material: first.text, language: request.language), tokens: DeepPrompt.openingTokens, minimum: 15, material: first.text, title: "", request: request, draft: &draft, yield: yield) {
             draft.parts.append(opening)
             draft.cite(first.urls)
@@ -77,7 +85,8 @@ nonisolated struct DeepWriter: Sendable {
             if index + 1 < titles.count { next = search(for: index + 1) }
             let known = Set(sources.map(\.url))
             let pool = fresh + sources
-            let found = DeepText.passages(for: title, question: request.question, in: pool, used: draft.used, limit: DeepPrompt.passageLimit)
+            var found = DeepText.passages(for: title, question: request.question, in: pool, used: draft.used, limit: DeepPrompt.passageLimit)
+            found.text = withFacts(found.text)
             sources += fresh.filter { !known.contains($0.url) }
             let others = titles.enumerated().filter { $0.offset != index }.map(\.element)
             let prompt = DeepPrompt.section(title, question: request.question, others: others, material: found.text, language: request.language)

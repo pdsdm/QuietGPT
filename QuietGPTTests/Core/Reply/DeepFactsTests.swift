@@ -65,6 +65,15 @@ struct DeepFactsTests {
         #expect(source?.text.contains("2050") == false)
     }
 
+    @Test func aChartGivesItsFactsToTheText() {
+        let block = DeepCharts.block(type: "line", title: "Población de España", unit: nil, labels: ["1960", "1990", "2025"], series: [("España", [30_455_000, 38_867_322, 49_359_198])], note: nil)
+        let facts = DeepCharts.facts(in: [block ?? ""])
+        #expect(facts.contains("1960: 30455000"))
+        #expect(facts.contains("2025: 49359198"))
+        #expect(facts.contains("higher at the end"))
+        #expect(SourceCheck(sources: facts, question: "").supports("La población llegó a 49,4 millones en 2025."))
+    }
+
     @Test func thinMaterialAsksForAShortText() {
         #expect(DeepPrompt.storySize(Self.crash).words.contains("one short paragraph"))
         #expect(DeepPrompt.storySize(String(repeating: "a", count: 3000)).words.contains("four paragraphs"))

@@ -113,6 +113,7 @@ func runConversations(_ mode: String) async throws {
     let output = option("output") ?? "out"
     let only = option("only").map { Set($0.split(separator: ",").map(String.init)) }
     var settings = PassSettings()
+    if mode != "deep" { settings.penalty = 1.1 }
     if let value = option("temperature").flatMap(Float.init) { settings.temperature = value }
     if let value = option("penalty").flatMap(Float.init) { settings.penalty = value }
     if let value = option("window").flatMap(Int.init) { settings.penaltyWindow = value }

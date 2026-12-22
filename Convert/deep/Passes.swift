@@ -2,7 +2,7 @@ import Foundation
 
 nonisolated struct PassSettings: Codable, Sendable {
     var temperature: Float = 0.1
-    var penalty: Float = 1.1
+    var penalty: Float = 1.05
     var penaltyWindow = 64
     var seed: UInt64 = 7
 }

@@ -5622,13 +5622,35 @@
         }
       }
     },
-    "Only your question leaves this iPhone" : {
+    "%lld sources: %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solo tu pregunta sale de este iPhone"
+            "value" : "%lld fuentes: %@"
+          }
+        }
+      }
+    },
+    "Read %lld sources" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld fuentes leídas"
+          }
+        }
+      }
+    },
+    "Only your questions and their topics leave this iPhone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo tus preguntas y sus temas salen de este iPhone"
           }
         }
       }

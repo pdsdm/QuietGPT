@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@: %@ in %@, %@ in %@. Lowest %@, highest %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@ en %3$@, %4$@ en %5$@. Mínimo %6$@, máximo %7$@."
+          }
+        }
+      }
+    },
     "%lld min, rings at %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -195,6 +206,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De %@"
+          }
+        }
+      }
+    },
+    "Label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etiqueta"
           }
         }
       }

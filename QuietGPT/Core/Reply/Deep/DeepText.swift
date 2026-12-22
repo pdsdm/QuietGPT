@@ -19,7 +19,7 @@ nonisolated enum DeepText {
     }
 
     static func sources(in text: String, limit: Int = 6000) -> [DeepSource] {
-        text.components(separatedBy: "\n---\n").compactMap { entry in
+        entries(in: text).compactMap { entry in
             let lines = entry.components(separatedBy: "\n")
             func value(_ key: String) -> String? {
                 lines.first { $0.hasPrefix(key + ": ") }.map { String($0.dropFirst(key.count + 2)).trimmingCharacters(in: .whitespaces) }
@@ -27,11 +27,18 @@ nonisolated enum DeepText {
             guard let link = value("URL"), let url = URL(string: link), url.scheme == "https", url.host() != nil, url.user == nil else { return nil }
             let heading = lines.first { $0.hasPrefix("# ") }.map { String($0.dropFirst(2)) }
             let title = cleanTitle(value("Title").flatMap { $0 == "N/A" ? nil : $0 } ?? heading ?? "")
-            let start = lines.lastIndex { line in ["URL: ", "Published: ", "Author: ", "Highlights:", "Title: "].contains { line.hasPrefix($0) } } ?? 0
-            let body = body(lines.dropFirst(start + 1), title: title)
+            let start = lines.firstIndex { line in !["# ", "URL: ", "Published: ", "Author: ", "Highlights:", "Title: "].contains { line.hasPrefix($0) } } ?? lines.count
+            let body = body(lines.dropFirst(start), title: title)
             guard !title.isEmpty, body.count >= 120 else { return nil }
             return DeepSource(title: title, url: url, date: value("Published").flatMap(date), text: String(body.prefix(limit)))
         }
+    }
+
+    private static let entryStart = try? NSRegularExpression(pattern: #"^(?:Title: |# ).*\nURL: \S"#, options: .anchorsMatchLines)
+
+    private static func entries(in text: String) -> [String] {
+        let starts = (entryStart?.matches(in: text, range: NSRange(text.startIndex..., in: text)) ?? []).compactMap { Range($0.range, in: text)?.lowerBound }
+        return zip(starts, starts.dropFirst() + [text.endIndex]).map { String(text[$0..<$1]) }
     }
 
     static func date(_ text: String) -> Date? {
@@ -41,12 +48,14 @@ nonisolated enum DeepText {
     }
 
     static func cleanTitle(_ title: String) -> String {
-        let first = title.components(separatedBy: " | ").first ?? title
+        let parts = title.components(separatedBy: " | ")
+        let name = parts.first ?? title
+        let first = words(name) < 2 ? parts.dropFirst().first { words($0) >= 4 } ?? name : name
         let cut = first.replacingOccurrences(of: #"\s+[-–—]\s+[^-–—]{2,32}$"#, with: "", options: .regularExpression)
         return (cut.split(separator: " ").count >= 4 ? cut : first).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private static let noise = #"(?i)\b(cookies?|newsletter|suscr[ií]b|subscribe|sign up|log ?in|inicia sesi[oó]n|advertisement|publicidad|all rights reserved|derechos reservados|read more|leer m[aá]s|click here|follow us|s[ií]guenos|share this|compartir en|javascript|your browser|privacy policy|getty images|whatsapp|download the app|©)"#
+    private static let noise = #"(?i)\b(cookies?|newsletter|suscr[ií]b|subscribe|sign up|log ?in|inicia sesi[oó]n|advertisement|publicidad|all rights reserved|derechos reservados|read more|leer m[aá]s|click here|follow us|s[ií]guenos|share this|compartir en|javascript|your browser|privacy policy|getty images|whatsapp|download the app|©)|\bweb_fetch_exa\b|^Error fetching "#
 
     private static func body(_ lines: ArraySlice<String>, title: String) -> String {
         var seen: Set<String> = []
@@ -54,6 +63,7 @@ nonisolated enum DeepText {
             var text = line.replacingOccurrences(of: #"!\[[^\]]*\]\([^)]*\)"#, with: "", options: .regularExpression)
                 .replacingOccurrences(of: #"\[([^\]]*)\]\([^)]*\)"#, with: "$1", options: .regularExpression)
                 .replacingOccurrences(of: #"https?://\S+"#, with: "", options: .regularExpression)
+                .replacingOccurrences(of: #"[<‹]/?[a-zA-Z][^<>‹›]*[>›]"#, with: "", options: .regularExpression)
                 .replacingOccurrences(of: #"\[\d+\]|[*_`]+"#, with: "", options: .regularExpression)
                 .replacingOccurrences(of: #"^[\s>#•|-]+"#, with: "", options: .regularExpression)
             text = text.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)

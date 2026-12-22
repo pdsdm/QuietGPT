@@ -20,9 +20,9 @@ final class WorkflowRunner {
     private var task: Task<Void, Never>?
     private var deliver: ((Workflow, String) -> Void)?
 
-    init(store: WorkflowStore = .shared, producer: WorkflowProducer = WorkflowProducer()) {
-        self.store = store
-        self.producer = producer
+    init(store: WorkflowStore? = nil, producer: WorkflowProducer? = nil) {
+        self.store = store ?? .shared
+        self.producer = producer ?? WorkflowProducer()
     }
 
     func start(_ request: WorkflowHandoff.Request, deliver: @escaping (Workflow, String) -> Void) {

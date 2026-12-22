@@ -30,12 +30,12 @@ struct WorkflowTests {
         WorkflowStore(folder: .temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory))
     }
 
-    private static let feed: @Sendable (URLRequest) async throws -> (Data, URLResponse) = { request in
+    nonisolated private static let feed: @Sendable (URLRequest) async throws -> (Data, URLResponse) = { request in
         let items = (1...12).map { "<item><title>Item \($0)</title><link>https://news.test/\(request.url!.absoluteString.count)-\($0)</link><pubDate>Mon, 21 Dec 2026 08:00:00 GMT</pubDate></item>" }
         return (Data("<rss><channel>\(items.joined())</channel></rss>".utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
     }
 
-    private static let offline: @Sendable (URLRequest) async throws -> (Data, URLResponse) = { _ in
+    nonisolated private static let offline: @Sendable (URLRequest) async throws -> (Data, URLResponse) = { _ in
         throw URLError(.notConnectedToInternet)
     }
 

@@ -68,13 +68,15 @@ enum WorkflowSchedule {
         return run.timeIntervalSince(now) <= WorkflowResult.freshFor
     }
 
-    static func sync(_ store: WorkflowStore = .shared, alerts: any WorkflowAlerts = SystemAlerts()) {
+    static func sync(_ store: WorkflowStore? = nil, alerts: any WorkflowAlerts = SystemAlerts()) {
+        let store = store ?? .shared
         store.load()
         alerts.replace(with: requests(for: store.workflows))
         submitRefresh(store)
     }
 
-    static func submitRefresh(_ store: WorkflowStore = .shared) {
+    static func submitRefresh(_ store: WorkflowStore? = nil) {
+        let store = store ?? .shared
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: taskIdentifier)
         guard let date = refreshDate(for: store.workflows, results: store.result, now: .now, calendar: .current) else { return }
         let request = BGAppRefreshTaskRequest(identifier: taskIdentifier)
@@ -82,7 +84,9 @@ enum WorkflowSchedule {
         try? BGTaskScheduler.shared.submit(request)
     }
 
-    static func refresh(_ store: WorkflowStore = .shared, producer: WorkflowProducer = WorkflowProducer()) async {
+    static func refresh(_ store: WorkflowStore? = nil, producer: WorkflowProducer? = nil) async {
+        let store = store ?? .shared
+        let producer = producer ?? WorkflowProducer()
         store.load()
         for workflow in store.workflows where isDue(workflow, now: producer.now(), calendar: producer.calendar) {
             if let saved = store.result(for: workflow.id), saved.isFresh(now: producer.now(), calendar: producer.calendar) { continue }

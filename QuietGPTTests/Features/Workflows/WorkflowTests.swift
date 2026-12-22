@@ -149,9 +149,9 @@ struct WorkflowTests {
 
     @Test func newsHasTheChosenNumberOfItemsAndTheirSources() async throws {
         let text = try await Self.producer().result(for: Workflow(topic: "", count: 10)).text
-        #expect(text.components(separatedBy: "**Item").count - 1 == 10)
-        #expect(text.contains("### Sources"))
-        #expect(text.components(separatedBy: "- [news.test](https://news.test/").count - 1 == 10)
+        #expect(text.components(separatedBy: "**[Item").count - 1 == 10)
+        #expect(text.components(separatedBy: "](https://news.test/").count - 1 == 10)
+        #expect(!text.contains("### Sources"))
     }
 
     @Test func newsWithoutNetworkFails() async {

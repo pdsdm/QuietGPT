@@ -128,9 +128,9 @@ nonisolated struct NewsFeedTool: AssistantTool {
             let date = headline.date.map(formatter.string(from:)) ?? ""
             let publisher = host.replacingOccurrences(of: "www.", with: "")
             let title = ToolHTTP.untrustedText(headline.title, limit: 200)
-            let detail = ToolHTTP.untrustedText(headline.detail, limit: 300)
+            let detail = ToolHTTP.untrustedText(Self.shortened(headline.detail, limit: 200), limit: 300)
             text += "\n\n\(title) (\(publisher), \(date))\n\(detail)"
-            items.append("**\(Self.plain(title))**\n\(publisher) · \(date)" + (detail.isEmpty ? "" : "\n\n\(Self.plain(detail))"))
+            items.append("**[\(Self.plain(title))](\(CoreMLTextEngine.linkDestination(link)))**\n\(publisher) · \(date)" + (detail.isEmpty ? "" : "\n\n\(Self.plain(detail))"))
             urls.append(link)
         }
         let phrases = Self.phrases[language] ?? Self.phrases["en"] ?? ["", "", ""]
@@ -149,6 +149,16 @@ nonisolated struct NewsFeedTool: AssistantTool {
     private static func unique(_ headlines: [Headline]) -> [Headline] {
         var links: Set<String> = []
         return headlines.filter { links.insert($0.link).inserted }
+    }
+
+    static func shortened(_ text: String, limit: Int) -> String {
+        guard text.count > limit else { return text }
+        let start = text.prefix(limit)
+        if let end = start.lastIndex(where: { ".!?".contains($0) }), start.distance(from: start.startIndex, to: end) >= limit / 2 {
+            return String(start[...end])
+        }
+        let words = start.lastIndex(where: \.isWhitespace).map { start[..<$0] } ?? start
+        return words.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ",;:"))) + "…"
     }
 
     static func plain(_ text: String) -> String {

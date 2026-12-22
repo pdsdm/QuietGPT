@@ -130,7 +130,9 @@ struct WebSearchToolTests {
         }
         #expect(await topic().sources.map(\.absoluteString) == ["https://news.test/ia"])
         #expect(await general().sources.count == 2)
-        #expect(await topic().answer?.contains("**La IA llega a las escuelas**\nnews.test") == true)
+        let answer = await topic().answer ?? ""
+        #expect(answer.contains("**[La IA llega a las escuelas](https://news.test/ia)**\nnews.test"))
+        #expect(CoreMLTextEngine.answerWithSources(answer, sources: await topic().sources) == answer)
         guard case .proposal(_, let missing) = await tool.step(["query": "Qué noticias hay hoy sobre ajedrez"], context: context) else { return }
         let result = await missing()
         #expect(!result.ok)
@@ -169,6 +171,12 @@ struct WebSearchToolTests {
     @Test func newsRemovesTheReadMoreLink() {
         let xml = "<rss><channel><item><title>A</title><description><![CDATA[Un acuerdo cerrado&nbsp;<a href='x'>Leer</a>]]></description></item><item><title>B</title><description>Tiempo de Leer más</description></item></channel></rss>"
         #expect(NewsFeedTool.parse(Data(xml.utf8)).map(\.detail) == ["Un acuerdo cerrado", "Tiempo de Leer más"])
+    }
+
+    @Test func newsSummariesEndAtAWholeWord() {
+        #expect(NewsFeedTool.shortened("Texto corto", limit: 20) == "Texto corto")
+        #expect(NewsFeedTool.shortened("Una frase, con ecuaciones largas", limit: 20) == "Una frase, con…")
+        #expect(NewsFeedTool.shortened("Primera frase aquí. Segunda parte", limit: 24) == "Primera frase aquí.")
     }
 
     @Test func newsUsesTheFeedsOfTheSection() {

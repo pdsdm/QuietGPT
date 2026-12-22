@@ -388,14 +388,16 @@ final class CoreMLTextEngine: TextEngine {
         return answer + "\n\n" + chart
     }
 
+    nonisolated static func linkDestination(_ url: URL) -> String {
+        url.absoluteString.replacingOccurrences(of: "(", with: "%28").replacingOccurrences(of: ")", with: "%29")
+    }
+
     static func answerWithSources(_ answer: String, sources: [URL]) -> String {
-        guard !sources.isEmpty else { return answer }
-        let links = sources.map { url in
-            let destination = url.absoluteString
-                .replacingOccurrences(of: "(", with: "%28")
-                .replacingOccurrences(of: ")", with: "%29")
-            return "- [\(url.host() ?? destination)](\(destination))"
+        let links = sources.compactMap { url -> String? in
+            let destination = linkDestination(url)
+            return answer.contains("](\(destination))") ? nil : "- [\(url.host() ?? destination)](\(destination))"
         }
+        guard !links.isEmpty else { return answer }
         return [answer, "### \(String(localized: "Sources"))", links.joined(separator: "\n")]
             .filter { !$0.isEmpty }.joined(separator: "\n\n")
     }

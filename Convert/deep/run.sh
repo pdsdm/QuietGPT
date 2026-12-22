@@ -31,14 +31,14 @@ flags=(-O -swift-version 5 -default-isolation MainActor
   -enable-upcoming-feature InferSendableFromCaptures
   -enable-upcoming-feature NonisolatedNonsendingByDefault)
 if grep -qs "struct DeepWriter" "$core"/Reply/Deep/*.swift; then flags+=(-D DEEP); fi
-if grep -Eqs "static (let|var|func) live\b" "$core"/Reply/Deep/*.swift; then flags+=(-D DEEP_LIVE); fi
+if grep -qs "MCPConnector" "$core"/Reply/Deep/*.swift; then flags+=(-D DEEP_LIVE); fi
 stamp="$(cat "${sources[@]}" "$here/stubs/UIKit.swift" "$0" | shasum | cut -c1-12)"
-if [[ ! -x "$build/deep-$stamp" ]]; then
-  rm -f "$build"/deep-*(N)
+if [[ ! -x "$build/deep" || "$(cat "$build/stamp" 2>/dev/null)" != "$stamp" ]]; then
   xcrun swiftc -O -swift-version 5 -parse-as-library -emit-library -static -emit-module -module-name UIKit \
     "$here/stubs/UIKit.swift" -emit-module-path "$build/UIKit.swiftmodule" -o "$build/libUIKit.a"
   xcrun swiftc "${flags[@]}" -suppress-warnings -module-name DeepBench -I "$build" -I "$build/llama" -Xcc -I/opt/homebrew/include \
-    -L "$build" -lUIKit -L "$prefix/lib" -Xlinker -rpath -Xlinker "$prefix/lib" "${sources[@]}" -o "$build/deep-$stamp"
+    -L "$build" -lUIKit -L "$prefix/lib" -Xlinker -rpath -Xlinker "$prefix/lib" "${sources[@]}" -o "$build/deep"
+  print "$stamp" > "$build/stamp"
 fi
 manifest="$(shasum -a 256 "$bundle/manifest.json" | cut -c1-12)"
 weights="$home/Library/Application Support/Weights"
@@ -46,4 +46,4 @@ name="$(basename "$bundle")"
 ln -sfn "$bundle" "$weights/$name"
 [[ "$name" == lfm3-lut8-dyn-app ]] || ln -sfn "$bundle" "$weights/lfm3-lut8-dyn-app"
 ln -sfn "$compiled" "$weights/lfm3-lut8-dyn-app-compiled-$manifest"
-CFFIXED_USER_HOME="$home" exec "$build/deep-$stamp" "$@" -AppleLanguages '("en-US","es-ES","ca-ES")'
+CFFIXED_USER_HOME="$home" exec "$build/deep" "$@" -AppleLanguages '("en-US","es-ES","ca-ES")'

@@ -36,11 +36,12 @@ nonisolated final class PassRunner: @unchecked Sendable {
 
     var usage: PassUsage { lock.withLock { used } }
 
-    func run(system: String, prompt: String, maxTokens: Int, settings: PassSettings, yield: @escaping @Sendable (String) -> Void = { _ in }) async throws -> (text: String, metrics: EngineMetrics) {
+    func run(system: String, prompt: String, maxTokens: Int, settings: PassSettings, stopsLoops: Bool = false, yield: @escaping @Sendable (String) -> Void = { _ in }) async throws -> (text: String, metrics: EngineMetrics) {
         try await withCheckedThrowingContinuation { continuation in
             core.queue.async { [self] in
                 do {
                     var raw = ""
+                    var looped = false
                     var sampler = CoreMLSampler(seed: settings.seed)
                     sampler.temperature = settings.temperature
                     sampler.penalty = settings.penalty
@@ -54,9 +55,10 @@ nonisolated final class PassRunner: @unchecked Sendable {
                         maxTokens: maxTokens,
                         contextLimit: 4096,
                         sampler: &sampler,
-                        isCancelled: { false }
+                        isCancelled: { looped }
                     ) { text in
                         raw = text
+                        if stopsLoops, text.count % 5 == 0, DeepText.loops(text) { looped = true }
                         yield(text)
                     }
                     lock.withLock { used.add(metrics) }

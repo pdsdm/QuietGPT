@@ -1,4 +1,5 @@
 import Foundation
+import llama
 import OSLog
 
 struct Row: Encodable {
@@ -115,7 +116,7 @@ func runConversations(_ mode: String) async throws {
     if let value = option("temperature").flatMap(Float.init) { settings.temperature = value }
     if let value = option("penalty").flatMap(Float.init) { settings.penalty = value }
     if let value = option("window").flatMap(Int.init) { settings.penaltyWindow = value }
-    if mode == "deep", !DeepBench.available { say("DeepWriter is missing: deep turns are marked as failed") }
+    if mode == "deep", !DeepBench.available { say("DeepWriter is missing: long turns fail") }
     try FileManager.default.createDirectory(atPath: output, withIntermediateDirectories: true)
     let results = output + "/results.jsonl"
     try? FileManager.default.removeItem(atPath: results)
@@ -194,6 +195,28 @@ func runSources() async throws {
     say("\(sources.count) sources, \(found.text.count) characters, \(found.urls.map { $0.host() ?? "" }.joined(separator: " "))")
 }
 
+func showPrompts() throws {
+    guard let input = option("input"), let output = option("output") else { return say("prompts needs --input and --output") }
+    struct Section: Decodable {
+        var id: String
+        var question: String
+        var title: String
+        var others: [String]
+        var language: String
+        var material: String
+    }
+    for item in try lines(input, as: Section.self) {
+        let system = DeepPrompt.system(language: item.language, now: .now, calendar: .current)
+        let section = DeepPrompt.section(item.title, question: item.question, others: item.others, material: item.material, language: item.language)
+        let outline = DeepPrompt.outline(item.question, material: String(item.material.prefix(2600)), language: item.language, count: 5, avoiding: [])
+        let opening = DeepPrompt.opening(item.question, material: item.material, language: item.language)
+        try append(Trial(id: "app-section|" + item.id, system: system, prompt: section, maxTokens: DeepPrompt.sectionTokens), to: output)
+        try append(Trial(id: "app-outline|" + item.id, system: system, prompt: outline, maxTokens: DeepPrompt.outlineTokens), to: output)
+        try append(Trial(id: "app-opening|" + item.id, system: system, prompt: opening, maxTokens: DeepPrompt.openingTokens), to: output)
+    }
+}
+
+llama_log_set({ _, _, _ in }, nil)
 setvbuf(stdout, nil, _IOLBF, 0)
 do {
     switch CommandLine.arguments.dropFirst().first {
@@ -201,7 +224,8 @@ do {
     case "deep": try await runConversations("deep")
     case "trial": try await runTrials()
     case "sources": try await runSources()
-    default: say("usage: run.sh baseline|deep|trial|sources --input FILE --output PATH")
+    case "prompts": try showPrompts()
+    default: say("usage: run.sh baseline|deep|trial|sources|prompts --input FILE --output PATH")
     }
 } catch {
     say("error: \(error)")

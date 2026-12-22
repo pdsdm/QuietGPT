@@ -15,7 +15,7 @@ enum DeepBench {
             now: now,
             calendar: .current,
             pass: { pass, yield in
-                try await runner.run(system: pass.system, prompt: pass.prompt, maxTokens: pass.maxTokens, settings: settings, yield: yield).text
+                try await runner.run(system: pass.system, prompt: pass.prompt, maxTokens: pass.maxTokens, settings: settings, stopsLoops: true, yield: yield).text
             },
             onStep: { log.add($0) }
         )
@@ -28,7 +28,7 @@ enum DeepBench {
 
     static func research() -> DeepResearch {
         #if DEEP_LIVE
-        DeepResearch.live
+        DeepResearch.live()
         #else
         DeepResearch(
             search: { query, objective in

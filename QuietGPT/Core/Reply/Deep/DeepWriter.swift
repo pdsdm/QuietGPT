@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 nonisolated struct DeepWriter: Sendable {
     typealias Pass = @Sendable (DeepPass, @escaping @Sendable (String) -> Void) async throws -> String
@@ -34,7 +35,13 @@ nonisolated struct DeepWriter: Sendable {
         var sources = request.searches ? await research.search(request.question, "Pages that explain this in depth, with causes, figures, dates and names. Prefer encyclopedias, official sources and quality press.") : []
         try Task.checkCancellation()
         if request.searches { report(sources, about: nil) }
-        let charts = Task { [sources] in request.searches ? await research.charts(request.question, request.language, sources) : [] }
+        let drawn = OSAllocatedUnfairLock(initialState: [String]())
+        let charts = Task { [sources] in
+            guard request.searches else { return }
+            let blocks = await research.charts(request.question, request.language, sources)
+            drawn.withLock { $0 = blocks }
+            if !blocks.isEmpty { onStep(ToolActivity(tool: "chart", summary: String(localized: "Added \(blocks.count) charts"), ok: true)) }
+        }
         defer { charts.cancel() }
 
         let first = DeepText.passages(for: request.question, question: request.question, in: sources, used: [], limit: DeepPrompt.passageLimit)
@@ -43,8 +50,7 @@ nonisolated struct DeepWriter: Sendable {
             draft.cite(first.urls)
             yield(draft.text)
         }
-        var pictures = await charts.value
-        place(&pictures, in: &draft, yield: yield)
+        place(drawn, in: &draft, yield: yield)
 
         let count = request.extended ? 7 : sources.isEmpty ? 4 : 5
         let titles = try await outline(request, sources: sources, count: count)
@@ -69,10 +75,11 @@ nonisolated struct DeepWriter: Sendable {
             draft.parts += ["## \(title)", body]
             draft.used.formUnion(found.keys)
             draft.cite(found.urls)
-            if index % 2 == 0 { place(&pictures, in: &draft, yield: yield) }
+            place(drawn, in: &draft, yield: yield)
             yield(draft.text)
         }
-        while !pictures.isEmpty { place(&pictures, in: &draft, yield: yield) }
+        await charts.value
+        while place(drawn, in: &draft, yield: yield) {}
         guard !draft.parts.isEmpty else { throw TextEngineError.failed }
         if sources.isEmpty { draft.parts.append("*\(DeepLanguage.offline(request.language))*") }
         return finished(draft, titles: Dictionary(sources.map { ($0.url, $0.title) }, uniquingKeysWith: { first, _ in first }), language: request.language)
@@ -215,10 +222,12 @@ nonisolated struct DeepWriter: Sendable {
         onStep(ToolActivity(tool: "web_search", summary: summary, ok: true))
     }
 
-    private func place(_ pictures: inout [String], in draft: inout Draft, yield: @Sendable (String) -> Void) {
-        guard !pictures.isEmpty else { return }
-        draft.parts.append(pictures.removeFirst())
+    @discardableResult
+    private func place(_ drawn: OSAllocatedUnfairLock<[String]>, in draft: inout Draft, yield: @Sendable (String) -> Void) -> Bool {
+        guard let picture = drawn.withLock({ $0.isEmpty ? nil : $0.removeFirst() }) else { return false }
+        draft.parts.append(picture)
         yield(draft.text)
+        return true
     }
 
     private func finished(_ draft: Draft, titles: [URL: String], language: String) -> String {

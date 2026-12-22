@@ -9,7 +9,7 @@ nonisolated extension DeepResearch {
         calendar: Calendar = .current,
         limitPause: Duration = .milliseconds(1200),
         idle: Duration = .seconds(15),
-        charts: @escaping Charts = { _, _, _ in [] },
+        charts: @escaping Charts = { await DeepCharts.charts(for: $0, language: $1, sources: $2) },
         fetch: @escaping Fetch = { try await ToolHTTP.load($0) }
     ) -> DeepResearch {
         let web = DeepWeb(connection: connection, limitPause: limitPause, idle: idle, fetch: fetch)

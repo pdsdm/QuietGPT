@@ -5666,6 +5666,28 @@
         }
       }
     },
+    "Added %lld charts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld gráficos añadidos"
+          }
+        }
+      }
+    },
+    "Chart" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gráfico"
+          }
+        }
+      }
+    },
     "Only your questions and their topics leave this iPhone" : {
       "extractionState" : "manual",
       "localizations" : {

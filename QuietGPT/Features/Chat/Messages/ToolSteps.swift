@@ -30,6 +30,7 @@ struct ToolSteps: View {
         case "web_search", "mcp_web_search_exa", "mcp_web_search": "globe"
         case "wikipedia_search": "book"
         case "news_headlines": "newspaper"
+        case "chart": "chart.xyaxis.line"
         default: "wrench.adjustable"
         }
     }
@@ -56,6 +57,7 @@ struct ToolSteps: View {
         case "web_search", "mcp_web_search_exa", "mcp_web_search": "Web search"
         case "wikipedia_search": "Wikipedia"
         case "news_headlines": "News"
+        case "chart": "Chart"
         default: "Step"
         }
     }

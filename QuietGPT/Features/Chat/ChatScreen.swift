@@ -49,6 +49,9 @@ struct ChatScreen: View {
         .animation(Motion.soft, value: controller.isResponding)
         .animation(Motion.soft, value: monitorShown)
         .animation(Motion.soft, value: controller.proposals.map(\.id))
+        .onChange(of: controller.isResponding, initial: true) { _, responding in
+            UIApplication.shared.isIdleTimerDisabled = responding
+        }
         .onChange(of: controller.proposals.isEmpty) { _, empty in
             if !empty { KeyboardDismissal.hide() }
         }

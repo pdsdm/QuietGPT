@@ -6,6 +6,11 @@
 	<string>$(QUIETGPT_APP_GROUP)</string>
 	<key>QuietGPTPrivacyPolicyURL</key>
 	<string>https://github.com/pdsdm/QuietGPT/blob/main/PRIVACY.md</string>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
 	<key>NSAlarmKitUsageDescription</key>
 	<string>QuietGPT sets alarms and timers when you ask in a chat and tap Allow.</string>
 	<key>LSSupportsOpeningDocumentsInPlace</key>

@@ -1,6 +1,7 @@
 import SwiftUI
 
 enum QuietGPTFont {
+    static let display = BrandFont.font(size: 42)
     static let largeTitle = BrandFont.font(.largeTitle)
     static let title = BrandFont.font(.title2)
     static let lead = BrandFont.font(.title3)

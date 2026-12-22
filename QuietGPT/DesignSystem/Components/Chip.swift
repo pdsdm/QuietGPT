@@ -17,6 +17,6 @@ struct Chip: View {
         .foregroundStyle(palette.text)
         .padding(.horizontal, 12)
         .frame(height: 32)
-        .background(palette.raised, in: .capsule)
+        .background(palette.surface, in: .capsule)
     }
 }

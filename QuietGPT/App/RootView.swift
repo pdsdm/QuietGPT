@@ -155,11 +155,9 @@ private struct AppFlow: View {
         guard let request = handoff.take(unlocked: canShowPack) else { return }
         KeyboardDismissal.hide()
         controller.attach(modelContext)
-        runner.start(request, ask: { workflow in
-            controller.start(workflow.request, titled: workflow.name)
-        }, deliver: { workflow, text in
+        runner.start(request) { workflow, text in
             controller.show(workflow.request, answer: text, titled: workflow.name)
-        })
+        }
         tab = .chat
     }
 

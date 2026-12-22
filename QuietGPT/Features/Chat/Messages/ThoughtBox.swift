@@ -34,7 +34,6 @@ struct ThoughtBox: View {
 
             if expanded {
                 thoughtText(text)
-                    .textSelection(.enabled)
                     .transition(.opacity)
             } else if isLive, !text.isEmpty {
                 thoughtText(text)
@@ -51,9 +50,7 @@ struct ThoughtBox: View {
     }
 
     private func thoughtText(_ text: String) -> some View {
-        Text(text)
-            .font(QuietGPTFont.subheadline)
-            .foregroundStyle(palette.text2)
+        ProseText(string: AttributedString(text), role: .note, color: palette.text2)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, 27)
     }

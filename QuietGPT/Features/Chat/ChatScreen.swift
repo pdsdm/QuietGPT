@@ -275,8 +275,8 @@ struct ChatScreen: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 16)
-            .animation(Motion.soft, value: controller.conversation?.messages.count)
-            .animation(Motion.soft, value: controller.isResponding)
+            .animation(controller.isResponding ? Motion.soft : nil, value: controller.conversation?.messages.count)
+            .animation(controller.isResponding ? Motion.soft : nil, value: controller.isResponding)
         }
         .defaultScrollAnchor(.bottom, for: .sizeChanges)
         .defaultScrollAnchor(.bottom, for: .initialOffset)

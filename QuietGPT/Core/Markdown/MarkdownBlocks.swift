@@ -24,6 +24,10 @@ nonisolated struct MarkdownBlock: Identifiable, Equatable {
         default: true
         }
     }
+
+    var isByline: Bool {
+        kind == .paragraph && text.count < 140 && text.contains(" · ") && text.wholeMatch(of: /\*[^*\n]+\*?/) != nil
+    }
 }
 
 nonisolated enum MarkdownBlocks {

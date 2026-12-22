@@ -48,23 +48,16 @@ struct StreamingMessage: View {
         }
     }
 
-    private static func font(for block: MarkdownBlock) -> Font {
-        if block.isCode { return QuietGPTFont.mono }
-        if case .heading(let level) = block.kind { return MarkdownBlockView.headingFont(level) }
-        return QuietGPTFont.body
-    }
-
     @ViewBuilder
     private var content: some View {
         let blocks = MarkdownBlocks.parse(text, streaming: true)
         VStack(alignment: .leading, spacing: 14) {
             ForEach(blocks) { block in
-                if block.id >= blocks.count - 2, block.streamsAsText {
+                if block.id >= blocks.count - 2, block.streamsAsText, !block.isByline {
                     StreamingText(
                         source: block.text,
-                        isCode: block.isCode,
                         isLast: block.id == blocks.last?.id,
-                        font: Self.font(for: block),
+                        role: block.role,
                         color: palette.text
                     )
                     .modifier(BlockChrome(kind: block.kind))
@@ -103,9 +96,7 @@ struct MarkdownBlockView: View {
         case .code(let language):
             CodeBlock(code: block.text, language: language)
         case .heading(let level):
-            styled(block.text)
-                .font(Self.headingFont(level))
-                .foregroundStyle(palette.text)
+            ProseText(string: .inlineMarkdown(block.text), role: block.role, color: palette.text)
                 .padding(.top, level <= 2 ? 4 : 0)
         case .rule:
             Rectangle()
@@ -114,24 +105,13 @@ struct MarkdownBlockView: View {
                 .padding(.vertical, 4)
         case .table:
             MarkdownTable(text: block.text)
+        case .paragraph where block.isByline:
+            ProseText(string: AttributedString(block.text.trimmingCharacters(in: ["*"])), role: .note, color: palette.text2)
+                .padding(.top, -8)
         case .bullet, .numbered, .paragraph, .quote:
-            styled(block.text)
-                .font(QuietGPTFont.body)
-                .foregroundStyle(palette.text)
+            ProseText(string: .inlineMarkdown(block.text), color: palette.text)
                 .modifier(BlockChrome(kind: block.kind))
         }
-    }
-
-    static func headingFont(_ level: Int) -> Font {
-        switch level {
-        case 1: QuietGPTFont.title
-        case 2: QuietGPTFont.lead
-        default: QuietGPTFont.headline
-        }
-    }
-
-    private func styled(_ text: String) -> Text {
-        InlineText.text(.inlineMarkdown(text), color: palette.text)
     }
 }
 
@@ -176,8 +156,11 @@ private struct BlockChrome: ViewModifier {
 }
 
 private extension MarkdownBlock {
-    var isCode: Bool {
-        if case .code = kind { return true }
-        return false
+    var role: ProseRole {
+        switch kind {
+        case .code: .code
+        case .heading(let level): .heading(level)
+        default: .body
+        }
     }
 }

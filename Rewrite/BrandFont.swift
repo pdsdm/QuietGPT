@@ -52,6 +52,28 @@ enum BrandFont {
         postScriptNames[face(weight)].flatMap { UIFont(name: $0, size: size) }
     }
 
+    static func uiFont(_ style: Font.TextStyle, weight: Font.Weight = .regular, at size: DynamicTypeSize) -> UIFont {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
+        let points = UIFontMetrics(forTextStyle: textStyle(style)).scaledValue(for: pointSize(style), compatibleWith: traits)
+        return uiFont(size: points, weight: weight) ?? .systemFont(ofSize: points, weight: weight == .regular ? .regular : .medium)
+    }
+
+    private static func textStyle(_ style: Font.TextStyle) -> UIFont.TextStyle {
+        switch style {
+        case .largeTitle: .largeTitle
+        case .title: .title1
+        case .title2: .title2
+        case .title3: .title3
+        case .headline: .headline
+        case .callout: .callout
+        case .subheadline: .subheadline
+        case .footnote: .footnote
+        case .caption: .caption1
+        case .caption2: .caption2
+        default: .body
+        }
+    }
+
     private static func pointSize(_ style: Font.TextStyle) -> CGFloat {
         switch style {
         case .largeTitle: 34

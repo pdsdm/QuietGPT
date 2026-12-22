@@ -281,6 +281,7 @@ private struct TabBarScroll: ViewModifier {
 
 extension EnvironmentValues {
     @Entry var tabBarCompact: Binding<Bool>?
+    @Entry var hidesTabBar: Binding<Bool>?
 }
 
 extension View {

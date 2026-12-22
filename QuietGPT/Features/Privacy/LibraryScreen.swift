@@ -5,6 +5,7 @@ struct LibraryScreen: View {
     var onPick: ((LibraryFile) -> Void)?
 
     @Environment(\.palette) private var palette
+    @Environment(ChatController.self) private var controller: ChatController?
     @State private var importing = false
     @State private var working = false
     @State private var failure: String?
@@ -74,22 +75,13 @@ struct LibraryScreen: View {
             }
         }
         .navigationDestination(item: $preview) { file in
-            ScrollView {
-                Text(file.text)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(20)
-            }
-            .navigationTitle(file.name)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button(library.profileID == file.id ? "Remove profile" : "Use as my profile", systemImage: "person.crop.circle") {
-                        update { try library.toggleProfile(file) }
-                    }
-                }
-            }
+            DocumentViewer(library: library, controller: controller, file: file)
         }
+        #if DEBUG
+        .onAppear {
+            if let name = DebugLaunch.documentName { preview = library.files.first { $0.name == name } }
+        }
+        #endif
         .alert("Files", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) { failure = nil }
         } message: { Text(failure ?? "") }

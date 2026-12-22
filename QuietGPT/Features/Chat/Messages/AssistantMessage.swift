@@ -8,6 +8,8 @@ struct AssistantMessage: View {
     var thoughtOpen = false
     var isLatest = false
     var onRegenerate: (() -> Void)?
+    var page: Int?
+    var onOpenPage: () -> Void = {}
 
     @Environment(\.palette) private var palette
     @State private var copied = false
@@ -22,6 +24,18 @@ struct AssistantMessage: View {
                 ToolSteps(steps: tools)
             }
             MarkdownView(text: text)
+            if let page {
+                Button(action: onOpenPage) {
+                    Label("Page \(page)", systemImage: "doc.text.magnifyingglass")
+                        .font(QuietGPTFont.subheadline)
+                        .foregroundStyle(palette.text)
+                        .padding(.horizontal, 14)
+                        .frame(height: 44)
+                        .background(palette.surface, in: .capsule)
+                        .contentShape(.capsule)
+                }
+                .buttonStyle(PressableStyle(scale: 0.96))
+            }
             HStack(spacing: 0) {
                 Button {
                     UIPasteboard.general.string = text

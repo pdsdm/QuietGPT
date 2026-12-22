@@ -44,6 +44,7 @@ struct IntegrationScreen: View {
     @State private var failure: String?
     @State private var searching = false
     @State private var searchFailed = false
+    @State private var showingServer = false
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
 
     private var suggestions: [Integration] {
@@ -66,7 +67,7 @@ struct IntegrationScreen: View {
                             .accessibilityAction(named: Text("Remove")) { remove(item) }
                     }
                 } header: {
-                    Text("Installed").modifier(ListHeading())
+                    GroupTitle("Installed")
                 }
                 .listRowBackground(Color.clear)
                 .listRowSeparatorTint(palette.line)
@@ -95,34 +96,55 @@ struct IntegrationScreen: View {
                 } else if searchFailed {
                     Text("The catalog could not be reached.").foregroundStyle(palette.text2)
                 } else if suggestions.isEmpty {
-                    Text("No matching integrations").foregroundStyle(palette.text2)
+                    Text("No matching apps").foregroundStyle(palette.text2)
                 }
             } header: {
-                Text("Discover").modifier(ListHeading())
+                GroupTitle("Discover")
+            }
+            .listRowBackground(Color.clear)
+            .listRowSeparatorTint(palette.line)
+            Section {
+                Button { showingServer = true } label: {
+                    IconRow(symbol: "server.rack", title: String(localized: "Custom server")) {
+                        ValueChevron()
+                    }
+                }
+                .buttonStyle(PressableStyle(scale: 0.98))
             }
             .listRowBackground(Color.clear)
             .listRowSeparatorTint(palette.line)
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        .contentMargins(.bottom, MetalTabBar.height + 12, for: .scrollContent)
+        .sheet(isPresented: $showingServer) {
+            MCPConnectorSetup { saved in
+                if saved { installed.add(.savedBridge) }
+                else { installed.remove(.savedBridge) }
+            }
+        }
         .background(palette.background.ignoresSafeArea())
-        .navigationTitle("MCPs & CLIs")
+        .navigationTitle("Apps")
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, prompt: "Search integrations")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search apps")
         .task(id: query) { await search() }
-        .alert("Could not install integration", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+        .alert("Could not install the app", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) { failure = nil }
         } message: { Text(failure ?? "") }
     }
 
     private func row(_ item: Integration) -> some View {
-        HStack(spacing: 11) {
-            IntegrationIcon(symbol: item.symbol, url: item.icon)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.name).font(QuietGPTFont.body).foregroundStyle(palette.text)
-                Text(item.detail).font(QuietGPTFont.footnote).foregroundStyle(palette.text2).lineLimit(2)
+        HStack(spacing: 14) {
+            if let url = item.icon {
+                IntegrationIcon(symbol: item.symbol, url: url)
+                    .frame(width: 40)
+            } else {
+                IconDisc(symbol: item.symbol, on: installed.items.contains { $0.id == item.id })
             }
+            RowText(title: item.name, detail: item.detail)
+                .lineLimit(2)
         }
+        .padding(.vertical, 4)
     }
 
     private func install(_ item: Integration) {

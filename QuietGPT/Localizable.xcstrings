@@ -5874,6 +5874,105 @@
           }
         }
       }
+    },
+    "Find web sources and recent information" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busca fuentes web e información reciente"
+          }
+        }
+      }
+    },
+    "Ask about public GitHub repositories" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pregunta sobre repositorios públicos de GitHub"
+          }
+        }
+      }
+    },
+    "Find public projects and repositories" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busca proyectos y repositorios públicos"
+          }
+        }
+      }
+    },
+    "Get a forecast for any city" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consulta el tiempo de cualquier ciudad"
+          }
+        }
+      }
+    },
+    "The catalog could not be reached." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo abrir el catálogo."
+          }
+        }
+      }
+    },
+    "Choose a file smaller than 15 MB." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige un archivo de menos de 15 MB."
+          }
+        }
+      }
+    },
+    "This file has no readable text. Try a text-based PDF or a text file." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este archivo no tiene texto que se pueda leer. Prueba con un PDF con texto o con un archivo de texto."
+          }
+        }
+      }
+    },
+    "File not found" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivo no encontrado"
+          }
+        }
+      }
+    },
+    "This app needs you to sign in. Open Settings, then Apps, and install it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta app necesita que inicies sesión. Abre Ajustes, luego Apps, e instálala otra vez."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

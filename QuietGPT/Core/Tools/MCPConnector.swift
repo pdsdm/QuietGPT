@@ -40,7 +40,7 @@ nonisolated enum MCPConnectorError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .unauthorized: String(localized: "The connector rejected its access token.")
-        case .signInRequired: String(localized: "This MCP needs you to sign in. Open Settings, then MCPs & CLIs, and install it again.")
+        case .signInRequired: String(localized: "This app needs you to sign in. Open Settings, then Apps, and install it again.")
         case .unreachable: String(localized: "Could not reach the MCP connector.")
         case .invalidResponse: String(localized: "The connector returned a response QuietGPT could not read.")
         case .noTools: String(localized: "The connector has no matching tools that QuietGPT can use.")

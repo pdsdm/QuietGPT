@@ -178,6 +178,21 @@ final class ChatController {
     func simulateReplies(with text: String) {
         engine.simulatedReply = text
     }
+
+    func simulateRequest(_ prompt: String, steps: [ToolActivity], proposals: [ToolProposal]) {
+        guard let context else { return }
+        let conversation = makeConversation(titled: prompt, in: context)
+        append(Message(role: .user, text: prompt), to: conversation)
+        streamingTools = steps
+        phase = .thinking
+        let token = UUID()
+        reply = (token, conversation.id)
+        task = Task {
+            let allowed = await ask(proposals, token: token)
+            streamingText = allowed ? "Done. It is in your calendar." : "I changed nothing."
+            finishReply(token, in: conversation)
+        }
+    }
     #endif
 
     func stop() {

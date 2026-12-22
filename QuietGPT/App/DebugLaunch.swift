@@ -10,7 +10,12 @@ enum DebugLaunch {
     - Dim the lights and put the phone away an hour before bed.
     - Keep the room cool, dark and quiet.
 
-    Give it two weeks. Most people notice a change by then.
+    | Change | Effect |
+    | --- | --- |
+    | Same wake time | High |
+    | Less light | Medium |
+
+    > Give it two weeks. Most people notice a change by then.
     """
 
     private enum Key: String {
@@ -18,6 +23,7 @@ enum DebugLaunch {
         case focus = "QuietGPTFocus"
         case tab = "QuietGPTTab"
         case simulate = "QuietGPTSimulate"
+        case ask = "QuietGPTAsk"
         case prompt = "QuietGPTPrompt"
         case search = "QuietGPTSearch"
         case engine = "QuietGPTEngine"
@@ -52,6 +58,9 @@ enum DebugLaunch {
         }
         if defaults.bool(forKey: Key.simulate.rawValue) {
             controller.simulateReplies(with: sampleReply)
+        }
+        if let name = defaults.string(forKey: Key.ask.rawValue) {
+            simulateRequest(name, controller: controller)
         }
         if let prompt = defaults.string(forKey: Key.prompt.rawValue), !prompt.isEmpty {
             controller.send(prompt, searchWeb: defaults.bool(forKey: Key.search.rawValue))
@@ -97,6 +106,28 @@ enum DebugLaunch {
                     try? await Task.sleep(for: .milliseconds(500))
                 }
             }
+        }
+    }
+
+    private static func simulateRequest(_ name: String, controller: ChatController) {
+        let event = ToolProposal(tool: "calendar_create_event", title: String(localized: "Add event"), lines: ["Dinner with Ana", "Wed 23 Dec, 21:00 to 22:00"])
+        let steps = [
+            ToolActivity(tool: "date_resolve", summary: "Tomorrow is Wed 23 Dec", ok: true),
+            ToolActivity(tool: "calendar_list_events", summary: "2 events that day", ok: true),
+            ToolActivity(tool: "calendar_free_slots", summary: "Free from 19:30", ok: true),
+        ]
+        switch name {
+        case "send":
+            controller.simulateRequest("Which river is longer, the Nile or the Amazon?", steps: [], proposals: [
+                ToolProposal(tool: WikipediaSearchTool.toolName, title: String(localized: "Search Wikipedia"), lines: ["nile amazon length", ""]),
+            ])
+        case "many":
+            controller.simulateRequest("Move the dentist and delete the gym", steps: [ToolActivity(tool: "calendar_list_events", summary: "No access to Calendar", ok: false)], proposals: [
+                ToolProposal(tool: "calendar_move_event", title: String(localized: "Move event"), lines: ["Dentist", "From Wed 23 Dec, 10:00 to 11:00", "To Wed 23 Dec, 16:00 to 17:00"]),
+                ToolProposal(tool: "calendar_delete_event", title: String(localized: "Delete event"), lines: ["Gym", "Wed 23 Dec, 18:30 to 19:30"]),
+            ])
+        default:
+            controller.simulateRequest("Add dinner with Ana tomorrow at nine", steps: steps, proposals: [event])
         }
     }
 

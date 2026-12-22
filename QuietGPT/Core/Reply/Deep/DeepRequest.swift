@@ -160,6 +160,16 @@ nonisolated enum DeepLanguage {
         }
     }
 
+    static func offline(_ code: String) -> String {
+        switch code {
+        case "es": "Respuesta escrita sin buscar en internet. Comprueba los datos importantes."
+        case "ca": "Resposta escrita sense buscar a internet. Comprova les dades importants."
+        case "fr": "Réponse écrite sans recherche sur internet. Vérifie les données importantes."
+        case "de": "Diese Antwort entstand ohne Suche im Internet. Prüfe wichtige Angaben."
+        default: "Written without a web search. Check important facts."
+        }
+    }
+
     static func noNews(_ code: String) -> String {
         switch code {
         case "es": "No he encontrado noticias recientes sobre este tema. Estas son las noticias principales."

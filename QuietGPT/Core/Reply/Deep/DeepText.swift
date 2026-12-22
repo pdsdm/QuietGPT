@@ -176,6 +176,21 @@ nonisolated enum DeepText {
         }.joined(separator: "\n\n")
     }
 
+    private static let talk = #"(?i)\b(the|this|these|provided|el|la|los|las|este|esta|segun el|según el|aquest|aquesta)\s+(provided\s+)?(material|sources? (say|says|do|does|provided)|section|sección|secció|article (explains|says)|art[ií]culo (explica|dice)|texto proporcionado|material proporcionado|fuentes (no|dicen|indican))\b|\b(as an ai|como (ia|inteligencia artificial))\b"#
+
+    static func withoutTalk(_ text: String) -> String {
+        text.components(separatedBy: "\n\n").compactMap { paragraph -> String? in
+            let kept = sentences(paragraph).filter { $0.range(of: talk, options: .regularExpression) == nil }
+            return kept.isEmpty ? nil : kept.joined(separator: " ")
+        }.joined(separator: "\n\n")
+    }
+
+    static func withoutTitle(_ text: String, _ title: String) -> String {
+        guard !title.isEmpty, let end = text.range(of: "\n\n") else { return text }
+        let first = text[..<end.lowerBound].trimmingCharacters(in: CharacterSet(charactersIn: "*#:. "))
+        return first.caseInsensitiveCompare(title) == .orderedSame ? String(text[end.upperBound...]) : text
+    }
+
     static func ended(_ text: String) -> String {
         guard let last = text.last, !".!?…\"”»)".contains(last),
               let end = text.lastIndex(where: { ".!?".contains($0) }) else { return text }

@@ -1,0 +1,237 @@
+import Foundation
+
+nonisolated struct DeepWriter: Sendable {
+    typealias Pass = @Sendable (DeepPass, @escaping @Sendable (String) -> Void) async throws -> String
+
+    let research: DeepResearch
+    let now: Date
+    let calendar: Calendar
+    let pass: Pass
+    let onStep: @Sendable (ToolActivity) -> Void
+
+    private struct Draft {
+        var parts: [String] = []
+        var said: [Set<String>] = []
+        var used: Set<String> = []
+        var urls: [URL] = []
+
+        var text: String { parts.joined(separator: "\n\n") }
+
+        mutating func cite(_ found: [URL]) {
+            for url in found where !urls.contains(url) { urls.append(url) }
+        }
+    }
+
+    static let minimumWords = 45
+
+    func answer(_ request: DeepRequest, yield: @escaping @Sendable (String) -> Void) async throws -> String {
+        if request.kind == .news, let text = try await news(request, yield: yield) { return text }
+        return try await topic(request, yield: yield)
+    }
+
+    private func topic(_ request: DeepRequest, yield: @escaping @Sendable (String) -> Void) async throws -> String {
+        var draft = Draft()
+        var sources = request.searches ? await research.search(request.question, "Pages that explain this in depth, with causes, figures, dates and names. Prefer encyclopedias, official sources and quality press.") : []
+        try Task.checkCancellation()
+        if request.searches { report(sources, about: nil) }
+        let charts = Task { [sources] in request.searches ? await research.charts(request.question, request.language, sources) : [] }
+        defer { charts.cancel() }
+
+        let first = DeepText.passages(for: request.question, question: request.question, in: sources, used: [], limit: DeepPrompt.passageLimit)
+        if let opening = try await write(DeepPrompt.opening(request.question, material: first.text, language: request.language), tokens: DeepPrompt.openingTokens, minimum: 15, material: first.text, title: "", request: request, draft: &draft, yield: yield) {
+            draft.parts.append(opening)
+            draft.cite(first.urls)
+            yield(draft.text)
+        }
+        var pictures = await charts.value
+        place(&pictures, in: &draft, yield: yield)
+
+        let count = request.extended ? 7 : sources.isEmpty ? 4 : 5
+        let titles = try await outline(request, sources: sources, count: count)
+        var next = Task<[DeepSource], Never> { [] }
+        defer { next.cancel() }
+        if let title = titles.first { next = extra(title, request) }
+        for (index, title) in titles.enumerated() {
+            let fresh = await next.value
+            try Task.checkCancellation()
+            if !fresh.isEmpty { report(fresh, about: title) }
+            if index + 1 < titles.count { next = extra(titles[index + 1], request) }
+            let known = Set(sources.map(\.url))
+            let pool = fresh + sources
+            let found = DeepText.passages(for: title, question: request.question, in: pool, used: draft.used, limit: DeepPrompt.passageLimit)
+            sources += fresh.filter { !known.contains($0.url) }
+            let others = titles.enumerated().filter { $0.offset != index }.map(\.element)
+            let prompt = DeepPrompt.section(title, question: request.question, others: others, material: found.text, language: request.language)
+            guard let body = try await write(prompt, tokens: DeepPrompt.sectionTokens, minimum: Self.minimumWords, material: found.text, title: title, heading: "## \(title)", request: request, draft: &draft, yield: yield) else {
+                yield(draft.text)
+                continue
+            }
+            draft.parts += ["## \(title)", body]
+            draft.used.formUnion(found.keys)
+            draft.cite(found.urls)
+            if index % 2 == 0 { place(&pictures, in: &draft, yield: yield) }
+            yield(draft.text)
+        }
+        while !pictures.isEmpty { place(&pictures, in: &draft, yield: yield) }
+        guard !draft.parts.isEmpty else { throw TextEngineError.failed }
+        if sources.isEmpty { draft.parts.append("*\(DeepLanguage.offline(request.language))*") }
+        return finished(draft, titles: Dictionary(sources.map { ($0.url, $0.title) }, uniquingKeysWith: { first, _ in first }), language: request.language)
+    }
+
+    private func news(_ request: DeepRequest, yield: @escaping @Sendable (String) -> Void) async throws -> String? {
+        let found = await research.stories(request.question, request.language, now)
+        try Task.checkCancellation()
+        guard !found.stories.isEmpty else { return nil }
+        onStep(ToolActivity(tool: NewsFeedTool.toolName, summary: String(localized: "Read \(found.stories.count) headlines"), ok: true))
+        var draft = Draft()
+        if !found.onTopic {
+            draft.parts.append(DeepLanguage.noNews(request.language))
+            yield(draft.text)
+        }
+        let articles = Task { request.searches ? await research.read(found.stories.map(\.url)) : [] }
+        defer { articles.cancel() }
+        var titles: [URL: String] = [:]
+        var next = extra(found.stories[0].title, request, joined: false)
+        defer { next.cancel() }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: request.language)
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.setLocalizedDateFormatFromTemplate("dMMMMHHmm")
+        for (index, story) in found.stories.enumerated() {
+            let background = await next.value
+            let pages = await articles.value
+            try Task.checkCancellation()
+            if index + 1 < found.stories.count { next = extra(found.stories[index + 1].title, request, joined: false) }
+            let page = pages.first { $0.url.host() == story.url.host() && $0.url.path() == story.url.path() }
+            let own = page.map { [$0] } ?? []
+            let related = background.filter { source in source.url != story.url && Self.isRelated(source, to: story) }
+            if !own.isEmpty || !related.isEmpty { report(own + related, about: story.title) }
+            let pool = own + related.prefix(3)
+            for source in pool { titles[source.url] = source.title }
+            titles[story.url] = story.title
+            var material = DeepText.passages(for: story.title, question: story.title, in: Array(pool), used: [], limit: DeepPrompt.passageLimit, perSource: own.isEmpty ? 4 : 9)
+            if material.text.count < 200, story.detail.count >= 60 { material.text = ToolHTTP.untrustedText(story.detail, limit: 900) }
+            let date = story.date.map(formatter.string(from:)) ?? ""
+            let publisher = (story.url.host() ?? "").replacingOccurrences(of: "www.", with: "")
+            let heading = "## [\(NewsFeedTool.plain(story.title))](\(CoreMLTextEngine.linkDestination(story.url)))\n\n*\([publisher, date].filter { !$0.isEmpty }.joined(separator: " · "))*"
+            var body: String?
+            if material.text.count >= 200 {
+                let prompt = DeepPrompt.story(story.title, date: date, material: material.text, language: request.language)
+                body = try await write(prompt, tokens: DeepPrompt.sectionTokens, minimum: Self.minimumWords, material: material.text + "\n" + story.title + "\n" + date, title: story.title, heading: heading, request: request, draft: &draft, yield: yield)
+            }
+            draft.parts.append(heading)
+            if let body {
+                draft.parts.append(body)
+                draft.cite(material.urls)
+            } else if !story.detail.isEmpty {
+                draft.parts.append(NewsFeedTool.plain(story.detail))
+            }
+            draft.cite([story.url])
+            yield(draft.text)
+        }
+        return finished(draft, titles: titles, language: request.language)
+    }
+
+    private static func isRelated(_ source: DeepSource, to story: DeepStory) -> Bool {
+        let wanted = DeepText.stems(story.title)
+        guard !wanted.isEmpty else { return false }
+        if let left = source.date, let right = story.date, abs(left.timeIntervalSince(right)) > 120 * 86_400 { return false }
+        return DeepText.stems(source.title + " " + source.text.prefix(1500)).intersection(wanted).count * 2 >= wanted.count
+    }
+
+    private func outline(_ request: DeepRequest, sources: [DeepSource], count: Int) async throws -> [String] {
+        let material = DeepText.passages(for: request.question, question: request.question, in: sources, used: [], limit: 2600, perSource: 2).text
+        let prompt = DeepPrompt.outline(request.question, material: material, language: request.language, count: count, avoiding: request.covered)
+        let raw = try await steady(DeepPass(system: DeepPrompt.system(language: request.language, now: now, calendar: calendar), prompt: prompt, maxTokens: DeepPrompt.outlineTokens)) { _ in }
+        var titles = DeepPrompt.titles(in: raw, count: count, avoiding: request.covered, question: request.question)
+        if titles.count < 3 {
+            let known = Set((request.covered + titles).map { $0.lowercased() })
+            titles += DeepLanguage.sections(request.language).filter { !known.contains($0.lowercased()) }.prefix(count - titles.count)
+        }
+        return titles
+    }
+
+    private func write(_ prompt: String, tokens: Int, minimum: Int, material: String, title: String, heading: String? = nil, request: DeepRequest, draft: inout Draft, yield: @escaping @Sendable (String) -> Void) async throws -> String? {
+        let head = [draft.text, heading ?? ""].filter { !$0.isEmpty }.joined(separator: "\n\n")
+        if heading != nil { yield(head) }
+        let system = DeepPrompt.system(language: request.language, now: now, calendar: calendar)
+        var best: (text: String, said: [Set<String>])?
+        for attempt in 0..<2 {
+            let words = attempt == 0 ? prompt : prompt + "\n\nWrite only in \(DeepLanguage.name(request.language))."
+            let raw = try await steady(DeepPass(system: system, prompt: words, maxTokens: tokens)) { text in
+                let shown = DeepText.prose(LFMPrompt.clean(text, thinking: false, final: false))
+                if !shown.isEmpty { yield(head.isEmpty ? shown : head + "\n\n" + shown) }
+            }
+            var said = draft.said
+            var text = DeepText.withoutTitle(DeepText.prose(LFMPrompt.clean(raw, thinking: false, final: true)), title)
+            text = DeepText.withoutTalk(DeepText.ended(text))
+            if !material.isEmpty { text = checked(text, material: material, question: request.question) }
+            text = DeepText.withoutRepeats(text, earlier: &said)
+            let isRight = !TextLanguage.differs(text, from: request.language)
+            if isRight, DeepText.words(text) > best.map({ DeepText.words($0.text) }) ?? 0 { best = (text, said) }
+            if isRight, DeepText.words(text) >= minimum { break }
+        }
+        guard let best, DeepText.words(best.text) >= min(minimum, 25) else { return nil }
+        draft.said = best.said
+        return best.text
+    }
+
+    private func checked(_ text: String, material: String, question: String) -> String {
+        let check = SourceCheck(sources: material, question: question, now: now, calendar: calendar)
+        return text.components(separatedBy: "\n\n").compactMap { paragraph in
+            let result = check.checked(paragraph)
+            return result.count > paragraph.count ? nil : result
+        }.joined(separator: "\n\n")
+    }
+
+    private func steady(_ work: DeepPass, progress: @escaping @Sendable (String) -> Void) async throws -> String {
+        for _ in 0..<8 {
+            try Task.checkCancellation()
+            do {
+                return try await pass(work, progress)
+            } catch DeepError.paused {
+                continue
+            }
+        }
+        throw DeepError.paused
+    }
+
+    private func extra(_ title: String, _ request: DeepRequest, joined: Bool = true) -> Task<[DeepSource], Never> {
+        Task {
+            guard request.searches else { return [] }
+            let query = joined ? "\(request.question.prefix(240)): \(title)" : title
+            return await research.search(query, "Pages with facts, figures, reasons and background about exactly this. Prefer quality press, encyclopedias and official sources.")
+        }
+    }
+
+    private func report(_ sources: [DeepSource], about title: String?) {
+        guard !sources.isEmpty else {
+            onStep(ToolActivity(tool: "web_search", summary: String(localized: "No sources found"), ok: false))
+            return
+        }
+        let count = Set(sources.map(\.host)).count
+        let summary = title.map { String(localized: "\(count) sources: \($0)") } ?? String(localized: "Read \(count) sources")
+        onStep(ToolActivity(tool: "web_search", summary: summary, ok: true))
+    }
+
+    private func place(_ pictures: inout [String], in draft: inout Draft, yield: @Sendable (String) -> Void) {
+        guard !pictures.isEmpty else { return }
+        draft.parts.append(pictures.removeFirst())
+        yield(draft.text)
+    }
+
+    private func finished(_ draft: Draft, titles: [URL: String], language: String) -> String {
+        var hosts: [String: Int] = [:]
+        let links = draft.urls.compactMap { url -> String? in
+            let host = (url.host() ?? "").replacingOccurrences(of: "www.", with: "")
+            hosts[host, default: 0] += 1
+            guard hosts[host, default: 0] <= 2 else { return nil }
+            let title = NewsFeedTool.plain(NewsFeedTool.shortened(titles[url] ?? host, limit: 80))
+            return "[\(title)](\(CoreMLTextEngine.linkDestination(url))) · \(host)"
+        }.prefix(8)
+        guard !links.isEmpty else { return draft.text }
+        let list = links.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
+        return draft.text + "\n\n### \(DeepLanguage.sources(language))\n\n" + list
+    }
+}

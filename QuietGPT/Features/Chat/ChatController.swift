@@ -108,7 +108,8 @@ final class ChatController {
         guard !prompt.isEmpty, !isResponding, let context else { return }
 
         let conversation = self.conversation ?? makeConversation(titled: prompt, in: context)
-        let history = conversation.orderedMessages.map { ChatTurn(role: $0.role, text: $0.text) }
+        let turns = conversation.orderedMessages.map { ChatTurn(role: $0.role, text: $0.text) }
+        let history = turns.map { ChatTurn(role: $0.role, text: $0.role == .assistant ? DeepText.digest($0.text) : $0.text) }
         let message = Message(role: .user, text: prompt)
         sendOptions[message.id] = SendOptions(searchWeb: searchWeb, integration: integration, readLibrary: readLibrary)
         append(message, to: conversation)
@@ -128,14 +129,17 @@ final class ChatController {
         let previous = history.last(where: { $0.role == .user })?.text
         let usesFiles = !mentionedFiles.isEmpty || !library.mentions(in: previous ?? "").isEmpty
         let searches = searchWeb || (engine.supportsTools && Self.searchesAutomatically(prompt, integration: integration, readLibrary: readLibrary, usesFiles: usesFiles))
+        let deep = engine.supportsTools && integration == nil && !readLibrary && !usesFiles ? DeepIntent.request(prompt, history: turns, autoSearch: Self.searchesOnItsOwn(), forceSearch: searchWeb) : nil
         let choice = integration ?? (searches ? .exa : nil)
-        let connector = engine.supportsTools ? choice?.connection.map { MCPConnector(connection: $0) } : nil
+        let connector = engine.supportsTools && deep == nil ? choice?.connection.map { MCPConnector(connection: $0) } : nil
         var options = TextOptions(thinking: thinks && canThink)
         options.localDocuments = library.context(for: prompt, previous: previous)
         let followUp = usesFiles ? nil : NewsFeedTool.followUp(prompt, previous: previous)
         let readsNews = choice == nil && !readLibrary && mentionedFiles.isEmpty && (followUp != nil || NewsFeedTool.requestsHeadlines(prompt))
         var refusal: String?
-        if engine.supportsTools {
+        if let deep {
+            options.deep = deep
+        } else if engine.supportsTools {
             if let native = choice?.nativeTool {
                 options.tools = [native]
             } else if readsNews {
@@ -154,7 +158,7 @@ final class ChatController {
                 options.tools.append(LibraryReadTool(files: library.files))
             }
         }
-        if !options.tools.isEmpty || connector != nil {
+        if deep != nil || !options.tools.isEmpty || connector != nil {
             options.thinking = true
             options.onTool = { [weak self] activity in
                 Task { @MainActor in
@@ -184,7 +188,7 @@ final class ChatController {
             finishReply(token, in: conversation)
             return
         }
-        let maySearch = engine.supportsTools && options.tools.isEmpty && connector == nil && Self.retriesWithSearch(prompt, readLibrary: readLibrary, usesFiles: usesFiles)
+        let maySearch = deep == nil && engine.supportsTools && options.tools.isEmpty && connector == nil && Self.retriesWithSearch(prompt, readLibrary: readLibrary, usesFiles: usesFiles)
         task = Task { [weak self, engine] in
             defer {
                 if let connector { Task { await connector.close() } }
@@ -290,13 +294,17 @@ final class ChatController {
         !proposals.isEmpty && proposals.allSatisfy { WebSearchTool.searchNames.contains($0.tool) }
     }
 
+    nonisolated static func searchesOnItsOwn(defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: SettingsKey.autoSearch) as? Bool ?? true
+    }
+
     nonisolated static func searchesAutomatically(_ prompt: String, integration: Integration?, readLibrary: Bool, usesFiles: Bool, defaults: UserDefaults = .standard) -> Bool {
-        guard defaults.object(forKey: SettingsKey.autoSearch) as? Bool ?? true else { return false }
+        guard searchesOnItsOwn(defaults: defaults) else { return false }
         return integration == nil && !readLibrary && !usesFiles && SearchIntent.needsSearch(prompt)
     }
 
     nonisolated static func retriesWithSearch(_ prompt: String, readLibrary: Bool, usesFiles: Bool, defaults: UserDefaults = .standard) -> Bool {
-        guard defaults.object(forKey: SettingsKey.autoSearch) as? Bool ?? true else { return false }
+        guard searchesOnItsOwn(defaults: defaults) else { return false }
         return !readLibrary && !usesFiles && SearchIntent.maySearch(prompt)
     }
 

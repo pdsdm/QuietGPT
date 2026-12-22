@@ -122,7 +122,7 @@ final class ReplyEngine {
         options: TextOptions,
         into continuation: AsyncThrowingStream<String, Error>.Continuation
     ) async throws {
-        guard let expected else {
+        guard let expected, options.deep == nil else {
             _ = try await stream(prompt, expected: nil, conversationID: conversationID, history: history, options: options, into: continuation)
             return
         }

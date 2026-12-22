@@ -1,0 +1,96 @@
+import Foundation
+import os
+import Testing
+@testable import QuietGPT
+
+struct DeepIntentTests {
+    private func turns(_ texts: String...) -> [ChatTurn] {
+        texts.enumerated().map { ChatTurn(role: $0.offset % 2 == 0 ? .user : .assistant, text: $0.element) }
+    }
+
+    @Test(arguments: [
+        "¿Por qué cayó el Imperio romano?", "Explain how black holes form", "Qué es la inflación", "What is quantum computing?",
+        "Compara la energía solar y la nuclear", "Investiga a fondo la historia de Barcelona", "Hazme un informe sobre el cambio climático",
+        "Per què va caure l'Imperi romà?",
+    ])
+    func explanationsAreLong(prompt: String) {
+        let request = DeepIntent.request(prompt, history: [], autoSearch: true)
+        #expect(request?.kind == .topic)
+        #expect(request?.searches == true)
+    }
+
+    @Test(arguments: [
+        "Hola", "What is the capital of France?", "Explain black holes in one sentence", "Translate good morning to Spanish",
+        "Write an email to my boss", "Who are you?", "Remind me to call mum tomorrow", "Is a tomato a fruit? Yes or no", "¿Cuántos años tiene Messi?",
+    ])
+    func otherMessagesStayShort(prompt: String) {
+        #expect(DeepIntent.request(prompt, history: [], autoSearch: true) == nil)
+    }
+
+    @Test func moreInfoKeepsTheNewsTopic() {
+        let history = turns("Give me the news from NYC from last week", "## One\n\nText", "Give me the most recent news from Chicago from yesterday", "**[First story](https://a.com/1)**\n\n**[Second story](https://a.com/2)**")
+        let request = DeepIntent.request("pero dame mas info", history: history, autoSearch: true)
+        #expect(request?.kind == .news)
+        #expect(request?.question == "Give me the most recent news from Chicago from yesterday")
+        #expect(DeepIntent.request("Tell me more about the second one", history: history, autoSearch: true)?.question == "Second story")
+    }
+
+    @Test func privateQuestionsAreNotSearched() {
+        #expect(DeepIntent.request("¿Qué es la depresión y cuáles son los síntomas?", history: [], autoSearch: true)?.searches == false)
+        #expect(DeepIntent.request("Why does my back hurt when I run?", history: [], autoSearch: true)?.searches == false)
+        #expect(DeepIntent.request("Explain how black holes form", history: [], autoSearch: false)?.searches == false)
+    }
+}
+
+struct DeepWriterTests {
+    private static let filler = "The senate voted again after a long debate about taxes and grain. Farmers left the northern provinces because of war and hunger. Merchants moved their goods along safer roads near the coast. Generals fought each other for power during many bitter winters. Citizens lost trust in the distant court and its officials."
+
+    private func writer(stories: DeepStories = DeepStories(), pass: @escaping DeepWriter.Pass) -> DeepWriter {
+        let source = DeepSource(title: "Rome", url: URL(string: "https://example.com/rome")!, text: Self.filler)
+        let research = DeepResearch(search: { _, _ in [source] }, read: { urls in urls.map { DeepSource(title: "Page", url: $0, text: Self.filler + " " + Self.filler) } }, stories: { _, _, _ in stories }, charts: { _, _, _ in ["```chart\n{}\n```"] })
+        return DeepWriter(research: research, now: Date(timeIntervalSince1970: 1_798_000_000), calendar: Calendar(identifier: .gregorian), pass: pass, onStep: { _ in })
+    }
+
+    private static let bodies = [
+        "Soldiers guarded distant borders while enemies gathered beyond rivers. Emperors borrowed silver from wealthy families every season. Bakers raised prices because harvests failed across Africa. Engineers abandoned aqueducts that nobody could repair anymore. Priests offered comfort when hospitals and granaries closed their doors.",
+        "Teachers wrote letters describing empty markets within famous cities. Sailors avoided pirate waters between Sicily and Greece. Architects reused marble columns from forgotten temples. Judges accepted bribes instead of applying written laws. Shepherds occupied fields where vineyards previously produced excellent wine.",
+        "Historians still discuss which reason mattered most overall. Archaeologists measure pollen buried under ancient villas today. Climate records show colder decades around several rebellions. Economists compare coin purity between different mints. Students learn these arguments through maps and museum visits.",
+    ]
+
+    @Test func writesOnePassForEachSection() async throws {
+        let count = OSAllocatedUnfairLock(initialState: 0)
+        let writer = writer { work, _ in
+            if work.maxTokens == DeepPrompt.outlineTokens { return "1. Military pressure on borders\n2. Economic trouble and taxes\n3. Modern debate among scholars" }
+            if work.maxTokens == DeepPrompt.openingTokens { return "Rome fell because war, hunger and weak leaders damaged the state during a long period of bitter conflict." }
+            let index = count.withLock { value in defer { value += 1 }; return value }
+            return "- " + Self.bodies[index % 3].replacingOccurrences(of: ". ", with: ".\n- ")
+        }
+        let text = try await writer.answer(DeepRequest(kind: .topic, question: "Why did Rome fall?", language: "en", searches: true)) { _ in }
+
+        #expect(DeepIntent.titles(in: text) == ["Military pressure on borders", "Economic trouble and taxes", "Modern debate among scholars"])
+        #expect(!text.contains("\n- "))
+        #expect(text.contains("```chart"))
+        #expect(text.contains("https://example.com/rome"))
+    }
+
+    @Test func aPausedPassRunsAgain() async throws {
+        let count = OSAllocatedUnfairLock(initialState: 0)
+        let story = DeepStory(title: "Senate votes on grain taxes", url: URL(string: "https://example.com/story")!)
+        let writer = writer(stories: DeepStories(stories: [story])) { _, _ in
+            let index = count.withLock { value in defer { value += 1 }; return value }
+            if index == 0 { throw DeepError.paused }
+            return Self.bodies[0]
+        }
+        let text = try await writer.answer(DeepRequest(kind: .news, question: "News", language: "en", searches: true)) { _ in }
+
+        #expect(text.contains("Emperors borrowed silver"))
+        #expect(DeepIntent.titles(in: text) == ["Senate votes on grain taxes"])
+    }
+
+    @Test func repeatedSentencesAndTalkGoAway() {
+        var said: [Set<String>] = []
+        let text = DeepText.withoutRepeats("The river flooded several villages during autumn storms.\n\nThe river flooded several villages during autumn storms. Then engineers built stronger wooden bridges upstream.", earlier: &said)
+        #expect(text == "The river flooded several villages during autumn storms.\n\nThen engineers built stronger wooden bridges upstream.")
+        #expect(DeepText.withoutTalk("The material does not say it. Snow fell.") == "Snow fell.")
+    }
+}

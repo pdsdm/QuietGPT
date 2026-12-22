@@ -12,9 +12,11 @@ enum AppTab: String, Hashable {
 struct RootView: View {
     var chatsAreTemporary: Bool
 
+    @AppStorage(Appearance.key) private var appearance = Appearance.dark
+
     var body: some View {
         ThemedContent(chatsAreTemporary: chatsAreTemporary)
-            .background(TouchCatcher())
+            .preferredColorScheme(appearance.scheme)
     }
 }
 
@@ -27,9 +29,9 @@ private struct ThemedContent: View {
         let palette = Palette.forScheme(colorScheme)
         AppFlow(chatsAreTemporary: chatsAreTemporary)
             .environment(\.palette, palette)
-            .tint(palette.accent)
+            .tint(palette.text)
             .font(QuietGPTFont.body)
-            .animation(Motion.gentle, value: colorScheme)
+            .animation(Motion.soft, value: colorScheme)
     }
 }
 
@@ -48,6 +50,7 @@ private struct AppFlow: View {
     @State private var tab: AppTab = .chat
     @State private var locked = true
     @State private var loading = true
+    @State private var leaving = false
     @State private var authenticating = false
     @State private var openedPack: OpenedPack?
     @State private var packFailure: String?
@@ -99,14 +102,14 @@ private struct AppFlow: View {
                 OnboardingScreen { useLock in
                     lockEnabled = useLock
                     locked = false
-                    withAnimation(Motion.gentle) { onboarded = true }
+                    withAnimation(Motion.soft) { onboarded = true }
                 }
                 .transition(.opacity.combined(with: AnyTransition(.blurReplace)))
             }
 
             if onboarded && lockEnabled && locked {
                 LockScreen(authenticating: $authenticating) {
-                    withAnimation(Motion.gentle) { locked = false }
+                    withAnimation(Motion.soft) { locked = false }
                 }
                 .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.96)).combined(with: AnyTransition(.blurReplace)))
                 .zIndex(2)
@@ -119,13 +122,13 @@ private struct AppFlow: View {
             }
 
             if loading {
-                SplashScreen()
+                SplashScreen(leaving: leaving)
                     .transition(.opacity)
                     .zIndex(4)
             }
         }
-        .animation(Motion.gentle, value: onboarded)
-        .animation(Motion.gentle, value: locked)
+        .animation(Motion.soft, value: onboarded)
+        .animation(Motion.soft, value: locked)
         .animation(.easeInOut(duration: 0.2), value: scenePhase)
         .onOpenURL(perform: open)
         .sheet(item: visiblePack) { opened in
@@ -152,7 +155,9 @@ private struct AppFlow: View {
         }
         .task {
             try? await Task.sleep(for: reduceMotion ? SplashScreen.shortDuration : SplashScreen.duration)
-            withAnimation(.easeOut(duration: 0.45)) { loading = false }
+            withAnimation(.easeIn(duration: 0.28)) { leaving = true }
+            try? await Task.sleep(for: .milliseconds(280))
+            withAnimation(.easeOut(duration: 0.4)) { loading = false }
         }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
@@ -184,35 +189,80 @@ private struct MainTabs: View {
     @Binding var packRevision: Int
 
     @Environment(\.palette) private var palette
+    @State private var compact = false
+    @State private var typing = false
+
+    private var showsBar: Bool {
+        !typing && !(tab == .chat && controller.hasConversation)
+    }
 
     var body: some View {
         TabView(selection: $tab) {
             Tab("Chat", systemImage: "bubble.left", value: AppTab.chat) {
                 ChatScreen(controller: controller)
+                    .modifier(TabRoom(shows: !typing && !controller.hasConversation))
             }
             Tab("Calendar", systemImage: "calendar", value: AppTab.calendar) {
                 CalendarScreen()
+                    .modifier(TabRoom())
             }
             Tab("Files", systemImage: "folder", value: AppTab.files) {
                 NavigationStack {
                     LibraryScreen(library: .shared)
+                        .modifier(TabRoom())
                 }
             }
             Tab("Keyboard", systemImage: "keyboard", value: AppTab.keyboard) {
                 KeyboardScreen()
                     .id(packRevision)
+                    .modifier(TabRoom())
             }
             Tab("Settings", systemImage: "gearshape", value: AppTab.settings) {
                 NavigationStack {
                     PrivacyScreen(controller: controller) {
                         packRevision += 1
                     }
+                    .modifier(TabRoom())
                 }
             }
         }
         .tint(palette.text)
-        .tabBarMinimizeBehavior(tab == .keyboard ? .never : .onScrollDown)
+        .environment(\.tabBarCompact, tab == .keyboard ? nil : $compact)
+        .overlay(alignment: .bottom) {
+            if showsBar, tab != .chat {
+                LinearGradient(colors: [palette.background.opacity(0), palette.background], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.55))
+                    .ignoresSafeArea(edges: .bottom)
+                    .frame(height: 76)
+                    .allowsHitTesting(false)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if showsBar {
+                MetalTabBar(selection: $tab, compact: $compact)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, TabRoom.lift)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(Motion.soft, value: showsBar)
+        .onChange(of: tab) { compact = false }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
         .sensoryFeedback(.selection, trigger: tab)
+    }
+}
+
+private struct TabRoom: ViewModifier {
+    static let lift: CGFloat = -8
+
+    var shows = true
+
+    func body(content: Content) -> some View {
+        content
+            .toolbarVisibility(.hidden, for: .tabBar)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Color.clear.frame(height: shows ? MetalTabBar.height + Self.lift + 10 : 0)
+            }
     }
 }
 
@@ -222,7 +272,8 @@ private struct PrivacyCover: View {
     var body: some View {
         ZStack {
             palette.background.ignoresSafeArea()
-            AsciiLock(side: 320, state: .open)
+            MetalLock(turn: -0.42)
+                .frame(width: 280, height: 280)
         }
     }
 }

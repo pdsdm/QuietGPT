@@ -138,7 +138,7 @@ final class CoreMLTextEngine: TextEngine {
         let core = core
         let thinking = options.thinking
         let onThought = options.onThought
-        let system = LFMPrompt.addingLocalDocuments(options.localDocuments, to: LFMPrompt.chatSystem(prompt: prompt, thinking: thinking))
+        let system = LFMPrompt.addingLocalDocuments(options.localDocuments, to: LFMPrompt.chatSystem(prompt: prompt, thinking: thinking, charts: !options.readsOneFile), oneFile: options.readsOneFile)
         let full = { (dropped: Int) in LFMPrompt.text(system: system, history: Array(history.dropFirst(dropped)), prompt: prompt, thinking: thinking) }
         let next = LFMPrompt.next(prompt: prompt, thinking: thinking)
         let maxTokens = thinking ? LFMPrompt.detailedTokens : LFMPrompt.replyTokens

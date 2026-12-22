@@ -81,6 +81,42 @@ struct PassageSearchTests {
         #expect(index.search(question).first?.page == page)
     }
 
+    @Test func aShortFileIsReadWhole() {
+        let index = PassageIndex(pages: pages)
+        let reading = index.reading([], limit: 4000, numbered: true)
+
+        #expect(index.passages.allSatisfy { reading.contains($0.text) })
+        #expect(reading.contains("Page 3:"))
+    }
+
+    @Test func aLongFileKeepsTheFoundPartAndItsNeighbours() throws {
+        let long = (0..<80).map { "Section \($0) explains the topic number \($0) with enough words to fill one passage of text here." }
+        let index = PassageIndex(pages: long)
+        let found = index.passages[50]
+        let reading = index.reading([found], limit: 900, numbered: true)
+
+        #expect(reading.count < 1200)
+        #expect([0, 49, 50, 51].allSatisfy { reading.contains(long[$0]) })
+    }
+
+    @Test func aLongFileWithNoMatchIsSampledToTheEnd() {
+        let long = (0..<80).map { "Section \($0) explains the topic number \($0) with enough words to fill one passage of text here." }
+        let reading = PassageIndex(pages: long).reading([], limit: 1000, numbered: false)
+
+        #expect(reading.contains(long[0]))
+        #expect(long[60...].contains { reading.contains($0) })
+    }
+
+    @Test(arguments: ["¿De qué va este documento?", "Resume el archivo", "What is this about?", "Summarize it", "De què tracta?"])
+    func knowsAnOverviewQuestion(question: String) {
+        #expect(PassageIndex.asksOverview(question))
+    }
+
+    @Test(arguments: ["¿Cuánto pago al mes?", "What about the deposit?", "¿Quién paga el agua?"])
+    func otherQuestionsAreNotOverviews(question: String) {
+        #expect(!PassageIndex.asksOverview(question))
+    }
+
     @Test func joinsWordsCutAtTheEndOfALine() {
         #expect(PassageIndex.joined(["El importe de la matrí-", "cula es"]) == "El importe de la matrícula es")
         #expect(PassageIndex.joined(["Jean-", "Paul"]) == "Jean- Paul")

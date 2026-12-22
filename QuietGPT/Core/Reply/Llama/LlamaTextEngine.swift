@@ -68,7 +68,7 @@ final class LlamaTextEngine: TextEngine {
         self.core = core
         let thinking = options.thinking
         let onThought = options.onThought
-        let system = LFMPrompt.addingLocalDocuments(options.localDocuments, to: LFMPrompt.chatSystem(prompt: prompt, thinking: thinking))
+        let system = LFMPrompt.addingLocalDocuments(options.localDocuments, to: LFMPrompt.chatSystem(prompt: prompt, thinking: thinking, charts: !options.readsOneFile), oneFile: options.readsOneFile)
         let full = LFMPrompt.text(system: system, history: history, prompt: prompt, thinking: thinking)
         let next = LFMPrompt.next(prompt: prompt, thinking: thinking)
         let maxTokens = thinking ? LFMPrompt.detailedTokens : LFMPrompt.replyTokens

@@ -72,7 +72,7 @@ final class AppleTextEngine: TextEngine {
             session = self.session(for: conversationID, history: history)
         } else {
             forget(conversationID)
-            session = LanguageModelSession(instructions: LFMPrompt.addingLocalDocuments(options.localDocuments, to: Self.instructions(recalling: history)))
+            session = LanguageModelSession(instructions: LFMPrompt.addingLocalDocuments(options.localDocuments, to: Self.instructions(recalling: history), oneFile: options.readsOneFile))
         }
         return AsyncThrowingStream { continuation in
             let task = Task {

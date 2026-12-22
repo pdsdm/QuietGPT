@@ -61,6 +61,51 @@ nonisolated struct PassageIndex: Sendable {
         return scored.prefix(limit).filter { $0.score >= best * 0.4 }.map { passages[$0.index] }
     }
 
+    static func asksOverview(_ question: String) -> Bool {
+        question.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+            .range(of: #"\b(resum\w*|summar\w*|overview|main points|key points|puntos (clave|principales)|punts (clau|principals)|(de|sobre) que (va|trata|es)|de que tracta|what is (this|it|the (file|document|pdf)) about|what('s| is) this)\b"#, options: .regularExpression) != nil
+    }
+
+    func reading(_ found: [Passage], limit: Int, numbered: Bool) -> String {
+        let whole = passages.reduce(0) { $0 + $1.text.count + 1 }
+        if whole <= limit { return Self.text(passages, numbered: numbered) }
+        var chosen: Set<Int> = []
+        var count = 0
+        func add(_ index: Int) {
+            guard passages.indices.contains(index), !chosen.contains(index), count + passages[index].text.count < limit else { return }
+            chosen.insert(index)
+            count += passages[index].text.count + 1
+        }
+        add(0)
+        let hits = found.compactMap { passages.firstIndex(of: $0) }
+        hits.forEach(add)
+        for hit in hits {
+            add(hit + 1)
+            add(hit - 1)
+        }
+        if hits.isEmpty {
+            let average = max(1, whole / passages.count)
+            let wanted = max(1, limit / average)
+            for step in 0..<wanted {
+                add(step * passages.count / wanted)
+            }
+        }
+        return Self.text(chosen.sorted().map { passages[$0] }, numbered: numbered)
+    }
+
+    private static func text(_ passages: [Passage], numbered: Bool) -> String {
+        var lines: [String] = []
+        var page: Int?
+        for passage in passages {
+            if numbered, page != passage.page {
+                lines.append("Page \(passage.page + 1):")
+                page = passage.page
+            }
+            lines.append(passage.text)
+        }
+        return lines.joined(separator: "\n")
+    }
+
     static func excerpt(_ passages: [Passage], limit: Int, numbered: Bool) -> String {
         var parts: [String] = []
         var count = 0

@@ -4,7 +4,8 @@ import Observation
 @MainActor
 @Observable
 final class DocumentReader {
-    private static let excerptCharacters = 1800
+    private static let readingCharacters = 4000
+    private static let rememberedTurns = 4
 
     let file: LibraryFile
     var question = ""
@@ -15,6 +16,7 @@ final class DocumentReader {
     private(set) var answer = ""
     private(set) var notice: String?
     private(set) var isAnswering = false
+    private var turns: [ChatTurn] = []
     private var task: Task<Void, Never>?
 
     init(file: LibraryFile) {
@@ -47,18 +49,22 @@ final class DocumentReader {
         isAnswering = true
         let url = library.original(file)
         task = Task { [file] in
-            let found = await PassageLibrary.shared.index(id: file.id, original: url, text: file.text).search(prompt)
+            let index = await PassageLibrary.shared.index(id: file.id, original: url, text: file.text)
+            var found = PassageIndex.asksOverview(prompt) ? [] : index.search(prompt)
+            if found.isEmpty, !PassageIndex.asksOverview(prompt), let earlier = turns.last(where: { $0.role == .user })?.text {
+                found = index.search("\(earlier) \(prompt)")
+            }
             guard !Task.isCancelled else { return }
             matches = found
             defer {
                 if !Task.isCancelled { isAnswering = false }
             }
-            guard !found.isEmpty else {
+            guard !index.passages.isEmpty else {
                 notice = String(localized: "I can't find this in the document.")
                 return
             }
-            let excerpt = PassageIndex.excerpt(found, limit: Self.excerptCharacters, numbered: numbersPages)
-            guard let replies = controller?.askAboutDocument(prompt, documents: "\(file.name):\n\(excerpt)") else {
+            let reading = index.reading(found, limit: Self.readingCharacters, numbered: numbersPages)
+            guard let replies = controller?.askAboutDocument(prompt, documents: "\(file.name):\n\(reading)", history: turns) else {
                 notice = String(localized: "I'm still answering in your chat. Try again soon.")
                 return
             }
@@ -67,6 +73,8 @@ final class DocumentReader {
                     guard !Task.isCancelled else { return }
                     answer = text
                 }
+                guard !Task.isCancelled, !answer.isEmpty else { return }
+                turns = (turns + [ChatTurn(role: .user, text: prompt), ChatTurn(role: .assistant, text: answer)]).suffix(Self.rememberedTurns)
             } catch {
                 guard !Task.isCancelled else { return }
                 notice = ReplyEngine.message(for: error)
@@ -82,6 +90,7 @@ final class DocumentReader {
 
     func close() {
         stop()
+        turns = []
         matches = []
         current = 0
         asked = ""

@@ -207,12 +207,13 @@ final class ChatController {
         }
     }
 
-    func askAboutDocument(_ question: String, documents: String) -> AsyncThrowingStream<String, Error>? {
+    func askAboutDocument(_ question: String, documents: String, history: [ChatTurn] = []) -> AsyncThrowingStream<String, Error>? {
         guard !isResponding else { return nil }
         let id = UUID()
         var options = TextOptions()
-        options.localDocuments = ToolHTTP.untrustedText(documents, limit: 2200)
-        let replies = engine.reply(to: question, in: id, history: [], options: options)
+        options.localDocuments = ToolHTTP.untrustedText(documents, limit: 4600)
+        options.readsOneFile = true
+        let replies = engine.reply(to: question, in: id, history: history, options: options)
         return AsyncThrowingStream { continuation in
             let task = Task { [engine] in
                 defer { engine.forget(id) }

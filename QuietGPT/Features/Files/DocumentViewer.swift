@@ -277,8 +277,14 @@ struct DocumentViewer: View {
         if DebugFiles.asks { asking = true }
         if let question = DebugLaunch.documentQuestion {
             asking = true
-            reader.question = question
-            send()
+            for part in question.components(separatedBy: "||") {
+                reader.question = part
+                send()
+                while reader.isAnswering {
+                    try? await Task.sleep(for: .milliseconds(200))
+                }
+                print("QUIETGPT FILE Q: \(part)\nQUIETGPT FILE A: \(reader.notice ?? reader.answer)\nQUIETGPT FILE PAGES: \(reader.matches.map { $0.page + 1 })")
+            }
         }
         if DebugLaunch.focusesComposer {
             try? await Task.sleep(for: .milliseconds(1200))

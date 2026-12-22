@@ -6,6 +6,11 @@ struct EditorRequest {
     let start: Date
 }
 
+private struct Details: Identifiable {
+    let id = UUID()
+    let event: EKEvent
+}
+
 struct EventEditor: View {
     let store: CalendarStore
     let request: EditorRequest
@@ -16,12 +21,11 @@ struct EventEditor: View {
     @State private var original: EventDraft
     @State private var slide = 0.0
     @State private var attempt = 0
-    @ScaledMetric(relativeTo: .body) private var newHeight: CGFloat = 500
     @ScaledMetric(relativeTo: .body) private var editHeight: CGFloat = 558
     @State private var failure: String?
     @State private var choosingSave = false
     @State private var choosingDelete = false
-    @State private var details = false
+    @State private var details: Details?
     @FocusState private var writing: Bool
 
     init(store: CalendarStore, request: EditorRequest, close: @escaping () -> Void) {
@@ -87,9 +91,7 @@ struct EventEditor: View {
                     Button("This and future events") { save(.futureEvents) }
                     Button("Cancel", role: .cancel) { rewind() }
                 }
-                if !isNew {
-                    quiet
-                }
+                quiet
             }
             .padding(.horizontal, 20)
             .padding(.top, 26)
@@ -97,7 +99,7 @@ struct EventEditor: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
-        .presentationDetents([.height(isNew ? newHeight : editHeight), .large])
+        .presentationDetents([.height(editHeight), .large])
         .presentationDragIndicator(.hidden)
         .presentationCornerRadius(Radius.large)
         .presentationBackground {
@@ -114,9 +116,15 @@ struct EventEditor: View {
                 }
             }
         }
-        .sheet(isPresented: $details, onDismiss: close) {
-            if let event = request.event {
-                EventDetailSheet(event: event) { details = false }
+        .sheet(item: $details, onDismiss: close) { details in
+            if isNew {
+                EventEditSheet(store: store.store, event: details.event) { saved in
+                    if saved { store.added(details.event, color: draft.color) }
+                    self.details = nil
+                }
+                .ignoresSafeArea()
+            } else {
+                EventDetailSheet(event: details.event) { self.details = nil }
                     .ignoresSafeArea()
             }
         }
@@ -268,22 +276,28 @@ struct EventEditor: View {
         HStack(spacing: 0) {
             Button("All details") {
                 writing = false
-                details = true
+                details = Details(event: request.event ?? store.unsaved(draft))
             }
             .buttonStyle(QuietButtonStyle())
-            Button("Delete") {
-                choosingDelete = true
+            if !isNew {
+                deleteButton
             }
-            .buttonStyle(QuietButtonStyle(color: palette.danger))
-            .confirmationDialog(repeats ? String(localized: "This event repeats") : String(localized: "Delete this event?"), isPresented: $choosingDelete, titleVisibility: .visible) {
-                if repeats {
-                    Button("This event", role: .destructive) { delete(.thisEvent) }
-                    Button("This and future events", role: .destructive) { delete(.futureEvents) }
-                } else {
-                    Button("Delete event", role: .destructive) { delete(.thisEvent) }
-                }
-                Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private var deleteButton: some View {
+        Button("Delete") {
+            choosingDelete = true
+        }
+        .buttonStyle(QuietButtonStyle(color: palette.danger))
+        .confirmationDialog(repeats ? String(localized: "This event repeats") : String(localized: "Delete this event?"), isPresented: $choosingDelete, titleVisibility: .visible) {
+            if repeats {
+                Button("This event", role: .destructive) { delete(.thisEvent) }
+                Button("This and future events", role: .destructive) { delete(.futureEvents) }
+            } else {
+                Button("Delete event", role: .destructive) { delete(.thisEvent) }
             }
+            Button("Cancel", role: .cancel) {}
         }
     }
 

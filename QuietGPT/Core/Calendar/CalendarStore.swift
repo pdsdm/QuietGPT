@@ -142,6 +142,24 @@ final class CalendarStore {
         reload()
     }
 
+    func unsaved(_ draft: EventDraft) -> EKEvent {
+        let event = EKEvent(eventStore: store)
+        event.calendar = store.defaultCalendarForNewEvents
+        event.title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        event.isAllDay = draft.allDay
+        event.startDate = draft.allDay ? draft.firstDay : draft.start
+        event.endDate = draft.allDay ? draft.lastDay : draft.end
+        draft.alerts.sorted().forEach { event.addAlarm(EKAlarm(relativeOffset: TimeInterval($0))) }
+        return event
+    }
+
+    func added(_ event: EKEvent, color: Int) {
+        if color != 0 {
+            EventColors.save(color, for: event.calendarItemIdentifier, occurrence: nil)
+        }
+        reload()
+    }
+
     func remove(_ event: EKEvent, span: EKSpan) throws {
         try store.remove(event, span: span, commit: true)
         reload()

@@ -1,10 +1,11 @@
-import QuartzCore
 import SwiftUI
 
 struct SplashScreen: View {
     static let shortDuration: Duration = .seconds(0.6)
 
     var leaving = false
+    var locked = false
+    var closed: () -> Void = {}
     var finished: () -> Void = {}
 
     @Environment(\.palette) private var palette
@@ -15,10 +16,7 @@ struct SplashScreen: View {
         let pose = SplashPose(at: reduceMotion ? SplashPose.length : elapsed)
         ZStack {
             palette.background.ignoresSafeArea()
-            VStack(spacing: 12) {
-                MetalLock(finish: .ascii, open: pose.open, turn: pose.turn)
-                    .frame(width: 320, height: 320)
-                    .offset(y: pose.drop)
+            LockStage(lock: MetalLock(finish: .ascii, open: pose.open, turn: pose.turn, tilts: true, fluid: true), drop: pose.drop) {
                 MetalTitle()
                     .frame(height: 74)
                     .padding(.horizontal, 48)
@@ -32,11 +30,13 @@ struct SplashScreen: View {
         .accessibilityLabel(BrandFont.name)
         .task {
             if reduceMotion {
+                closed()
                 try? await Task.sleep(for: Self.shortDuration)
             } else {
                 async let lock: Void = MetalLock.prepare(.ascii)
                 async let title: Void = MetalTitle.prepare()
-                _ = await (lock, title)
+                async let chrome: Void = locked ? MetalLock.prepare(.chrome) : ()
+                _ = await (lock, title, chrome)
                 await play()
             }
             if !Task.isCancelled { finished() }
@@ -44,13 +44,30 @@ struct SplashScreen: View {
     }
 
     private func play() async {
-        let frames = DisplayFrames()
-        defer { frames.stop() }
-        for await step in frames.steps {
-            let next = elapsed + min(step, 1.0 / 30)
-            if elapsed < SplashPose.closed, next >= SplashPose.closed { Haptics.arrive() }
-            elapsed = next
-            if next >= SplashPose.length { return }
+        await DisplayFrames.play(to: locked ? SplashPose.lockedLength : SplashPose.length) { time in
+            let shuts = elapsed < SplashPose.closed && time >= SplashPose.closed
+            elapsed = time
+            if shuts {
+                Haptics.arrive()
+                closed()
+            }
+        }
+    }
+}
+
+struct LockStage<Below: View>: View {
+    let lock: MetalLock
+    var drop = 0.0
+    @ViewBuilder let below: Below
+
+    var body: some View {
+        VStack(spacing: 12) {
+            lock
+                .frame(width: 320, height: 320)
+                .offset(y: drop)
+            Color.clear
+                .frame(height: 74)
+                .overlay(alignment: .top) { below }
         }
     }
 }
@@ -58,6 +75,7 @@ struct SplashScreen: View {
 nonisolated struct SplashPose: Equatable {
     static let closed = 1.0
     static let length = 2.4
+    static let lockedLength = 1.9
 
     let open: Double
     let turn: Double
@@ -77,33 +95,6 @@ nonisolated struct SplashPose: Equatable {
     private static func ease(_ value: Double) -> Double {
         let x = min(1, max(0, value))
         return x * x * (3 - 2 * x)
-    }
-}
-
-@MainActor
-private final class DisplayFrames: NSObject {
-    let steps: AsyncStream<Double>
-    private let continuation: AsyncStream<Double>.Continuation
-    private var link: CADisplayLink?
-    private var last: CFTimeInterval?
-
-    override init() {
-        (steps, continuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
-        super.init()
-        let link = CADisplayLink(target: self, selector: #selector(tick))
-        link.add(to: .main, forMode: .common)
-        self.link = link
-    }
-
-    @objc private func tick(_ link: CADisplayLink) {
-        continuation.yield(last.map { link.timestamp - $0 } ?? 0)
-        last = link.timestamp
-    }
-
-    func stop() {
-        link?.invalidate()
-        link = nil
-        continuation.finish()
     }
 }
 

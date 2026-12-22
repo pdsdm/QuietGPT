@@ -57,6 +57,8 @@ private struct AppFlow: View {
     @State private var loading = true
     @State private var leaving = false
     @State private var authenticating = false
+    @State private var unlocking = false
+    @State private var lockClosed = false
     @State private var openedPack: OpenedPack?
     @State private var packFailure: String?
     @State private var packRevision = 0
@@ -82,9 +84,19 @@ private struct AppFlow: View {
         onboarded && !loading && !(lockEnabled && (locked || away.isPending))
     }
 
+    private var asking: Binding<Bool> {
+        Binding(
+            get: { authenticating },
+            set: { value in
+                if !value, UIApplication.shared.applicationState == .inactive { unlocking = true }
+                authenticating = value
+            }
+        )
+    }
+
     private var covered: Bool {
-        guard onboarded && lockEnabled else { return false }
-        return scenePhase == .background || away.isPending || (scenePhase != .active && !authenticating)
+        guard onboarded && lockEnabled && !locked else { return false }
+        return scenePhase == .background || away.isPending || (scenePhase != .active && !authenticating && !unlocking)
     }
 
     private func closeSheets() {
@@ -128,6 +140,10 @@ private struct AppFlow: View {
 
     private func leaveSplash() {
         Task {
+            if onboarded && lockEnabled && locked {
+                withAnimation(.easeInOut(duration: 0.35)) { loading = false }
+                return
+            }
             withAnimation(.easeIn(duration: 0.28)) { leaving = true }
             try? await Task.sleep(for: .milliseconds(280))
             withAnimation(.easeOut(duration: 0.4)) { loading = false }
@@ -147,7 +163,7 @@ private struct AppFlow: View {
     var body: some View {
         ZStack {
             if onboarded {
-                MainTabs(controller: controller, tab: $tab, packRevision: $packRevision, authenticating: $authenticating)
+                MainTabs(controller: controller, tab: $tab, packRevision: $packRevision, authenticating: asking)
                     .transition(AnyTransition.opacity.combined(with: .scale(scale: 1.04)))
             } else {
                 OnboardingScreen { useLock in
@@ -165,10 +181,10 @@ private struct AppFlow: View {
             }
 
             if onboarded && lockEnabled && locked {
-                LockScreen(authenticating: $authenticating) {
-                    withAnimation(Motion.soft) { locked = false }
+                LockScreen(authenticating: asking, mayAsk: lockClosed, visible: !loading) {
+                    withAnimation(.easeInOut(duration: 0.4)) { locked = false }
                 }
-                .transition(.asymmetric(insertion: .identity, removal: AnyTransition.opacity.combined(with: .scale(scale: 0.96)).combined(with: AnyTransition(.blurReplace))))
+                .transition(.asymmetric(insertion: .identity, removal: AnyTransition.opacity.combined(with: .scale(scale: 1.06))))
                 .zIndex(2)
             }
 
@@ -179,13 +195,12 @@ private struct AppFlow: View {
             }
 
             if loading {
-                SplashScreen(leaving: leaving, finished: leaveSplash)
+                SplashScreen(leaving: leaving, locked: onboarded && lockEnabled && locked, closed: { lockClosed = true }, finished: leaveSplash)
                     .transition(.opacity)
                     .zIndex(4)
             }
         }
         .animation(Motion.soft, value: onboarded)
-        .animation(Motion.soft, value: locked)
         .animation(.easeInOut(duration: 0.2), value: scenePhase)
         .animation(Motion.soft, value: runner.state)
         .onChange(of: handoff.pending) { deliverWorkflow() }
@@ -226,6 +241,9 @@ private struct AppFlow: View {
             if isLocked && lockEnabled { closeSheets() }
         }
         .onChange(of: scenePhase) { _, phase in
+            if phase != .inactive {
+                unlocking = false
+            }
             if phase != .background {
                 comeBack()
             }
@@ -350,8 +368,7 @@ private struct PrivacyCover: View {
     var body: some View {
         ZStack {
             palette.background.ignoresSafeArea()
-            MetalLock(turn: -0.42)
-                .frame(width: 280, height: 280)
+            LockStage(lock: MetalLock(tilts: true, fluid: true)) {}
         }
     }
 }

@@ -14,6 +14,7 @@ struct MetalLock: View, Animatable {
     var sway = 0.06
     var spin = false
     var tilts = false
+    var fluid = false
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.palette) private var palette
@@ -28,7 +29,7 @@ struct MetalLock: View, Animatable {
     }
 
     var body: some View {
-        MetalTime(paused: finish == .logo && !spin && engine.settled) { time in
+        MetalTime(interval: fluid ? 1.0 / 60 : 1.0 / 30, paused: finish == .logo && !spin && engine.settled) { time in
             let pose = engine.pose(time: time, open: open, turn: turn, sway: sway, spin: spin, finish: finish, tilt: tilts ? FieldInput.shared.tilt : .zero)
             Rectangle()
                 .fill(finish == .ascii ? palette.text : .white)

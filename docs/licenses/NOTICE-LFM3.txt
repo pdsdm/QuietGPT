@@ -3,3 +3,9 @@ QuietGPT includes the LFM3-1.7B weights by Liquid AI, Inc., under the LFM Open L
 Source: https://huggingface.co/LiquidAI/LFM3-1.7B
 
 Changes: pdsdm converted the weights to Core ML for the Apple Neural Engine. The converted files use 8-bit palettized (LUT8) weights, are split into layer chunks, and have a separate 8-bit embedding table. These files are modified files and are not the original files from Liquid AI.
+
+QuietGPT also includes the LFM3-1.7B-DFlash2 draft weights by Liquid AI, Inc., under the same license.
+
+Source: https://huggingface.co/LiquidAI/LFM3-1.7B-DFlash2
+
+Changes: pdsdm converted the draft weights to Core ML with 8-bit palettized (LUT8) weights. The selector tables use 8-bit integers. These files are modified files and are not the original files from Liquid AI.

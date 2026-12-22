@@ -30,6 +30,7 @@ enum DebugSpeed {
         let tools: [String]
         let engine: [String]
         let thermal: String
+        let lowPower: Bool
         let reply: String
         let thoughtText: String
     }
@@ -91,6 +92,7 @@ enum DebugSpeed {
                 tools: message?.tools.map(\.summary) ?? [],
                 engine: EngineMetrics.log.withLock { $0 },
                 thermal: EngineMetrics.thermal(),
+                lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
                 reply: message?.text ?? "",
                 thoughtText: message?.thought ?? ""
             )

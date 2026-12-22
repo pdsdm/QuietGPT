@@ -86,6 +86,20 @@ struct ChatControllerTests {
         #expect(try context.fetch(FetchDescriptor<Message>()).count == 2)
     }
 
+    @Test func tryAgainKeepsTheOptionsOfTheMessage() async throws {
+        let (controller, _) = try makeController(reply: "answer")
+        let weather = try #require(Integration.featured.first { $0.id == "weather" })
+        let chosen = ChatController.SendOptions(searchWeb: false, integration: weather, readLibrary: true)
+
+        controller.send("Question", integration: weather, readLibrary: true)
+        await waitUntilIdle(controller)
+        controller.regenerate()
+        await waitUntilIdle(controller)
+
+        let question = try #require(controller.conversation?.orderedMessages.first)
+        #expect(controller.sendOptions == [question.id: chosen])
+    }
+
     @Test func currentFactsSearchAutomaticallyUnlessSomethingElseIsChosen() throws {
         let suite = "ChatControllerTests.autoSearch"
         let defaults = try #require(UserDefaults(suiteName: suite))

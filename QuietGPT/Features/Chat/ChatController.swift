@@ -6,6 +6,12 @@ import SwiftData
 @MainActor
 @Observable
 final class ChatController {
+    struct SendOptions: Equatable {
+        var searchWeb = false
+        var integration: Integration?
+        var readLibrary = false
+    }
+
     enum Phase: Equatable {
         case idle
         case thinking
@@ -28,6 +34,7 @@ final class ChatController {
     private(set) var completedReplies = 0
     private(set) var liveMetrics: ReplyMetrics?
     private(set) var lastMetrics: ReplyMetrics?
+    private(set) var sendOptions: [UUID: SendOptions] = [:]
     var draft = ""
 
     private static let thinksKey = "chat.thinks"
@@ -80,7 +87,9 @@ final class ChatController {
 
         let conversation = self.conversation ?? makeConversation(titled: prompt, in: context)
         let history = conversation.orderedMessages.map { ChatTurn(role: $0.role, text: $0.text) }
-        append(Message(role: .user, text: prompt), to: conversation)
+        let message = Message(role: .user, text: prompt)
+        sendOptions[message.id] = SendOptions(searchWeb: searchWeb, integration: integration, readLibrary: readLibrary)
+        append(message, to: conversation)
         draft = ""
         streamingText = ""
         streamingThought = ""
@@ -245,7 +254,8 @@ final class ChatController {
         }
         try? context.save()
         engine.forget(conversation.id)
-        send(prompt)
+        let options = sendOptions.removeValue(forKey: lastUser.id) ?? SendOptions()
+        send(prompt, searchWeb: options.searchWeb, integration: options.integration, readLibrary: options.readLibrary)
     }
 
     func delete(_ conversation: Conversation) {
@@ -265,6 +275,7 @@ final class ChatController {
         guard let context else { return }
         dropReply()
         startNew()
+        sendOptions = [:]
         engine.forgetAll()
         for conversation in (try? context.fetch(FetchDescriptor<Conversation>())) ?? [] {
             context.delete(conversation)

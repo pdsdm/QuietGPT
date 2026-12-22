@@ -56,6 +56,8 @@ nonisolated enum SearchIntent {
         #"\b(what s|what is|what are|whats) the (latest|newest|current)\b|\b(latest|newest) (version|model|iphone|news|release|update|season|episode|album|movie|film)\b"#,
         #"\b(ultima|ultimo|darrera|darrer) (version|modelo|model|temporada|capitulo|episodio|capitol|disco|pelicula|actualizacion|actualitzacio|iphone)\b"#,
         #"\b(currently|right now|actualmente|ahora mismo|actualment|ara mateix|en este momento)\b"#,
+        #"\bresultados? del? (el |la )?(fc )?(barca|barcelona|real madrid|madrid|atletico|betis|sevilla|valencia|villarreal|girona|athletic|real sociedad|espanyol|f1|formula 1|motogp)\b"#,
+        #"\bque (paso|ha pasado) (hoy|ayer|anoche) en\b"#,
         #"\b(what happened|que ha pasado|que ha passat)\b.*\b(today|hoy|avui)\b"#,
     ])
 

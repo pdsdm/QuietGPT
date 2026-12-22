@@ -1,0 +1,172 @@
+import Foundation
+
+nonisolated struct DeepRequest: Equatable, Sendable {
+    enum Kind: Equatable, Sendable {
+        case news
+        case topic
+    }
+
+    var kind: Kind
+    var question: String
+    var language: String
+    var searches: Bool
+    var extended = false
+    var covered: [String] = []
+}
+
+nonisolated enum DeepIntent {
+    private static func compile(_ pattern: String) -> NSRegularExpression? {
+        try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
+    }
+
+    private static let short = compile(#"\b(brief|briefly|in short|short answer|quick answer|in (one|a|two|three|\d+) (word|words|sentence|sentences|line|lines|bullet|bullets|points)|one word|yes or no|tl ?dr|breve|brevemente|en corto|respuesta corta|en (una|dos|tres|pocas|\d+) (palabra|palabras|frase|frases|linea|lineas|puntos)|si o no|rapidamente|breument|en (una|dues|tres|poques) (paraula|paraules|frase|frases|linia|linies)|en bref|en une phrase|kurz|in einem satz)\b"#)
+    private static let quickFact = compile(#"^\W*((and|y|i|oye|hey|please|tell me|dime|sabes|do you know) )*((what|which) (is|was|s) the (capital|population|currency|height|area|distance|boiling point|melting point|age|phone|address|year|date|time|word|plural|name|symbol|flag|price|weather)|how (many|much|old|tall|far|big|long|deep|high|heavy)|when (was|is|did|does|were|will)|where (is|was|are|were)|who (is|was|s|wrote|painted|invented|discovered|won|directed|founded|sang|made)|(cual|quin|quina) (es|era) (la|el|l) ?(capital|poblacion|poblacio|moneda|altura|distancia|edad|edat|fecha|data|nombre|nom|simbolo|precio|preu|hora)|cuant[oa]s?|quant[a]?s?|cuando|quan|donde|on (es|esta)|quien (es|fue|era|escribio|pinto|invento|descubrio|gano|dirigio|fundo)|qui (es|va|era)|en que (ano|pais|ciudad)|a que hora|combien|quand|wann|wo ist|wer (ist|war))\b"#)
+    private static let explains = compile(#"\b(why|how (do|does|did|can|could|to|is|are|was|were|come|should|would)|explain|what (is|are|was|were|does|do|did|causes|caused|happened|happens|if)|what s|tell me (more )?(about|everything)|teach me|learn|understand|overview|history of|difference|differences|compare|comparison|versus|vs|pros and cons|advantages|disadvantages|causes|consequences|impact|effects|role of|analy[sz]e|analysis|research|investigate|in depth|in detail|detailed|deep dive|best way|ways to|tips|guide|recommend|advice|ideas for|por que|como (funciona|funcionan|se|puedo|hacer|afecta|es|son|fue|era|surgio|empezo|llego|mejorar|aprender)|explica\w*|que (es|son|era|eran|fue|fueron|significa|paso|pasa|pasaria|causa|causo|opinas|diferencia|ventajas|sabes)|ha pasado|hablame|cuentame|ensename|quiero (saber|aprender|entender)|aprender|entender|historia de|diferencias?|compara\w*|ventajas|desventajas|causas|consecuencias|impacto|efectos|analiza\w*|analisis|investiga\w*|a fondo|en detalle|detalladamente|profundiza\w*|consejos|guia|mejor manera|formas de|recomienda\w*|per que|com (funciona|funcionen|es|puc|fer|va)|parla m|explica m|que es|vull (saber|aprendre|entendre)|historia (de|del)|avantatges|causes|consequencies|analitza|pourquoi|comment|explique\w*|qu est ce|warum|wie funktioniert|erklar\w*|was ist)\b"#)
+    private static let report = compile(#"\b(pdf|report|article|essay|dossier|paper|white paper|informe|articulo|ensayo|reportaje|trabajo|documento|article|assaig|rapport|dossier|bericht|aufsatz|research|investiga\w*|investigate|in depth|deep dive|a fondo|a fons|exhaustiv\w*|en profundidad|full guide|guia completa)\b"#)
+    private static let reportRequest = compile(#"\b(write|make|create|generate|prepare|do|give|haz|hazme|hacer|hagas|crea|creame|genera|generame|prepara|preparame|escribe|escribeme|redacta|redactame|quiero|dame|fes|fes me|escriu|redacta|fais|ecris|mach|schreib)\b.*\b(pdf|report|article|essay|dossier|informe|articulo|ensayo|reportaje|documento|assaig|rapport|bericht)\b.*\b(about|on|of|sobre|acerca|de|del|que|with|con|sur|uber|zu)\b"#)
+    private static let other = compile(#"\b(rewrite|draft|compose|translate|summari[sz]e (this|the following)|shorten|polish|proofread|rephrase|correct|make (this|it)|poem|story|email|mail|letter|message|caption|tweet|joke|recipe|code|function|script|regex|swift|python|javascript|sql|how do you say|escribeme|escribele|reescribe|traduce|traducir|traduccion|acorta|corrige|poema|cuento|correo|carta|mensaje|chiste|receta|codigo|funcion|como se dice|reescriu|tradueix|traduir|corregeix|conte|missatge|com es diu|acudit|recepta|codi|traduis|corrige|ubersetz\w*|you|your|ask me|one question at a time|eres|tu nombre|preguntame|quien te|i will paste|voy a pegar)\b"#)
+    private static let secondPerson = compile(#"\b(who|what) are you\b|\b(are|can|do|did|will|would) you\b|\byour (name|privacy|model)\b"#)
+    private static let sensitive = compile(#"\b(symptom\w*|disease|cancer|hiv|std|pregnan\w*|abortion|depress\w*|anxiety|suicid\w*|self harm|medication|dose|dosage|pill|drug|drugs|addict\w*|sex|sexual\w*|porn\w*|gay|lesbian|trans|divorce|lawsuit|arrested|sintoma\w*|enfermedad\w*|vih|its|embaraz\w*|aborto|depresion|ansiedad|suicid\w*|autolesi\w*|medicament\w*|dosis|pastilla\w*|droga\w*|adicc\w*|sexo|porno\w*|lesbiana|divorcio|demanda|detenid\w*|malaltia|malalties|embaras|avortament|depressio|ansietat|drogues|sexe|divorci)\b"#)
+    private static let more = compile(#"^\W*((pero|but|vale|ok|okay|y|and|i|si|yes|no|please|por favor|oye|hey|can you|could you|puedes|podrias|pots) )*(dame|give me|quiero|i want|necesito|i need|dime|tell me|cuentame|explica\w*|explain|profundiza|amplia\w*|desarrolla\w*|expand|elaborate|go deeper|go on|continue|continua|sigue|investiga|research|dig|know|saber|vull|dona m|digues m|mas|more|mes|why|por que|per que|how|como|com|how so|por|what else|que mas)\b"#)
+    private static let moreFiller: Set<String> = ["pero", "but", "vale", "ok", "okay", "y", "and", "i", "si", "yes", "no", "please", "por", "favor", "oye", "hey", "can", "could", "you", "puedes", "podrias", "pots", "dame", "give", "me", "quiero", "want", "necesito", "need", "dime", "tell", "cuentame", "explica", "explicame", "explicamelo", "explain", "profundiza", "amplia", "ampliame", "amplialo", "desarrolla", "desarrollalo", "expand", "elaborate", "go", "deeper", "on", "continue", "continua", "sigue", "investiga", "investigalo", "research", "dig", "know", "saber", "vull", "dona", "m", "digues", "mas", "more", "mes", "why", "que", "per", "how", "como", "com", "so", "what", "else", "info", "informacion", "information", "informacio", "detalle", "detalles", "details", "detail", "sobre", "about", "eso", "esto", "ello", "that", "this", "it", "them", "aixo", "a", "fondo", "fons", "in", "en", "depth", "de", "del", "la", "el", "los", "las", "lo", "the", "of", "to", "noticia", "noticias", "news", "story", "stories", "one", "ones", "cosas", "things", "todo", "todas", "everything", "each", "cada", "una", "uno", "un", "poco", "bit", "little", "mejor", "better", "bien", "is", "es", "son", "are", "with", "con", "un", "tema", "topic", "again", "otra", "vez", "te", "he", "pedido", "largo", "larga", "longer", "long", "completo", "completa", "full", "muy", "mucha", "mucho", "much", "respuesta", "answer"]
+    private static let ordinals: [(Int, Set<String>)] = [
+        (0, ["first", "1st", "primera", "primer", "primero", "1"]), (1, ["second", "2nd", "segunda", "segundo", "segona", "segon", "2"]),
+        (2, ["third", "3rd", "tercera", "tercer", "tercero", "3"]), (3, ["fourth", "4th", "cuarta", "cuarto", "quarta", "quart", "4"]),
+        (4, ["fifth", "5th", "quinta", "quinto", "cinquena", "cinque", "5"]), (5, ["sixth", "6th", "sexta", "sexto", "sisena", "sise", "6"]),
+        (-1, ["last", "ultima", "ultimo", "darrera", "darrer"]),
+    ]
+
+    private static func has(_ expression: NSRegularExpression?, _ text: String) -> Bool {
+        expression?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+    }
+
+    static func request(_ prompt: String, history: [ChatTurn], autoSearch: Bool, forceSearch: Bool = false) -> DeepRequest? {
+        let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = plain(trimmed)
+        guard !trimmed.isEmpty, trimmed.count <= 400, !has(short, text), !ToolRouter.needsTools(trimmed) else { return nil }
+        let language = DeepLanguage.code(of: trimmed, history: history)
+        if let follow = followUp(trimmed, text: text, history: history) {
+            return DeepRequest(kind: follow.news ? .news : .topic, question: follow.question, language: language, searches: forceSearch || (autoSearch && mayLeave(follow.question)), covered: follow.covered)
+        }
+        let previous = history.last { $0.role == .user }?.text
+        if let place = NewsFeedTool.followUp(trimmed, previous: previous) {
+            return DeepRequest(kind: .news, question: place, language: DeepLanguage.code(of: previous ?? trimmed, history: []), searches: autoSearch || forceSearch)
+        }
+        if NewsFeedTool.requestsHeadlines(trimmed) {
+            return DeepRequest(kind: .news, question: trimmed, language: language, searches: autoSearch || forceSearch)
+        }
+        let asksReport = has(reportRequest, text)
+        guard asksReport || (!has(other, text) && !has(secondPerson, text) && !has(quickFact, text) && has(explains, text)) else { return nil }
+        guard asksReport || text.split(separator: " ").count >= 3 else { return nil }
+        return DeepRequest(kind: .topic, question: subject(of: trimmed), language: language, searches: forceSearch || (autoSearch && mayLeave(trimmed)), extended: has(report, text))
+    }
+
+    static func mayLeave(_ question: String) -> Bool {
+        SearchIntent.maySearch(question) && !has(sensitive, plain(question))
+    }
+
+    static func plain(_ prompt: String) -> String {
+        ToolRouter.normalized(prompt).replacingOccurrences(of: #"[^\p{L}\p{N}]+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+    }
+
+    static func subject(of prompt: String) -> String {
+        let pattern = #"(?i)^\W*(?:(?:please|por favor|si us plau|can you|could you|puedes|podr[ií]as|quiero que|i want you to)\s+)*(?:me\s+)?(?:write|make|create|generate|prepare|give|do|haz(?:me)?|hagas|crea(?:me)?|genera(?:me)?|prepara(?:me)?|escribe(?:me)?|redacta(?:me)?|dame|quiero|fes(?:-me)?|escriu)\b.{0,40}?\b(?:pdf|report|article|essay|dossier|informe|art[ií]culo|ensayo|reportaje|documento|assaig)\b(?:\s+(?:muy\s+)?(?:completo|largo|detallado|detailed|long|full|en pdf|in pdf))*\s+(?:about|on|sobre|acerca de|de|del|of|que explique|que hable de)\s+"#
+        guard let range = prompt.range(of: pattern, options: .regularExpression) else { return prompt }
+        let rest = prompt[range.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+        return rest.count >= 3 ? rest : prompt
+    }
+
+    private static func followUp(_ prompt: String, text: String, history: [ChatTurn]) -> (question: String, news: Bool, covered: [String])? {
+        guard let answer = history.last(where: { $0.role == .assistant })?.text, !answer.isEmpty else { return nil }
+        let words = text.split(separator: " ").map(String.init)
+        guard !words.isEmpty, words.count <= 14 else { return nil }
+        let titles = titles(in: answer)
+        if titles.count > 1, words.count <= 12, has(more, text) || words.count <= 4,
+           let index = ordinals.first(where: { !$0.1.isDisjoint(with: words) })?.0 {
+            let position = index < 0 ? titles.count - 1 : index
+            if titles.indices.contains(position) { return (titles[position], false, []) }
+        }
+        let extra = words.filter { !moreFiller.contains($0) }
+        if has(more, text), !extra.isEmpty, titles.count > 1 {
+            let match = titles.map { title in
+                let stems = DeepText.stems(title)
+                return (title, extra.filter { word in stems.contains(String(word.prefix(6))) }.count)
+            }.max { $0.1 < $1.1 }
+            if let match, match.1 > 0, match.1 * 2 >= extra.count { return (match.0, false, []) }
+        }
+        guard has(more, text), extra.isEmpty, let origin = origin(of: history) else { return nil }
+        let news = NewsFeedTool.requestsHeadlines(origin)
+        let why = has(compile(#"\b(why|por que|per que)\b"#), text)
+        return (why && !news ? "\(prompt.trimmingCharacters(in: .punctuationCharacters)): \(origin)" : origin, news, news ? [] : titles)
+    }
+
+    private static func origin(of history: [ChatTurn]) -> String? {
+        history.reversed().first { turn in
+            guard turn.role == .user else { return false }
+            let words = plain(turn.text).split(separator: " ").map(String.init)
+            return words.contains { !moreFiller.contains($0) }
+        }.map { subject(of: String($0.text.prefix(300))) }
+    }
+
+    static func titles(in answer: String) -> [String] {
+        answer.components(separatedBy: "\n").compactMap { line in
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            var title: String
+            if trimmed.hasPrefix("## ") || trimmed.hasPrefix("### ") {
+                title = trimmed.drop { $0 == "#" }.trimmingCharacters(in: .whitespaces)
+            } else if trimmed.hasPrefix("**["), trimmed.hasSuffix("**") {
+                title = trimmed
+            } else {
+                return nil
+            }
+            title = title.replacingOccurrences(of: #"\[((?:\\.|[^\]])*)\]\([^)]*\)"#, with: "$1", options: .regularExpression)
+                .replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "\\", with: "")
+            return DeepLanguage.isSourcesTitle(title) || title.isEmpty ? nil : title
+        }
+    }
+}
+
+nonisolated enum DeepLanguage {
+    static let supported: Set<String> = ["en", "es", "ca", "fr", "de", "it", "pt"]
+
+    static func code(of prompt: String, history: [ChatTurn]) -> String {
+        let texts = [prompt] + history.reversed().filter { $0.role == .user }.map(\.text)
+        for text in texts where text.filter(\.isLetter).count >= 8 {
+            if TextLanguage.isCatalan(text) { return "ca" }
+            return WikipediaSearchTool.language(of: text)
+        }
+        return WikipediaSearchTool.language(of: prompt)
+    }
+
+    static func name(_ code: String) -> String {
+        ["en": "English", "es": "Spanish", "ca": "Catalan", "fr": "French", "de": "German", "it": "Italian", "pt": "Portuguese"][code] ?? "English"
+    }
+
+    static func isSourcesTitle(_ title: String) -> Bool {
+        ["sources", "fuentes", "fonts", "quellen", "fonti", "fontes"].contains(title.lowercased())
+    }
+
+    static func sources(_ code: String) -> String {
+        ["es": "Fuentes", "ca": "Fonts", "fr": "Sources", "de": "Quellen", "it": "Fonti", "pt": "Fontes"][code] ?? "Sources"
+    }
+
+    static func sections(_ code: String) -> [String] {
+        switch code {
+        case "es": ["Contexto y origen", "Cómo funciona en detalle", "Las causas principales", "Consecuencias y efectos", "Ejemplos concretos", "Debates y dudas abiertas", "Situación actual"]
+        case "ca": ["Context i origen", "Com funciona en detall", "Les causes principals", "Conseqüències i efectes", "Exemples concrets", "Debats i dubtes oberts", "Situació actual"]
+        case "fr": ["Contexte et origine", "Le fonctionnement en détail", "Les causes principales", "Conséquences et effets", "Exemples concrets", "Débats et questions ouvertes", "Situation actuelle"]
+        case "de": ["Hintergrund und Ursprung", "Wie es im Detail funktioniert", "Die wichtigsten Ursachen", "Folgen und Wirkungen", "Konkrete Beispiele", "Debatten und offene Fragen", "Aktuelle Lage"]
+        default: ["Background and origin", "How it works in detail", "The main causes", "Consequences and effects", "Concrete examples", "Debates and open questions", "Where things stand now"]
+        }
+    }
+
+    static func noNews(_ code: String) -> String {
+        switch code {
+        case "es": "No he encontrado noticias recientes sobre este tema. Estas son las noticias principales."
+        case "ca": "No he trobat notícies recents sobre aquest tema. Aquestes són les notícies principals."
+        case "fr": "Je n'ai pas trouvé d'actualité récente sur ce sujet. Voici les principales nouvelles."
+        case "de": "Ich habe keine aktuellen Nachrichten zu diesem Thema gefunden. Das sind die wichtigsten Nachrichten."
+        default: "I found no recent news on this topic. These are the main stories."
+        }
+    }
+}

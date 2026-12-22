@@ -1,6 +1,6 @@
 import Foundation
 
-struct ChatChart: Equatable {
+nonisolated struct ChatChart: Equatable {
     enum Kind: String, Equatable {
         case bar
         case line
@@ -115,7 +115,7 @@ struct ChatChart: Equatable {
     private static func labelCounts(for kind: Kind) -> ClosedRange<Int> {
         switch kind {
         case .bar: 1...24
-        case .line: 2...24
+        case .line: 2...80
         case .pie: 2...8
         }
     }
@@ -172,7 +172,7 @@ struct ChatChart: Equatable {
     }
 }
 
-private struct Wire: Decodable {
+private nonisolated struct Wire: Decodable {
     struct Entry: Decodable {
         let name: String?
         let values: [WireCell]
@@ -187,7 +187,7 @@ private struct Wire: Decodable {
     let note: String?
 }
 
-private enum WireCell: Decodable {
+private nonisolated enum WireCell: Decodable {
     case number(Double)
     case text(String)
 

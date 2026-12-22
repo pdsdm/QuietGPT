@@ -3,9 +3,10 @@ import Foundation
 nonisolated struct SourceCheck {
     private let sourceNumbers: Set<String>
     private let sourceValues: [Double]
+    private let sourceAmounts: [Double]
+    private let sourceCoefficients: Set<Double>
     private let sourceSentences: [(text: String, words: Set<String>)]
 
-    private static let numberPattern = #"\d{1,3}(?:[ \u00A0\u202F\u2009.,]\d{3})+(?!\d)|\d+(?:[.,]\d+)?"#
     private static let claims = [
         #"\b(primer|primera|primero|first|premier|premiere|erste|erster|erstes)\b"#,
         #"\boriginal"#,
@@ -17,9 +18,15 @@ nonisolated struct SourceCheck {
     init(sources: String, question: String, now: Date = .now, calendar: Calendar = .current) {
         let today = calendar.dateComponents([.year, .month, .day], from: now)
         let known = sources + "\n" + question + "\n" + [today.year, today.month, today.day].compactMap { $0.map(String.init) }.joined(separator: "\n")
-        let numbers = Self.numbers(in: known).map(\.key)
-        sourceNumbers = Set(numbers)
-        sourceValues = Set(numbers).compactMap(Double.init)
+        let found = known.components(separatedBy: "\n---\n").flatMap { part in
+            let comma = Separator.usesComma(part)
+            return SourceNumber.all(in: part, comma: comma, language: comma ? "es" : "en", scales: SourceNumber.headerScales(in: part))
+        }
+        let plain = found.filter(\.isPlain)
+        sourceNumbers = Set(plain.map(\.key))
+        sourceValues = Set(plain.map(\.key)).compactMap(Double.init)
+        sourceAmounts = Set(found.flatMap(\.amounts)).sorted()
+        sourceCoefficients = Set(found.flatMap(\.coefficients))
         sourceSentences = Self.sentences(in: sources.replacingOccurrences(of: "\n", with: ". ")).map { ($0, Self.words(in: $0)) }
     }
 
@@ -27,6 +34,7 @@ nonisolated struct SourceCheck {
         var kept: [String] = []
         var fenced = false
         var removed = false
+        let style = Style(answer)
         for line in answer.components(separatedBy: "\n") {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             if trimmed.hasPrefix("```") {
@@ -39,13 +47,13 @@ nonisolated struct SourceCheck {
                 continue
             }
             if trimmed.hasPrefix("|") {
-                if supports(trimmed) { kept.append(line) } else { removed = true }
+                if supports(trimmed, style: style) { kept.append(line) } else { removed = true }
                 continue
             }
             let marker = line.range(of: #"^\s*(?:[-*•]|\d+[.)]|>)\s+"#, options: .regularExpression).map { String(line[$0]) } ?? ""
             let body = String(line.dropFirst(marker.count))
             let sentences = Self.sentences(in: body)
-            let good = sentences.compactMap(repaired)
+            let good = sentences.compactMap { repaired($0, style: style) }
             if good != sentences { removed = true }
             if !good.isEmpty { kept.append(marker + good.joined(separator: " ")) }
         }
@@ -59,15 +67,15 @@ nonisolated struct SourceCheck {
         return hasText ? result : answer + "\n\n" + String(localized: "I could not confirm this in the sources.")
     }
 
-    private func repaired(_ sentence: String) -> String? {
-        if supports(sentence) { return sentence }
+    private func repaired(_ sentence: String, style: Style) -> String? {
+        if supports(sentence, style: style) { return sentence }
         let short = sentence.replacingOccurrences(of: #"\s*\([^()]*\)"#, with: "", options: .regularExpression)
-        if short != sentence, supports(short), Self.stands(short) { return short }
+        if short != sentence, supports(short, style: style), Self.stands(short) { return short }
         var end = short.endIndex
         while let cut = short.range(of: #"[,;]\s"#, options: [.regularExpression, .backwards], range: short.startIndex..<end) {
             end = cut.lowerBound
             let start = String(short[..<end])
-            if supports(start), Self.stands(start) { return start + "." }
+            if supports(start, style: style), Self.stands(start) { return start + "." }
         }
         return nil
     }
@@ -78,9 +86,24 @@ nonisolated struct SourceCheck {
         return text.split(separator: " ").count >= 4 && !openers.contains(first) && text.components(separatedBy: "**").count % 2 == 1
     }
 
+    private struct Style {
+        let evidence: Bool?
+        let language: String
+
+        init(_ answer: String) {
+            evidence = Separator.evidence(answer)
+            language = WikipediaSearchTool.language(of: answer)
+        }
+    }
+
     func supports(_ text: String) -> Bool {
-        let numbers = Self.numbers(in: text)
-        guard numbers.allSatisfy({ supports($0) }) else { return false }
+        supports(text, style: Style(text))
+    }
+
+    private func supports(_ text: String, style: Style) -> Bool {
+        let numbers = SourceNumber.all(in: text, comma: style.evidence, language: style.language)
+        let table = text.hasPrefix("|") || numbers.contains { !$0.isPlain }
+        guard numbers.allSatisfy({ supports($0, loose: table) }) else { return false }
         let normal = ToolRouter.normalized(text).replacingOccurrences(of: #"[,;:]\s|[()]|\s(?:y|i|and|et|und)\s"#, with: "\u{0}", options: .regularExpression)
         let clauses = normal.components(separatedBy: "\u{0}")
         for claim in Self.claims {
@@ -95,13 +118,21 @@ nonisolated struct SourceCheck {
         return true
     }
 
-    private func supports(_ number: (key: String, scale: Double)) -> Bool {
-        if number.scale == 1, sourceNumbers.contains(number.key) { return true }
-        guard let value = Double(number.key) else { return false }
-        if number.scale > 1 {
-            let full = value * number.scale
-            return sourceNumbers.contains(number.key) || sourceValues.contains { abs($0 - full) <= full * 0.03 }
+    private func hasAmount(_ value: Double, tolerance: Double) -> Bool {
+        let low = value * (1 - tolerance), high = value * (1 + tolerance)
+        var start = 0, end = sourceAmounts.count
+        while start < end {
+            let middle = (start + end) / 2
+            if sourceAmounts[middle] < low { start = middle + 1 } else { end = middle }
         }
+        return start < sourceAmounts.count && sourceAmounts[start] <= high
+    }
+
+    private func supports(_ number: SourceNumber, loose: Bool) -> Bool {
+        if number.isPlain, sourceNumbers.contains(number.key) { return true }
+        if number.amounts.contains(where: { hasAmount($0, tolerance: number.isPlain ? 1e-9 : 0.03) }) { return true }
+        guard number.isPlain, let value = Double(number.key) else { return false }
+        if loose, !sourceCoefficients.isDisjoint(with: number.coefficients) { return true }
         let large = sourceValues.filter { $0 >= 1000 && !(1000...2100).contains($0) }.prefix(60)
         for a in large {
             for b in large where a > b {
@@ -110,22 +141,6 @@ nonisolated struct SourceCheck {
             }
         }
         return false
-    }
-
-    static func numbers(in text: String) -> [(key: String, scale: Double)] {
-        guard let regex = try? NSRegularExpression(pattern: numberPattern) else { return [] }
-        return regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { match in
-            guard let range = Range(match.range, in: text) else { return nil }
-            var key = String(text[range])
-            if key.range(of: #"^\d{1,3}(?:[^\d]\d{3})+$"#, options: .regularExpression) != nil {
-                key.removeAll { !$0.isNumber }
-            } else {
-                key = key.replacingOccurrences(of: ",", with: ".")
-            }
-            let after = ToolRouter.normalized(String(text[range.upperBound...].prefix(14)))
-            let scale: Double = after.range(of: #"^[\s*]*mil+i?on"#, options: .regularExpression) != nil ? 1_000_000 : 1
-            return (key, scale)
-        }
     }
 
     private static func sentences(in text: String) -> [String] {

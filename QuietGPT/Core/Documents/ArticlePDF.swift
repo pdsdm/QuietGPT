@@ -57,7 +57,7 @@ enum ArticlePDF {
 
     static func fileName(for title: String, taken: (String) -> Bool = { _ in false }) -> String {
         let marks = CharacterSet(charactersIn: "/\\:*?\"<>|¿¡@%#").union(.controlCharacters).union(.newlines)
-        let safe = title.components(separatedBy: marks).joined(separator: " ").split(separator: " ").joined(separator: " ")
+        let safe = title.replacingOccurrences(of: ": ", with: " - ").components(separatedBy: marks).joined(separator: " ").split(separator: " ").joined(separator: " ")
         var base = String(safe.prefix(60)).trimmingCharacters(in: CharacterSet(charactersIn: " .…,;"))
         if base.isEmpty { base = String(localized: "Document") }
         var name = "\(base).pdf"

@@ -119,7 +119,7 @@ struct ChatPDFTests {
     }
 
     @Test func fileNamesAreSafeAndUnique() {
-        #expect(ArticlePDF.fileName(for: "¿Qué es A/B: \"test\"?") == "Qué es A B test.pdf")
+        #expect(ArticlePDF.fileName(for: "¿Qué es A/B: \"test\"?") == "Qué es A B - test.pdf")
         #expect(ArticlePDF.fileName(for: "Té") { $0 == "Té.pdf" } == "Té 2.pdf")
         #expect(ArticlePDF.fileName(for: "...").hasSuffix(".pdf"))
         #expect(ArticlePDF.fileName(for: String(repeating: "a", count: 300)).count == 64)

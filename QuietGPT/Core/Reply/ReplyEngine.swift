@@ -56,6 +56,10 @@ final class ReplyEngine {
         engine.readiness
     }
 
+    func isNotice(_ text: String) -> Bool {
+        !isAvailable && text == engine.unavailableReply
+    }
+
     func prepare() {
         engine.prepare()
     }

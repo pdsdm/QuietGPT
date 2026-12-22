@@ -43,6 +43,10 @@ nonisolated final class LivePhoneData: PhoneData, @unchecked Sendable {
     }
 
     func allow(_ access: PhoneAccess) async -> Bool {
+        await AccessSwitches.allows(access) { await ask(access) }
+    }
+
+    func ask(_ access: PhoneAccess) async -> Bool {
         switch access {
         case .calendar:
             switch EKEventStore.authorizationStatus(for: .event) {

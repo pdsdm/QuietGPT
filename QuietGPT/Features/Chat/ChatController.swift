@@ -120,6 +120,7 @@ final class ChatController {
         var options = TextOptions(thinking: thinks && canThink)
         options.localDocuments = library.context(for: prompt, previous: previous)
         let readsNews = choice == nil && !readLibrary && mentionedFiles.isEmpty && NewsFeedTool.requestsHeadlines(prompt)
+        var refusal: String?
         if engine.supportsTools {
             if let native = choice?.nativeTool {
                 options.tools = [native]
@@ -127,7 +128,9 @@ final class ChatController {
                 options.tools = [NewsFeedTool()]
                 options.directSearch = prompt
             } else if connector == nil, !readLibrary, mentionedFiles.isEmpty {
-                options.tools = ToolRouter.tools(for: prompt)
+                let wanted = ToolRouter.tools(for: prompt)
+                options.tools = AccessSwitches.offered(wanted)
+                refusal = AccessSwitches.refused(wanted).map(AccessSwitches.refusal)
             }
             if choice?.id == Integration.exa.id {
                 options.directSearch = prompt
@@ -159,6 +162,13 @@ final class ChatController {
                     self.streamingThought = thought
                 }
             }
+        }
+        if let refusal {
+            engine.forget(conversation.id)
+            liveMetrics = nil
+            streamingText = refusal
+            finishReply(token, in: conversation)
+            return
         }
         task = Task { [weak self, engine] in
             defer {
@@ -248,9 +258,10 @@ final class ChatController {
 
     func answer(_ allowed: Bool) {
         let pending = waiting
+        let blocked = proposals.contains { AccessSwitches.blocks($0.tool) }
         waiting = nil
         proposals = []
-        pending?.resume(returning: allowed)
+        pending?.resume(returning: allowed && !blocked)
     }
 
     nonisolated static func isSearch(_ proposals: [ToolProposal]) -> Bool {

@@ -10,10 +10,14 @@ final class BaselineChat {
         var failure: String?
     }
 
+    var offline = false
     private let engine = ReplyEngine(engine: CoreMLTextEngine())
     private let id = UUID()
 
     func answer(_ prompt: String, history: [ChatTurn], searchWeb: Bool = false) async -> Answer {
+        if offline, searchWeb || SearchIntent.needsSearch(prompt) || NewsFeedTool.requestsHeadlines(prompt) || NewsFeedTool.followUp(prompt, previous: history.last { $0.role == .user }?.text) != nil {
+            return Answer(route: "skipped", failure: "needs a search")
+        }
         let previous = history.last { $0.role == .user }?.text
         let needsSearch = searchWeb || SearchIntent.needsSearch(prompt)
         let choice: Integration? = needsSearch ? .exa : nil

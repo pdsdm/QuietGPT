@@ -104,6 +104,10 @@ enum DebugLaunch {
             tab = .keyboard
             Task { await DebugEval.runPlan() }
         }
+        if DebugSpeed.isPlanned {
+            tab = .keyboard
+            Task { await DebugSpeed.run() }
+        }
         if DebugBattery.isPlanned {
             tab = .keyboard
             Task { await DebugBattery.run() }

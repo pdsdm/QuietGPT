@@ -54,6 +54,9 @@ struct ChatScreen: View {
         }
         .overlay { documentViewer }
         .animation(Motion.soft, value: openedPlace)
+        .alert("I couldn't make the PDF.", isPresented: Binding(get: { controller.pdfFailure != nil }, set: { if !$0 { controller.pdfFailure = nil } })) {
+            Button("OK", role: .cancel) { controller.pdfFailure = nil }
+        } message: { Text(controller.pdfFailure ?? "") }
         .sheet(isPresented: $showingTools) {
             ChatToolsMenu(
                 installed: installed, library: library, hasTools: controller.canSearchWeb,
@@ -109,6 +112,10 @@ struct ChatScreen: View {
         .onAppear {
             if DebugLaunch.opensMonitor { monitorShown = true }
             if DebugLaunch.workflows != nil { showingWorkflows = true }
+        }
+        .onChange(of: controller.completedReplies) {
+            guard DebugLaunch.opensPDF, let answer = controller.conversation?.orderedMessages.last(where: { $0.role == .assistant }) else { return }
+            openPDF(of: answer)
         }
         #endif
     }
@@ -243,7 +250,9 @@ struct ChatScreen: View {
                                     onOpenPage: {
                                         KeyboardDismissal.hide()
                                         openedPlace = message.place
-                                    }
+                                    },
+                                    hasPDF: controller.pdf(of: message) != nil,
+                                    onOpenPDF: { openPDF(of: message) }
                                 )
                             }
                         }
@@ -272,6 +281,15 @@ struct ChatScreen: View {
         .scrollIndicators(.hidden)
     }
 
+    private func openPDF(of message: Message) {
+        KeyboardDismissal.hide()
+        do {
+            openedPlace = DocumentPlace(fileID: try controller.makePDF(of: message).id)
+        } catch {
+            controller.pdfFailure = error.localizedDescription
+        }
+    }
+
     private func page(of message: Message) -> Int? {
         guard let place = message.place, library.files.contains(where: { $0.id == place.fileID }) else { return nil }
         return place.page + 1
@@ -281,7 +299,7 @@ struct ChatScreen: View {
     private var documentViewer: some View {
         if let openedPlace, let file = library.files.first(where: { $0.id == openedPlace.fileID }) {
             NavigationStack {
-                DocumentViewer(library: library, controller: controller, file: file, place: openedPlace) {
+                DocumentViewer(library: library, controller: controller, file: file, place: openedPlace.marksText ? openedPlace : nil) {
                     KeyboardDismissal.hide()
                     self.openedPlace = nil
                 }

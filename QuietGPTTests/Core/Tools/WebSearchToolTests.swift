@@ -209,6 +209,25 @@ struct WebSearchToolTests {
         #expect(!NewsFeedTool.requestsHeadlines(prompt))
     }
 
+    @Test(arguments: [("Dame las 10 noticias más importantes de tecnología", 10), ("dame las diez noticias", 10), ("Top 3 news today", 3), ("Show me 8 technology news", 8), ("Dame 25 noticias", 10), ("Qué noticias hay hoy", 6), ("Noticias del 10 de mayo", 6), ("Noticias de las últimas 24 horas", 6)])
+    func newsReadsTheCountInTheRequest(prompt: String, count: Int) {
+        #expect(NewsFeedTool.requestedCount(in: prompt) == count)
+    }
+
+    @Test(arguments: [(nil, "Qué noticias hay hoy", 6), (nil, "Dame las 10 noticias", 10), (3, "Dame las 10 noticias", 3), (9, "tecnología", 9)] as [(Int?, String, Int)])
+    func newsGivesTheRequestedNumberOfItems(count: Int?, query: String, expected: Int) async {
+        let tool = NewsFeedTool(count: count, language: "es") { request in
+            let items = (1...12).map { "<item><title>Titular \($0)</title><link>https://news.test/\(request.url!.absoluteString.count)-\($0)</link><pubDate>Mon, 21 Dec 2026 08:00:00 GMT</pubDate></item>" }
+            return (Data("<rss><channel>\(items.joined())</channel></rss>".utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        let context = ToolContext(now: Self.date(2026, 12, 22), calendar: .current, data: MockPhoneData(.init()))
+        guard case .proposal(_, let apply) = await tool.step(["query": query], context: context) else {
+            Issue.record("No proposal")
+            return
+        }
+        #expect(await apply().sources.count == expected)
+    }
+
     @Test func newsRemovesTheReadMoreLink() {
         let xml = "<rss><channel><item><title>A</title><description><![CDATA[Un acuerdo cerrado&nbsp;<a href='x'>Leer</a>]]></description></item><item><title>B</title><description>Tiempo de Leer más</description></item></channel></rss>"
         #expect(NewsFeedTool.parse(Data(xml.utf8)).map(\.detail) == ["Un acuerdo cerrado", "Tiempo de Leer más"])

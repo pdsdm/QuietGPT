@@ -226,7 +226,7 @@ final class CoreMLTextEngine: TextEngine {
             if cancelled.withLock({ $0 }) { throw DeepError.paused }
             return raw
         }
-        let writer = DeepWriter(research: options.research ?? .live(), now: options.now ?? .now, calendar: .current, pass: pass, onStep: { onTool?($0) })
+        let writer = DeepWriter(research: options.research ?? .live(connection: request.searches ? Integration.exa.connection : nil), now: options.now ?? .now, calendar: .current, pass: pass, onStep: { onTool?($0) })
         return AsyncThrowingStream { continuation in
             let task = Task {
                 do {

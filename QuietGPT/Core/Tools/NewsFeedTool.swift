@@ -105,14 +105,7 @@ nonisolated struct NewsFeedTool: AssistantTool {
         let language = language ?? WikipediaSearchTool.language(of: query)
         let count = min(max(count ?? Self.requestedCount(in: query), 1), Self.maximumCount)
         let (feeds, topics, section) = Self.selection(for: query, language: language)
-        let found = await withTaskGroup(of: (Int, [Headline]).self) { group in
-            for (index, feed) in feeds.enumerated() {
-                group.addTask { (index, await load(feed)) }
-            }
-            var lists: [(Int, [Headline])] = []
-            for await list in group { lists.append(list) }
-            return lists.sorted { $0.0 < $1.0 }.map(\.1)
-        }
+        let found = await Self.load(feeds, fetch: fetch)
         let recent = found.map { list in
             list.filter { headline in headline.date.map { now.timeIntervalSince($0) < 3 * 86400 } ?? false }
         }
@@ -188,7 +181,7 @@ nonisolated struct NewsFeedTool: AssistantTool {
     }
 
     static func topics(in query: String) -> [String] {
-        let general: Set<String> = ["mundo", "world", "importantes", "principales", "ultimas", "ultima", "recientes", "main", "top", "important", "semana", "week", "pasado", "happened", "mon", "darreres", "quelles", "quels", "sont", "les", "des", "aujourd", "hui", "dernieres", "monde", "jour", "was", "sind", "die", "der", "das", "gibt", "es", "heute", "welt", "neuesten", "aktuellen", "items", "give", "next", "please", "want", "tell", "show", "see", "read", "hear", "get", "can", "could", "would", "you", "like", "find", "any", "some", "there", "okay", "also", "happening", "going", "whats", "right", "breaking", "local", "every", "all", "catch", "quiero", "quisiera", "puedes", "podrias", "dar", "darme", "dame", "decir", "decirme", "dime", "cuentame", "muestrame", "ensename", "ponme", "pon", "busca", "buscame", "leer", "ver", "resumen", "resume", "resumeme", "siguientes", "proximas", "nuevas", "todas", "pasa", "pasando", "esta", "favor", "vull", "pots", "podries", "dona", "donam", "digues", "mostra", "totes", "passa", "aquesta", "setmana", "voila", "donne", "moi", "gib", "mir", "zeig"]
+        let general: Set<String> = ["mundo", "world", "importantes", "principales", "ultimas", "ultima", "recientes", "main", "top", "important", "interesting", "most", "recent", "recently", "story", "stories", "article", "articles", "relevantes", "destacadas", "interesantes", "semana", "week", "pasado", "happened", "mon", "darreres", "quelles", "quels", "sont", "les", "des", "aujourd", "hui", "dernieres", "monde", "jour", "was", "sind", "die", "der", "das", "gibt", "es", "heute", "welt", "neuesten", "aktuellen", "items", "give", "next", "please", "want", "tell", "show", "see", "read", "hear", "get", "can", "could", "would", "you", "like", "find", "any", "some", "there", "okay", "also", "happening", "going", "whats", "right", "breaking", "local", "every", "all", "catch", "quiero", "quisiera", "puedes", "podrias", "dar", "darme", "dame", "decir", "decirme", "dime", "cuentame", "muestrame", "ensename", "ponme", "pon", "busca", "buscame", "leer", "ver", "resumen", "resume", "resumeme", "siguientes", "proximas", "nuevas", "todas", "pasa", "pasando", "esta", "favor", "vull", "pots", "podries", "dona", "donam", "digues", "mostra", "totes", "passa", "aquesta", "setmana", "voila", "donne", "moi", "gib", "mir", "zeig"]
         let short = query.split { !$0.isLetter }.map(String.init).filter { $0.count == 2 && $0 == $0.uppercased() }.map(ToolRouter.normalized)
         let words = ToolRouter.normalized(WikipediaSearchTool.keywords(in: query, limit: 24)).split(separator: " ").map(String.init)
         let long = words.filter { $0.count > 2 && !asksNews($0) && !general.contains($0) && numberWords[$0] == nil && !$0.allSatisfy(\.isNumber) }
@@ -202,12 +195,23 @@ nonisolated struct NewsFeedTool: AssistantTool {
         return topics.allSatisfy { topic in words.contains { topic.count < 3 ? $0 == topic : $0.hasPrefix(topic.prefix(6)) } }
     }
 
-    private func load(_ feed: String) async -> [Headline] {
+    static func load(_ feeds: [String], fetch: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse)) async -> [[Headline]] {
+        await withTaskGroup(of: (Int, [Headline]).self) { group in
+            for (index, feed) in feeds.enumerated() {
+                group.addTask { (index, await load(feed, fetch: fetch)) }
+            }
+            var lists: [(Int, [Headline])] = []
+            for await list in group { lists.append(list) }
+            return lists.sorted { $0.0 < $1.0 }.map(\.1)
+        }
+    }
+
+    private static func load(_ feed: String, fetch: @Sendable (URLRequest) async throws -> (Data, URLResponse)) async -> [Headline] {
         guard let url = URL(string: feed) else { return [] }
         var request = URLRequest(url: url, timeoutInterval: 10)
         request.setValue("QuietGPT/1.0 (iOS app)", forHTTPHeaderField: "User-Agent")
         guard let (data, response) = try? await fetch(request), (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 2_000_000 else { return [] }
-        return Self.parse(data)
+        return parse(data)
     }
 
     static func parse(_ data: Data) -> [Headline] {

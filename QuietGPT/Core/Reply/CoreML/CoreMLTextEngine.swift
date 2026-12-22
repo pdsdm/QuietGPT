@@ -132,6 +132,9 @@ final class CoreMLTextEngine: TextEngine {
     }
 
     func reply(to prompt: String, in conversationID: UUID, history: [ChatTurn], options: TextOptions) -> AsyncThrowingStream<String, Error> {
+        if let deep = options.deep {
+            return deepReply(deep, options: options)
+        }
         if !options.tools.isEmpty {
             return toolReply(to: prompt, history: history, options: options)
         }
@@ -195,6 +198,91 @@ final class CoreMLTextEngine: TextEngine {
         }
     }
 
+    private func deepReply(_ request: DeepRequest, options: TextOptions) -> AsyncThrowingStream<String, Error> {
+        let core = core
+        let conversation = UUID()
+        let stopped = OSAllocatedUnfairLock(initialState: false)
+        let onTool = options.onTool
+        let started: @Sendable (OSAllocatedUnfairLock<Bool>) async -> Void = { [weak self] lock in
+            await self?.begin(lock)
+        }
+        let pass: DeepWriter.Pass = { work, progress in
+            let cancelled = OSAllocatedUnfairLock(initialState: false)
+            let looped = OSAllocatedUnfairLock(initialState: false)
+            await started(cancelled)
+            try Task.checkCancellation()
+            let raw: String
+            do {
+                raw = try await Self.write(work, core: core, conversation: conversation, isCancelled: { stopped.withLock { $0 } || cancelled.withLock { $0 } || looped.withLock { $0 } }) { text in
+                    if text.count % 5 == 0, DeepText.loops(text) { looped.withLock { $0 = true } }
+                    progress(text)
+                }
+            } catch {
+                try Task.checkCancellation()
+                guard cancelled.withLock({ $0 }) else { throw error }
+                throw DeepError.paused
+            }
+            try Task.checkCancellation()
+            if cancelled.withLock({ $0 }) { throw DeepError.paused }
+            return raw
+        }
+        let writer = DeepWriter(research: options.research ?? .live(), now: options.now ?? .now, calendar: .current, pass: pass, onStep: { onTool?($0) })
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    let text = try await writer.answer(request) { continuation.yield($0) }
+                    continuation.yield(text)
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in
+                stopped.withLock { $0 = true }
+                task.cancel()
+            }
+        }
+    }
+
+    private func begin(_ lock: OSAllocatedUnfairLock<Bool>) async {
+        while UIApplication.shared.applicationState == .background, !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(400))
+        }
+        running = lock
+    }
+
+    nonisolated private static func write(_ work: DeepPass, core: CoreMLCore, conversation: UUID, isCancelled: @escaping @Sendable () -> Bool, yield: @escaping @Sendable (String) -> Void) async throws -> String {
+        try await withCheckedThrowingContinuation { continuation in
+            core.queue.async {
+                do {
+                    var raw = ""
+                    var sampler = CoreMLSampler()
+                    let metrics = try core.generate(
+                        conversation: conversation,
+                        turns: 0,
+                        prefix: LFMPrompt.prefix(system: work.system),
+                        full: { _ in LFMPrompt.text(system: work.system, history: [], prompt: work.prompt, thinking: false) },
+                        next: "",
+                        maxTokens: work.maxTokens,
+                        contextLimit: deepContext,
+                        sampler: &sampler,
+                        isCancelled: isCancelled
+                    ) { text in
+                        raw = text
+                        yield(text)
+                    }
+                    markLoaded()
+                    core.forget(conversation)
+                    logger.notice("Core ML long answer pass: \(metrics.summary, privacy: .public)")
+                    continuation.resume(returning: raw)
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+
+    nonisolated static let deepContext = 4096
     static let toolRounds = 6
     static let toolCalls = 10
     static let toolContext = 4096

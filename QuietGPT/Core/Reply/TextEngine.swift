@@ -21,6 +21,8 @@ struct TextOptions {
     var localDocuments = ""
     var readsOneFile = false
     var directSearch: String?
+    var deep: DeepRequest?
+    var research: DeepResearch?
     var onThought: (@Sendable (String) -> Void)?
     var tools: [any AssistantTool] = []
     var onTool: (@Sendable (ToolActivity) -> Void)?

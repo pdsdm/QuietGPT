@@ -44,7 +44,7 @@ final class FallbackTextEngine: TextEngine {
     }
 
     func reply(to prompt: String, in conversationID: UUID, history: [ChatTurn], options: TextOptions) -> AsyncThrowingStream<String, Error> {
-        let needsMain = options.directSearch != nil || options.tools.contains { $0.tier == .internet }
+        let needsMain = options.deep != nil || options.directSearch != nil || options.tools.contains { $0.tier == .internet }
         let engine = needsMain && main.isAvailable ? main : current
         return engine.reply(to: prompt, in: conversationID, history: history, options: options)
     }

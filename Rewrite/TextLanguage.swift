@@ -1,7 +1,7 @@
 import Foundation
 import NaturalLanguage
 
-enum TextLanguage {
+nonisolated enum TextLanguage {
     static let settledLetters = 20
 
     private static let minimumLetters = 4

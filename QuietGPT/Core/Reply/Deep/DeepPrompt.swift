@@ -1,0 +1,81 @@
+import Foundation
+
+nonisolated enum DeepPrompt {
+    static let sectionTokens = 620
+    static let openingTokens = 260
+    static let outlineTokens = 160
+    static let passageLimit = 3600
+
+    static func system(language: String, now: Date, calendar: Calendar) -> String {
+        """
+        You are an expert journalist. You write clear, complete articles in \(DeepLanguage.name(language)) for a curious reader.
+        Write only flowing paragraphs of three to five sentences. Never use lists, headings, tables or links.
+        Explain what happens, why it happens and what it means, with the concrete names, dates and figures of the material.
+        Start with the facts at once. Never mention the material, the article or yourself.
+        \(LFMPrompt.dateLine(now, calendar: calendar))
+        """
+    }
+
+    static func opening(_ question: String, material: String, language: String) -> String {
+        block(material) + """
+        Question: \(question)
+
+        Answer the question directly in one paragraph of about 90 words in \(DeepLanguage.name(language)). Give the most important fact first and then the main reason.
+        """
+    }
+
+    static func outline(_ question: String, material: String, language: String, count: Int, avoiding covered: [String]) -> String {
+        let known = covered.isEmpty ? "" : "\nThe reader already knows these parts, so choose other ones: \(covered.prefix(8).joined(separator: "; "))."
+        return block(material) + """
+        Question: \(question)\(known)
+
+        Write \(count) section titles in \(DeepLanguage.name(language)) for a complete article that answers the question. Each title has three to seven words and covers a different part, such as the causes, how it works, the people, the figures, the effects or what comes next. No introduction and no conclusion. Write one title on each line, with a number.
+        """
+    }
+
+    static func section(_ title: String, question: String, others: [String], material: String, language: String) -> String {
+        let rest = others.isEmpty ? "" : "\nOther sections already explain: \(others.joined(separator: "; ")). Do not repeat them."
+        return block(material) + """
+        Article: \(question)
+        Section to write now: \(title)\(rest)
+
+        Write this section in \(DeepLanguage.name(language)): four paragraphs, about 300 words. Give details and explain the reasons behind them.
+        """
+    }
+
+    static func story(_ title: String, date: String, material: String, language: String) -> String {
+        block(material) + """
+        News story: \(title)\(date.isEmpty ? "" : " (\(date))")
+
+        Tell this story in \(DeepLanguage.name(language)) in four paragraphs, about 280 words. First, what happened, who is involved, where and when. Then, why it happened and the background. Then, the effects and what the people involved say. Last, what comes next, if the material says it.
+        """
+    }
+
+    private static func block(_ material: String) -> String {
+        material.isEmpty ? "" : "<material>\n\(material)\n</material>\n\n"
+    }
+
+    static func titles(in raw: String, count: Int, avoiding covered: [String], question: String) -> [String] {
+        let text = LFMPrompt.answer(raw)
+        var kept: [String] = []
+        var known = covered.map(DeepText.stems)
+        for line in text.components(separatedBy: "\n") {
+            var title = line.trimmingCharacters(in: .whitespaces)
+                .replacingOccurrences(of: #"^(?:[-*•#]+|\d{1,2}\s*[.):-])\s*"#, with: "", options: .regularExpression)
+                .replacingOccurrences(of: #"[*_`"“”«»]+"#, with: "", options: .regularExpression)
+            title = title.trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: ".:;,")))
+            let words = title.split(separator: " ").count
+            guard (2...12).contains(words), title.count <= 90, !isFrame(title) else { continue }
+            let stems = DeepText.stems(title)
+            guard !known.contains(where: { $0 == stems || DeepText.similar($0, stems) >= 0.8 }) else { continue }
+            known.append(stems)
+            kept.append(title.prefix(1).uppercased() + title.dropFirst())
+            if kept.count == count { break }
+        }
+        return kept
+    }
+
+    private static func isFrame(_ title: String) -> Bool {
+        ToolRouter.normalized(title).range(of: #"^(introduc|conclusi|resumen|resum\b|summary|sources|fuentes|fonts|einleitung|fazit|here (are|is)|aqui (tienes|estan)|article|articulo|question|pregunta)"#, options: .regularExpression) != nil
+    }
+}

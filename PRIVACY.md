@@ -8,7 +8,7 @@ QuietGPT is an iPhone app with a keyboard and a chat. It is published by the dev
 
 ## Summary
 
-The developer of QuietGPT does not collect your data. QuietGPT has no account, no server, no analytics and no ads. Your chat history and settings stay on your iPhone. Web search sends your question to Exa, a search service. It needs no account and no key. It can start automatically for questions about current facts, and you can turn that off. The LFM3 language files by Liquid AI and the llama.cpp tokenizer code run on your iPhone.
+The developer of QuietGPT does not collect your data. QuietGPT has no account, no server, no analytics and no ads. Your chat history and settings stay on your iPhone. Web search sends your question to Exa, a search service. It needs no account and no key. It can start automatically for questions about current facts, for news and for questions that ask for an explanation, and you can turn that off. The LFM3 language files by Liquid AI and the llama.cpp tokenizer code run on your iPhone.
 
 ## Data that stays on your iPhone
 
@@ -25,11 +25,14 @@ The developer of QuietGPT does not collect your data. QuietGPT has no account, n
 ## How QuietGPT uses your text
 
 - **Chat replies.** QuietGPT answers with a language engine that is inside the app and runs on the Apple Neural Engine of your iPhone. The engine runs in the QuietGPT process, and it does not send your text anywhere.
-- **Chat web search.** The app searches the web for a message in three cases. You tap the globe before you send it. Or **Search the web automatically** is on, and the app decides on your iPhone that the message asks for current public facts, for example a price, the weather or a result, or asks for a search. Or that setting is on, and the first answer says that it has no access to current information. This setting is on by default. You can turn it off in Settings.
-  - The app does not ask you to approve a search. It sends the text of that message, up to 400 characters, and can add the current year. It does not add your chat history or your files.
+- **Chat web search.** The app searches the web for a message in three cases. You tap the globe before you send it. Or **Search the web automatically** is on, and the app decides on your iPhone that the message asks for current public facts, for example a price, the weather or a result, or asks for a search or an explanation of a public topic. Or that setting is on, and the first answer says that it has no access to current information. This setting is on by default. You can turn it off in Settings.
+  - The app does not ask you to approve a search. It sends the text of that message, up to 400 characters, and can add the current year. It does not add your files.
+  - For a long answer, the app makes more searches. Each one sends the question with the title of one section of the answer. For news, the app sends the titles and the addresses of the public articles that it reads.
+  - For a follow-up such as "tell me more", the app sends your earlier question or the headline that you ask about, because the follow-up has no topic. It does not send other parts of the chat.
+  - For a question about statistics of a country, the app can ask the World Bank for the figures. It sends only the country and the type of figure.
   - The text goes to Exa. The app uses the free search of Exa, without an account or a key.
   - The app can also send key words from the message to Wikipedia and Wikidata. It does this first for questions about a population or about who holds an office, and when Exa cannot answer. If the message asks about news, the app first reads the public news feeds.
-  - Automatic search does not start for messages that look personal, for writing and translation tasks, for texts of 200 characters or more, or when you use a file or a connected tool. This check can make mistakes.
+  - Automatic search does not start for messages that look personal, for many questions about health and other sensitive topics, for writing and translation tasks, for texts of 200 characters or more, or when you use a file or a connected tool. This check can make mistakes.
   - The answer is generated on your iPhone from the results. The privacy policies of [Exa](https://exa.ai/privacy-policy) and [Wikimedia](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy) apply to their services.
 - **News questions.** When you ask for news in the chat, the app downloads public news feeds, for example El País and the BBC. This works without the globe. Your question is not sent to the publishers. If you ask about a place or a topic that the feeds do not cover well, and **Search the web automatically** is on or you tapped the globe, the app also sends the key words of the topic and the date to Exa. The publishers can see the IP address of your connection.
 - **Workflows.** A scheduled workflow uses iOS local notifications, which QuietGPT creates on your iPhone. The notification shows the workflow name and no calendar or reminder content. Before the scheduled time, iOS can let the app download the public news feeds in the background and save the result. The publishers can see the IP address of your connection. For a news topic, the app can also send the topic and the date to Exa. A request that you write yourself runs as a chat message when you open it. **My day** reads your events and reminders only while the app is open.
@@ -79,7 +82,7 @@ QuietGPT es una app para iPhone con un teclado y un chat. La publica el desarrol
 
 ## Resumen
 
-El desarrollador de QuietGPT no recoge tus datos. QuietGPT no tiene cuentas, servidores, analíticas ni anuncios. Tu historial de chat y los ajustes se quedan en tu iPhone. La búsqueda web envía tu pregunta a Exa, un buscador. No necesita cuenta ni clave. Puede empezar automáticamente con preguntas sobre datos actuales, y puedes desactivarlo. Los archivos de lenguaje LFM3 de Liquid AI y el tokenizador de llama.cpp funcionan en tu iPhone.
+El desarrollador de QuietGPT no recoge tus datos. QuietGPT no tiene cuentas, servidores, analíticas ni anuncios. Tu historial de chat y los ajustes se quedan en tu iPhone. La búsqueda web envía tu pregunta a Exa, un buscador. No necesita cuenta ni clave. Puede empezar automáticamente con preguntas sobre datos actuales, con noticias y con preguntas que piden una explicación, y puedes desactivarlo. Los archivos de lenguaje LFM3 de Liquid AI y el tokenizador de llama.cpp funcionan en tu iPhone.
 
 ## Datos que se quedan en tu iPhone
 
@@ -96,11 +99,14 @@ El desarrollador de QuietGPT no recoge tus datos. QuietGPT no tiene cuentas, ser
 ## Cómo usa QuietGPT tus textos
 
 - **Respuestas del chat.** QuietGPT responde con un motor de lenguaje que está dentro de la app y funciona en el Apple Neural Engine de tu iPhone. El motor funciona en el proceso de QuietGPT y no envía tu texto a ningún sitio.
-- **Búsqueda web en el chat.** La app busca en internet para un mensaje en dos casos. Tocas el globo antes de enviarlo. O **Buscar en internet automáticamente** está activado y la app decide en tu iPhone que el mensaje pide datos públicos actuales, por ejemplo un precio, el tiempo o un resultado, o pide una búsqueda. Este ajuste está activado por defecto. Puedes desactivarlo en Ajustes.
-  - La app no te pide que apruebes una búsqueda. Envía el texto de ese mensaje, hasta 400 caracteres, y puede añadir el año actual. No añade tu historial de chat ni tus archivos.
+- **Búsqueda web en el chat.** La app busca en internet para un mensaje en dos casos. Tocas el globo antes de enviarlo. O **Buscar en internet automáticamente** está activado y la app decide en tu iPhone que el mensaje pide datos públicos actuales, por ejemplo un precio, el tiempo o un resultado, o pide una búsqueda o la explicación de un tema público. Este ajuste está activado por defecto. Puedes desactivarlo en Ajustes.
+  - La app no te pide que apruebes una búsqueda. Envía el texto de ese mensaje, hasta 400 caracteres, y puede añadir el año actual. No añade tus archivos.
+  - Para una respuesta larga, la app hace más búsquedas. Cada una envía la pregunta con el título de una sección de la respuesta. Para las noticias, la app envía los títulos y las direcciones de los artículos públicos que lee.
+  - Si pides más sobre lo anterior, por ejemplo "dame más información", la app envía tu pregunta anterior o el titular por el que preguntas, porque ese mensaje no dice el tema. No envía otras partes del chat.
+  - Para una pregunta sobre estadísticas de un país, la app puede pedir los datos al Banco Mundial. Envía solo el país y el tipo de dato.
   - El texto va a Exa. La app usa la búsqueda gratuita de Exa, sin cuenta ni clave.
   - La app también puede enviar palabras clave del mensaje a Wikipedia y Wikidata. Lo hace primero con preguntas sobre una población o sobre quién ocupa un cargo, y cuando Exa no puede responder. Si el mensaje pregunta por noticias, la app lee primero los canales públicos de noticias.
-  - La búsqueda automática no empieza con mensajes que parecen personales, con tareas de escritura y traducción, con textos de 200 caracteres o más, ni cuando usas un archivo o una herramienta conectada. Esta comprobación puede equivocarse.
+  - La búsqueda automática no empieza con mensajes que parecen personales, con muchas preguntas sobre salud y otros temas delicados, con tareas de escritura y traducción, con textos de 200 caracteres o más, ni cuando usas un archivo o una herramienta conectada. Esta comprobación puede equivocarse.
   - Tu iPhone genera la respuesta con los resultados. Cada servicio está sujeto a su política de privacidad: [Exa](https://exa.ai/privacy-policy) y [Wikimedia](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy).
 - **Preguntas sobre noticias.** Cuando pides noticias en el chat, la app descarga canales públicos de noticias, por ejemplo los de El País y la BBC. Funciona sin activar el globo. Tu pregunta no se envía a los medios. Los medios pueden ver la dirección IP de tu conexión.
 - **Rutinas.** Una rutina programada usa las notificaciones locales de iOS, que QuietGPT crea en tu iPhone. La notificación muestra el nombre de la rutina y ningún contenido del calendario ni de los recordatorios. Antes de la hora programada, iOS puede permitir que la app descargue los canales públicos de noticias en segundo plano y guarde el resultado. Los medios pueden ver la dirección IP de tu conexión. **Mi día** lee tus eventos y recordatorios solo con la app abierta.

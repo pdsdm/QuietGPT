@@ -376,7 +376,7 @@ struct PrivacyScreen: View {
                     }
                 }
                 Hairline()
-                fact("arrow.up", String(localized: "Only your question leaves this iPhone"))
+                fact("arrow.up", String(localized: "Only your questions and their topics leave this iPhone"))
                 Hairline()
                 fact("checkmark.shield", String(localized: "Your chats and files stay here"))
             }

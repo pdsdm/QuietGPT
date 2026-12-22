@@ -121,15 +121,20 @@ private struct WeekPage: View {
     private struct Block {
         let item: CalendarItem
         let rect: CGRect
+        let room: CGFloat
     }
 
     private func layout(_ days: [Date], column: CGFloat, hourHeight: CGFloat) -> [[Block]] {
         days.enumerated().map { position, day in
-            CalendarMath.placed(context.timed(on: day)).map { entry in
+            let placed = CalendarMath.placed(context.timed(on: day), title: Int((17 / hourHeight * 60).rounded(.up)))
+            let rects = placed.map { entry in
                 let from = CGFloat(CalendarLayout.minutes(of: entry.item.start, on: day, calendar: context.calendar))
                 let to = CGFloat(CalendarLayout.minutes(of: entry.item.end, on: day, calendar: context.calendar))
-                let lane = (column - 2) / CGFloat(entry.columns)
-                return Block(item: entry.item, rect: CGRect(x: Self.leading + CGFloat(position) * column + 1 + CGFloat(entry.column) * lane, y: from / 60 * hourHeight + 1, width: max(0, lane), height: max(17, (to - from) / 60 * hourHeight - 2)))
+                let lane = CalendarMath.lane(entry, width: column - 2, gap: 0, inset: 6)
+                return CGRect(x: Self.leading + CGFloat(position) * column + 1 + lane.x, y: from / 60 * hourHeight + 1, width: lane.width, height: max(17, (to - from) / 60 * hourHeight - 2))
+            }
+            return placed.enumerated().map { index, entry in
+                Block(item: entry.item, rect: rects[index], room: CalendarMath.room(for: index, in: rects))
             }
         }
     }
@@ -176,7 +181,7 @@ private struct WeekPage: View {
             ForEach(columns.joined().map(\.self), id: \.item.id) { block in
                 let past = block.item.end <= context.now
                 let look: EventFill.Look = past ? .past : !window.shows(block.rect.minY, block.rect.height) ? .plain : calm ? .still : .ink
-                WeekBlock(item: block.item, size: block.rect.size, look: look, origin: CGPoint(x: block.rect.minX, y: block.rect.minY + Self.top), width: width) {
+                WeekBlock(item: block.item, size: block.rect.size, room: block.room, look: look, origin: CGPoint(x: block.rect.minX, y: block.rect.minY + Self.top), width: width) {
                     context.open(block.item)
                 }
                 .offset(x: block.rect.minX, y: block.rect.minY)
@@ -213,6 +218,7 @@ private struct WeekPage: View {
 private struct WeekBlock: View {
     let item: CalendarItem
     let size: CGSize
+    let room: CGFloat
     let look: EventFill.Look
     let origin: CGPoint
     let width: CGFloat
@@ -221,7 +227,7 @@ private struct WeekBlock: View {
     @Environment(\.palette) private var palette
 
     private var lines: Int {
-        max(1, Int((size.height - 7) / 13.2))
+        max(1, Int((min(size.height, room) - 4) / 13.2))
     }
 
     var body: some View {

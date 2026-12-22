@@ -17,6 +17,7 @@ nonisolated struct PlacedItem: Equatable, Sendable {
     let item: CalendarItem
     let column: Int
     let columns: Int
+    var depth = 0
 }
 
 nonisolated enum CalendarMath {
@@ -79,34 +80,47 @@ nonisolated enum CalendarMath {
         return slots
     }
 
-    static func placed(_ items: [CalendarItem]) -> [PlacedItem] {
-        var result: [PlacedItem] = []
-        var group: [CalendarItem] = []
-        var groupEnd = Date.distantPast
-        func flush() {
-            var lanes: [Date] = []
-            var lane: [String: Int] = [:]
-            for item in group {
-                if let free = lanes.firstIndex(where: { $0 <= item.start }) {
-                    lanes[free] = item.end
-                    lane[item.id] = free
-                } else {
-                    lanes.append(item.end)
-                    lane[item.id] = lanes.count - 1
+    static func placed(_ items: [CalendarItem], title: Int) -> [PlacedItem] {
+        struct Spot {
+            let item: CalendarItem
+            let end: Date
+            let group: Int
+            let column: Int
+            let depth: Int
+        }
+        let room = Double(title) * 60
+        var spots: [Spot] = []
+        var columns: [Int] = []
+        for item in items.sorted(by: { ($0.start, $1.end) < ($1.start, $0.end) }) {
+            let under = spots.filter { $0.end > item.start }
+            let hides = { (spot: Spot) in item.start.timeIntervalSince(spot.item.start) < room }
+            let group: Int
+            var column = 0
+            if let near = under.last(where: hides) {
+                group = near.group
+                while under.contains(where: { $0.group == group && $0.column == column && hides($0) }) {
+                    column += 1
                 }
+                columns[group] = max(columns[group], column + 1)
+            } else {
+                group = columns.count
+                columns.append(1)
             }
-            result += group.map { PlacedItem(item: $0, column: lane[$0.id] ?? 0, columns: lanes.count) }
-            group = []
+            let depth = under.filter { $0.group != group || $0.column == column }.map { $0.depth + 1 }.max() ?? 0
+            spots.append(Spot(item: item, end: max(item.end, item.start.addingTimeInterval(room)), group: group, column: column, depth: depth))
         }
-        for item in items.sorted(by: { ($0.start, $0.end) < ($1.start, $1.end) }) {
-            if !group.isEmpty, item.start >= groupEnd {
-                flush()
-            }
-            group.append(item)
-            groupEnd = group.count == 1 ? item.end : max(groupEnd, item.end)
-        }
-        flush()
-        return result
+        return spots.map { PlacedItem(item: $0.item, column: $0.column, columns: columns[$0.group], depth: $0.depth) }
+    }
+
+    static func lane(_ entry: PlacedItem, width: CGFloat, gap: CGFloat, inset: CGFloat) -> (x: CGFloat, width: CGFloat) {
+        let lane = (width - CGFloat(entry.columns - 1) * gap) / CGFloat(entry.columns)
+        let shift = min(CGFloat(entry.depth) * inset, lane * 0.4)
+        return (CGFloat(entry.column) * (lane + gap) + shift, max(0, lane - shift))
+    }
+
+    static func room(for index: Int, in frames: [CGRect]) -> CGFloat {
+        let own = frames[index].insetBy(dx: 1, dy: 0)
+        return frames[(index + 1)...].filter { $0.intersects(own) }.map { $0.minY - own.minY }.min() ?? own.height
     }
 
     static func clock(_ minutes: Int) -> String {

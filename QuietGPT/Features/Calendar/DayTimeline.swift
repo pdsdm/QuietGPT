@@ -132,23 +132,26 @@ struct DayPage: View {
     }
 
     private func blocks(width: CGFloat, page: CGFloat, window: InkWindow) -> some View {
-        let placed = CalendarMath.placed(context.timed(on: day))
+        let placed = CalendarMath.placed(context.timed(on: day), title: Int((25 / hourHeight * 60).rounded(.up)))
         let next = context.isToday(day) ? placed.map(\.item).first { $0.start > context.now }?.id : nil
         let frames = placed.map { entry in
             let from = CalendarLayout.minutes(of: entry.item.start, on: day, calendar: context.calendar)
             let to = CalendarLayout.minutes(of: entry.item.end, on: day, calendar: context.calendar)
-            let lane = (width - Self.gutter - CGFloat(entry.columns - 1) * 4) / CGFloat(entry.columns)
+            let lane = CalendarMath.lane(entry, width: width - Self.gutter, gap: 4, inset: 18)
             let height = max(entry.item.id == next ? 52 : 30, y(to - from) - 3)
-            return (item: entry.item, rect: CGRect(x: Self.gutter + CGFloat(entry.column) * (lane + 4), y: y(from) + 1, width: max(0, lane), height: height))
+            return (item: entry.item, stacked: entry.depth > 0, rect: CGRect(x: Self.gutter + lane.x, y: y(from) + 1, width: lane.width, height: height))
         }
+        let rects = frames.map(\.rect)
         let visible = frames.filter { $0.item.end > context.now && window.onScreen($0.rect.minY, $0.rect.height) }.count
         let calm = visible > InkWindow.most || !context.calendar.isDate(day, inSameDayAs: context.selected)
-        return ForEach(frames, id: \.item.id) { entry in
+        return ForEach(Array(frames.enumerated()), id: \.element.item.id) { index, entry in
             let past = entry.item.end <= context.now
             let look: EventFill.Look = past ? .past : !window.shows(entry.rect.minY, entry.rect.height) ? .plain : calm ? .still : .ink
             DayBlock(
                 item: entry.item,
                 size: entry.rect.size,
+                room: CalendarMath.room(for: index, in: rects),
+                stacked: entry.stacked,
                 radius: entry.item.id == next ? 14 : Radius.small,
                 look: look,
                 origin: CGPoint(x: entry.rect.minX + Self.side, y: entry.rect.minY + Self.top),
@@ -182,6 +185,8 @@ struct DayPage: View {
 private struct DayBlock: View {
     let item: CalendarItem
     let size: CGSize
+    let room: CGFloat
+    let stacked: Bool
     let radius: CGFloat
     let look: EventFill.Look
     let origin: CGPoint
@@ -200,7 +205,7 @@ private struct DayBlock: View {
                 Text(item.name)
                     .font(BrandFont.font(size: 16, weight: .medium))
                     .lineLimit(1)
-                if size.height > 40 {
+                if min(size.height, room) > 45 {
                     Text(time)
                         .font(.system(size: 13, design: .monospaced))
                         .lineLimit(1)
@@ -211,12 +216,19 @@ private struct DayBlock: View {
             .shadow(color: look == .past ? .clear : palette.background, radius: 2)
             .shadow(color: look == .past ? .clear : palette.background.opacity(0.7), radius: 4)
             .padding(.horizontal, 12)
-            .padding(.vertical, size.height > 40 ? 7 : 2)
-            .frame(width: size.width, height: size.height, alignment: size.height > 40 ? .topLeading : .leading)
+            .padding(.vertical, min(size.height, room) > 45 ? 7 : size.height > 45 ? 4 : 2)
+            .frame(width: size.width, height: size.height, alignment: size.height > 45 || room < size.height ? .topLeading : .leading)
             .background {
                 EventFill(color: palette.events[item.color], look: look, origin: origin, width: width, fold: 2.6)
             }
             .clipShape(.rect(cornerRadius: radius, style: .continuous))
+            .background {
+                if stacked {
+                    RoundedRectangle(cornerRadius: radius + 2, style: .continuous)
+                        .fill(palette.background)
+                        .padding(-2)
+                }
+            }
             .contentShape(.rect)
         }
         .buttonStyle(PressableStyle(scale: 0.98))

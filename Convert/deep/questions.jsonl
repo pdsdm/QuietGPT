@@ -1,0 +1,30 @@
+{"id": "01-news-nyc-chicago", "language": "en", "turns": ["Give me the news from NYC from last week", "Give me the most recent news from Chicago from yesterday", "pero dame mas info"], "kinds": ["news", "news", "news"]}
+{"id": "02-news-general-es", "language": "es", "turns": ["Dame las noticias de hoy", "cuéntame más sobre la segunda"], "kinds": ["news", "long"]}
+{"id": "03-news-general-en", "language": "en", "turns": ["What are the main news today?", "tell me more about the second one"], "kinds": ["news", "long"]}
+{"id": "04-news-valencia-es", "language": "es", "turns": ["Noticias de Valencia de ayer"], "kinds": ["news"]}
+{"id": "05-news-ai-en", "language": "en", "turns": ["Latest news about artificial intelligence"], "kinds": ["news"]}
+{"id": "06-news-energia-es", "language": "es", "turns": ["Noticias sobre energía solar de la semana pasada", "¿por qué?"], "kinds": ["news", "long"]}
+{"id": "07-news-catala", "language": "ca", "turns": ["Quines són les notícies d'avui a Catalunya?"], "kinds": ["news"]}
+{"id": "08-why-roman-en", "language": "en", "turns": ["Why did the Roman Empire fall?", "why?"], "kinds": ["long", "long"]}
+{"id": "09-why-vivienda-es", "language": "es", "turns": ["¿Por qué sube el precio de la vivienda en España?", "pero dame mas info"], "kinds": ["long", "long"]}
+{"id": "10-how-vaccines-en", "language": "en", "turns": ["How do vaccines work?"], "kinds": ["long"]}
+{"id": "11-how-ia-es", "language": "es", "turns": ["¿Cómo funciona la inteligencia artificial generativa?"], "kinds": ["long"]}
+{"id": "12-explain-inflation-en", "language": "en", "turns": ["Explain inflation to me"], "kinds": ["long"]}
+{"id": "13-explica-black-holes-es", "language": "es", "turns": ["Explícame qué son los agujeros negros"], "kinds": ["long"]}
+{"id": "14-compare-ev-en", "language": "en", "turns": ["Compare electric cars and hybrid cars"], "kinds": ["long"]}
+{"id": "15-compara-alquilar-es", "language": "es", "turns": ["Compara alquilar y comprar una casa: ventajas y desventajas"], "kinds": ["long"]}
+{"id": "16-country-japan-en", "language": "en", "turns": ["Tell me about the economy and population of Japan"], "kinds": ["long"]}
+{"id": "17-country-argentina-es", "language": "es", "turns": ["Háblame de Argentina: economía, población e inflación"], "kinds": ["long"]}
+{"id": "18-history-berlin-en", "language": "en", "turns": ["What happened when the Berlin Wall fell and why did it matter?"], "kinds": ["long"]}
+{"id": "19-history-civil-es", "language": "es", "turns": ["Cuéntame la historia de la Alhambra"], "kinds": ["long"]}
+{"id": "20-science-ca", "language": "ca", "turns": ["Per què el cel és blau i com funciona la llum?"], "kinds": ["long"]}
+{"id": "21-advice-sleep-en", "language": "en", "turns": ["Give me advice to sleep better and explain why it works"], "kinds": ["long"]}
+{"id": "22-consejos-ahorro-es", "language": "es", "turns": ["Consejos para ahorrar energía en casa"], "kinds": ["long"]}
+{"id": "23-report-ocean-en", "language": "en", "turns": ["Write a detailed report about plastic pollution in the oceans"], "kinds": ["report"]}
+{"id": "24-informe-agua-es", "language": "es", "turns": ["Hazme un informe en PDF sobre la sequía en España"], "kinds": ["report"]}
+{"id": "25-control-greeting-es", "language": "es", "turns": ["Hola, ¿qué tal?"], "kinds": ["greeting"]}
+{"id": "26-control-capital-en", "language": "en", "turns": ["What is the capital of Australia?"], "kinds": ["fact"]}
+{"id": "27-control-translate-es", "language": "es", "turns": ["Traduce al español: The meeting starts at nine tomorrow"], "kinds": ["translation"]}
+{"id": "28-control-email-en", "language": "en", "turns": ["Write a short email to my landlord about a broken heater"], "kinds": ["email"]}
+{"id": "29-control-sentence-es", "language": "es", "turns": ["En una frase, ¿qué es la fotosíntesis?"], "kinds": ["sentence"]}
+{"id": "30-control-yesno-en", "language": "en", "turns": ["Yes or no: is a tomato a fruit?"], "kinds": ["yesno"]}

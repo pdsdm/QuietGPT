@@ -55,14 +55,14 @@ struct EventFill: View {
         case .plain:
             palette.background.mix(with: color, by: CalendarInk.strength(scheme))
         case .past:
-            palette.background.mix(with: color, by: 0.13)
+            palette.background.mix(with: color, by: scheme == .light ? 0.13 : 0.22)
         }
     }
 }
 
 struct InkWindow: Equatable {
     static let step: CGFloat = 200
-    static let most = 14
+    static let most = 40
 
     var top: CGFloat
     var height: CGFloat

@@ -36,6 +36,7 @@ final class ChatController {
     private(set) var lastMetrics: ReplyMetrics?
     private(set) var sendOptions: [UUID: SendOptions] = [:]
     var draft = ""
+    var pdfFailure: String?
 
     private static let thinksKey = "chat.thinks"
     private static let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "quietgpt", category: "chat")
@@ -45,9 +46,11 @@ final class ChatController {
     private var task: Task<Void, Never>?
     private var reply: (token: UUID, conversationID: UUID)?
     private var place: DocumentPlace?
+    private let library: LocalLibrary
 
-    init(engine: ReplyEngine? = nil) {
+    init(engine: ReplyEngine? = nil, library: LocalLibrary? = nil) {
         self.engine = engine ?? ReplyEngine()
+        self.library = library ?? .shared
     }
 
     var isResponding: Bool { phase != .idle }
@@ -108,6 +111,11 @@ final class ChatController {
         guard !prompt.isEmpty, !isResponding, let context else { return }
 
         let conversation = self.conversation ?? makeConversation(titled: prompt, in: context)
+        if PDFRequest.detect(prompt) == .previous {
+            answerWithPDF(prompt, in: conversation)
+            return
+        }
+        let question = PDFRequest.question(in: prompt)
         let turns = conversation.orderedMessages.map { ChatTurn(role: $0.role, text: $0.text) }
         let history = turns.map { ChatTurn(role: $0.role, text: $0.role == .assistant ? DeepText.digest($0.text) : $0.text) }
         let message = Message(role: .user, text: prompt)
@@ -129,7 +137,7 @@ final class ChatController {
         let previous = history.last(where: { $0.role == .user })?.text
         let usesFiles = !mentionedFiles.isEmpty || !library.mentions(in: previous ?? "").isEmpty
         let searches = searchWeb || (engine.supportsTools && Self.searchesAutomatically(prompt, integration: integration, readLibrary: readLibrary, usesFiles: usesFiles))
-        let deep = engine.supportsTools && integration == nil && !readLibrary && !usesFiles ? DeepIntent.request(prompt, history: turns, autoSearch: Self.searchesOnItsOwn(), forceSearch: searchWeb) : nil
+        let deep = engine.supportsTools && integration == nil && !readLibrary && !usesFiles ? Self.deepRequest(prompt, history: turns, searchWeb: searchWeb) : nil
         let choice = integration ?? (searches ? .exa : nil)
         let connector = engine.supportsTools && deep == nil ? choice?.connection.map { MCPConnector(connection: $0) } : nil
         var options = TextOptions(thinking: thinks && canThink)
@@ -144,14 +152,14 @@ final class ChatController {
                 options.tools = [native]
             } else if readsNews {
                 options.tools = [NewsFeedTool(language: followUp == nil ? nil : previous.map(WikipediaSearchTool.language), search: NewsSearch.automatic)]
-                options.directSearch = followUp ?? prompt
+                options.directSearch = followUp ?? question
             } else if connector == nil, !readLibrary, mentionedFiles.isEmpty {
                 let wanted = ToolRouter.tools(for: prompt)
                 options.tools = AccessSwitches.offered(wanted)
                 refusal = AccessSwitches.refused(wanted).map(AccessSwitches.refusal)
             }
             if choice?.id == Integration.exa.id {
-                options.directSearch = prompt
+                options.directSearch = question
                 options.tools.append(NewsFeedTool.asksNews(prompt) ? NewsFeedTool(search: NewsSearch.live) : WikipediaSearchTool())
             }
             if !library.files.isEmpty, readLibrary || !mentionedFiles.isEmpty {
@@ -206,7 +214,7 @@ final class ChatController {
                     }
                 }
                 try Task.checkCancellation()
-                let stream = engine.reply(to: prompt, in: conversation.id, history: history, options: requestOptions)
+                let stream = engine.reply(to: question, in: conversation.id, history: history, options: requestOptions)
                 for try await text in stream {
                     guard let self, self.reply?.token == token else { return }
                     if maySearch, SearchIntent.saysNoAccess(text) {
@@ -220,7 +228,7 @@ final class ChatController {
                     self.readiness = .ready
                     self.streamingText = text
                 }
-                self?.finishReply(token, in: conversation)
+                self?.finishReply(token, in: conversation, completed: !Task.isCancelled)
             } catch is CancellationError {
                 self?.finishReply(token, in: conversation)
             } catch let error as MCPConnectorError {
@@ -276,6 +284,21 @@ final class ChatController {
     }
     #endif
 
+    @discardableResult
+    func makePDF(of message: Message) throws -> LibraryFile {
+        if let file = pdf(of: message) { return file }
+        let source = pdfSource(of: message)
+        let file = try pdf(of: source) ?? library.add(pdfImport(of: source))
+        source.pdfID = file.id
+        message.pdfID = file.id
+        try context?.save()
+        return file
+    }
+
+    func pdf(of message: Message) -> LibraryFile? {
+        message.pdfID.flatMap { id in library.files.first { $0.id == id } }
+    }
+
     func stop() {
         answer(false)
         task?.cancel()
@@ -292,6 +315,13 @@ final class ChatController {
 
     nonisolated static func isSearch(_ proposals: [ToolProposal]) -> Bool {
         !proposals.isEmpty && proposals.allSatisfy { WebSearchTool.searchNames.contains($0.tool) }
+    }
+
+    nonisolated static func deepRequest(_ prompt: String, history: [ChatTurn], searchWeb: Bool, defaults: UserDefaults = .standard) -> DeepRequest? {
+        let autoSearch = searchesOnItsOwn(defaults: defaults)
+        if let request = DeepIntent.request(prompt, history: history, autoSearch: autoSearch, forceSearch: searchWeb) { return request }
+        guard case .topic(let topic) = PDFRequest.detect(prompt) else { return nil }
+        return DeepRequest(kind: .topic, question: topic, language: DeepLanguage.code(of: prompt, history: []), searches: searchWeb || (autoSearch && DeepIntent.mayLeave(topic)), extended: true)
     }
 
     nonisolated static func searchesOnItsOwn(defaults: UserDefaults = .standard) -> Bool {
@@ -359,6 +389,64 @@ final class ChatController {
         try? context.save()
     }
 
+    private func prompt(for message: Message) -> Message? {
+        message.conversation?.orderedMessages.last { $0.role == .user && $0.createdAt <= message.createdAt }
+    }
+
+    private func pdfSource(of message: Message) -> Message {
+        guard let prompt = prompt(for: message), PDFRequest.detect(prompt.text) == .previous else { return message }
+        return lastAnswer(before: prompt) ?? message
+    }
+
+    private func lastAnswer(before message: Message) -> Message? {
+        message.conversation?.orderedMessages.last { answer in
+            guard answer.role == .assistant, answer.createdAt < message.createdAt, let prompt = prompt(for: answer) else { return false }
+            return PDFRequest.detect(prompt.text) != .previous
+        }
+    }
+
+    private func pdfImport(of message: Message) -> LibraryImport {
+        let prompt = prompt(for: message).map { DeepIntent.subject(of: PDFRequest.question(in: $0.text)) }
+        let title = ArticlePDF.title(in: message.text) ?? ArticlePDF.title(from: prompt ?? message.conversation?.title ?? "")
+        let names = Set(library.files.map { $0.name.lowercased() })
+        return LibraryImport(
+            name: ArticlePDF.fileName(for: title) { names.contains($0.lowercased()) },
+            data: ArticlePDF.data(title: title, markdown: message.text, date: message.createdAt),
+            text: String(ArticlePDF.plainText(title: title, markdown: message.text).prefix(100_000))
+        )
+    }
+
+    private func answerWithPDF(_ prompt: String, in conversation: Conversation) {
+        let request = Message(role: .user, text: prompt)
+        append(request, to: conversation)
+        draft = ""
+        engine.forget(conversation.id)
+        guard let source = lastAnswer(before: request) else {
+            append(Message(role: .assistant, text: String(localized: "There is no answer to put in a PDF yet. Ask me for a topic, for example “Make a PDF about black holes”.")), to: conversation)
+            completedReplies += 1
+            return
+        }
+        do {
+            let file = try makePDF(of: source)
+            let reply = Message(role: .assistant, text: String(localized: "Your PDF is ready. It is also in your files."))
+            reply.pdfID = file.id
+            append(reply, to: conversation)
+        } catch {
+            append(Message(role: .assistant, text: String(localized: "I couldn't make the PDF. \(error.localizedDescription)")), to: conversation)
+        }
+        completedReplies += 1
+    }
+
+    private func makeRequestedPDF(of message: Message) {
+        guard let prompt = prompt(for: message), case .topic = PDFRequest.detect(prompt.text),
+              !PDFRequest.isRefusal(message.text), !engine.isNotice(message.text) else { return }
+        do {
+            try makePDF(of: message)
+        } catch {
+            pdfFailure = error.localizedDescription
+        }
+    }
+
     private func dropReply() {
         answer(false)
         task?.cancel()
@@ -386,7 +474,7 @@ final class ChatController {
         try? context?.save()
     }
 
-    private func finishReply(_ token: UUID, in conversation: Conversation, fallback: String? = nil) {
+    private func finishReply(_ token: UUID, in conversation: Conversation, fallback: String? = nil, completed: Bool = false) {
         guard reply?.token == token else { return }
         reply = nil
         answer(false)
@@ -400,6 +488,7 @@ final class ChatController {
                 openThoughts.insert(message.id)
             }
             append(message, to: conversation)
+            if completed { makeRequestedPDF(of: message) }
         }
         if var metrics = liveMetrics {
             metrics.finish()

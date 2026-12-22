@@ -4214,6 +4214,83 @@
         }
       }
     },
+    "Open PDF" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir PDF"
+          }
+        }
+      }
+    },
+    "Make a PDF" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hacer un PDF"
+          }
+        }
+      }
+    },
+    "Document" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Documento"
+          }
+        }
+      }
+    },
+    "Your PDF is ready. It is also in your files." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu PDF está listo. También está en tus archivos."
+          }
+        }
+      }
+    },
+    "There is no answer to put in a PDF yet. Ask me for a topic, for example “Make a PDF about black holes”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no hay ninguna respuesta para pasar a PDF. Pídeme un tema, por ejemplo «Hazme un PDF sobre los agujeros negros»."
+          }
+        }
+      }
+    },
+    "I couldn't make the PDF." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No he podido hacer el PDF."
+          }
+        }
+      }
+    },
+    "I couldn't make the PDF. %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No he podido hacer el PDF. %@"
+          }
+        }
+      }
+    },
     "I can't find this in the document." : {
       "extractionState" : "manual",
       "localizations" : {

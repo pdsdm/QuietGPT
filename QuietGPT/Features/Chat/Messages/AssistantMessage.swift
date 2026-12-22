@@ -10,6 +10,8 @@ struct AssistantMessage: View {
     var onRegenerate: (() -> Void)?
     var page: Int?
     var onOpenPage: () -> Void = {}
+    var hasPDF = false
+    var onOpenPDF: (() -> Void)?
 
     @Environment(\.palette) private var palette
     @State private var copied = false
@@ -25,16 +27,10 @@ struct AssistantMessage: View {
             }
             MarkdownView(text: text)
             if let page {
-                Button(action: onOpenPage) {
-                    Label("Page \(page)", systemImage: "doc.text.magnifyingglass")
-                        .font(QuietGPTFont.subheadline)
-                        .foregroundStyle(palette.text)
-                        .padding(.horizontal, 14)
-                        .frame(height: 44)
-                        .background(palette.surface, in: .capsule)
-                        .contentShape(.capsule)
-                }
-                .buttonStyle(PressableStyle(scale: 0.96))
+                pill("Page \(page)", symbol: "doc.text.magnifyingglass", action: onOpenPage)
+            }
+            if hasPDF, let onOpenPDF {
+                pill("Open PDF", symbol: "doc.richtext", action: onOpenPDF)
             }
             HStack(spacing: 0) {
                 Button {
@@ -53,6 +49,15 @@ struct AssistantMessage: View {
                 .accessibilityLabel(copied ? "Copied" : "Copy")
                 .sensoryFeedback(.success, trigger: copied) { _, new in new }
 
+                if let onOpenPDF {
+                    Button(action: onOpenPDF) {
+                        Image(systemName: "arrow.down.document")
+                            .frame(width: 44, height: 44)
+                            .contentShape(.rect)
+                    }
+                    .accessibilityLabel(hasPDF ? "Open PDF" : "Make a PDF")
+                }
+
                 if isLatest, let onRegenerate {
                     Button(action: onRegenerate) {
                         Image(systemName: "arrow.clockwise")
@@ -69,5 +74,18 @@ struct AssistantMessage: View {
             .padding(.top, -6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func pill(_ title: LocalizedStringKey, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .font(QuietGPTFont.subheadline)
+                .foregroundStyle(palette.text)
+                .padding(.horizontal, 14)
+                .frame(height: 44)
+                .background(palette.surface, in: .capsule)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(PressableStyle(scale: 0.96))
     }
 }

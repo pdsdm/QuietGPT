@@ -15,6 +15,15 @@ nonisolated struct DocumentPlace: Codable, Hashable, Sendable {
         location = passage.range.location
         length = passage.range.length
     }
+
+    init(fileID: UUID) {
+        self.fileID = fileID
+        page = 0
+        location = 0
+        length = 0
+    }
+
+    var marksText: Bool { length > 0 }
 }
 
 nonisolated enum DocumentReading {

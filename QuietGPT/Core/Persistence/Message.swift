@@ -14,6 +14,7 @@ final class Message {
     var thought: String?
     var toolData: Data?
     var placeData: Data?
+    var pdfID: UUID?
     var createdAt: Date
     var conversation: Conversation?
 

@@ -36,6 +36,9 @@ enum DebugLaunch {
         case document = "QuietGPTDocument"
         case documentQuestion = "QuietGPTDocumentQuestion"
         case workflows = "QuietGPTWorkflows"
+        case reply = "QuietGPTReply"
+        case openPDF = "QuietGPTOpenPDF"
+        case sharePDF = "QuietGPTSharePDF"
     }
 
     static var weights: String? {
@@ -62,6 +65,14 @@ enum DebugLaunch {
         UserDefaults.standard.string(forKey: Key.workflows.rawValue)
     }
 
+    static var opensPDF: Bool {
+        UserDefaults.standard.bool(forKey: Key.openPDF.rawValue)
+    }
+
+    static var sharesPDF: Bool {
+        UserDefaults.standard.bool(forKey: Key.sharePDF.rawValue)
+    }
+
     static var focusesComposer: Bool {
         UserDefaults.standard.bool(forKey: Key.focus.rawValue)
     }
@@ -72,7 +83,8 @@ enum DebugLaunch {
             tab = launchTab
         }
         if defaults.bool(forKey: Key.simulate.rawValue) {
-            controller.simulateReplies(with: sampleReply)
+            let file = defaults.string(forKey: Key.reply.rawValue)
+            controller.simulateReplies(with: file.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) } ?? sampleReply)
         }
         if let name = defaults.string(forKey: Key.ask.rawValue) {
             simulateRequest(name, controller: controller)

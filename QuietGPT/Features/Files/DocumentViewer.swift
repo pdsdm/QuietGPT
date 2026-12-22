@@ -36,6 +36,7 @@ struct DocumentViewer: View {
     @State private var found: [FindMatch] = []
     @State private var current = 0
     @State private var startIndex: Int?
+    @State private var shared: SharedDocument?
     @FocusState private var focused: Bool
     @FocusState private var findFocused: Bool
 
@@ -74,6 +75,11 @@ struct DocumentViewer: View {
         .alert("Files", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) { failure = nil }
         } message: { Text(failure ?? "") }
+        .sheet(item: $shared) { item in
+            ShareSheet(item: item) { shared = nil }
+                .presentationDetents([.medium, .large])
+                .onDisappear { item.remove() }
+        }
         .task { await load() }
         .task(id: words) { await find() }
         .onAppear { hidesTabBar?.wrappedValue = true }
@@ -117,6 +123,13 @@ struct DocumentViewer: View {
             }
             .accessibilityLabel(Text(file.title))
             .accessibilityValue(Text("Page \(min(page + 1, pageCount))"))
+            Button {
+                do { shared = try SharedDocument(file, in: library) } catch { failure = error.localizedDescription }
+            } label: {
+                Image(systemName: "square.and.arrow.up")
+            }
+            .buttonStyle(CircleIconButtonStyle())
+            .accessibilityLabel("Share")
             Button {
                 if finding {
                     closeFind()
@@ -275,6 +288,7 @@ struct DocumentViewer: View {
         _ = await PassageLibrary.shared.index(id: file.id, original: url, text: file.text)
         #if DEBUG
         if DebugFiles.asks { asking = true }
+        if DebugLaunch.sharesPDF { shared = try? SharedDocument(file, in: library) }
         if let question = DebugLaunch.documentQuestion {
             asking = true
             for part in question.components(separatedBy: "||") {

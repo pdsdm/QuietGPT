@@ -77,6 +77,26 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
         }
     }
 
+    func sources(_ query: String, language: String) async -> [DeepSource] {
+        let found: Response? = try? await load(host: "\(language).wikipedia.org", items: [
+            "action": "query", "format": "json", "formatversion": "2",
+            "generator": "search", "gsrsearch": Self.keywords(in: query), "gsrlimit": "4",
+            "prop": "info", "inprop": "url",
+        ])
+        let titles = (found?.query?.pages ?? []).sorted { ($0.index ?? .max) < ($1.index ?? .max) }.map(\.title)
+        return await withTaskGroup(of: (Int, DeepSource?).self) { group in
+            for (index, title) in titles.enumerated() {
+                group.addTask {
+                    guard let page = try? await article(title, language: language), let link = page.fullurl, let extract = page.extract else { return (index, nil) }
+                    return (index, DeepText.sources(in: ToolHTTP.untrustedText("# \(page.title)\nURL: \(link)\n\n\(extract)", limit: 40_000), limit: 10_000).first)
+                }
+            }
+            var pages: [(Int, DeepSource?)] = []
+            for await page in group { pages.append(page) }
+            return pages.sorted { $0.0 < $1.0 }.compactMap(\.1)
+        }
+    }
+
     private func search(_ terms: String, question: String, language: String) async -> ToolResult {
         do {
             var pages: [Response.Page] = []

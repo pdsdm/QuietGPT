@@ -15,10 +15,6 @@ struct AssistantMessage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if isLatest {
-                ReplyStatus(text: "Done", working: false)
-                    .transition(.opacity)
-            }
             if let thought, !thought.isEmpty {
                 ThoughtBox(text: thought, isLive: false, expanded: Binding(get: { expanded ?? thoughtOpen }, set: { expanded = $0 }))
             }

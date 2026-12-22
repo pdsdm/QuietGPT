@@ -4,6 +4,7 @@ nonisolated struct Workflow: Codable, Identifiable, Equatable, Sendable {
     enum Kind: String, Codable, Sendable, CaseIterable {
         case news
         case myDay
+        case custom
     }
 
     static let countRange = 3...NewsFeedTool.maximumCount
@@ -13,6 +14,7 @@ nonisolated struct Workflow: Codable, Identifiable, Equatable, Sendable {
     var id = UUID()
     var name = ""
     var kind = Kind.news
+    var prompt: String?
     var topic = ""
     var count = NewsFeedTool.defaultCount
     var weekdays = Workflow.everyDay
@@ -21,22 +23,27 @@ nonisolated struct Workflow: Codable, Identifiable, Equatable, Sendable {
     var enabled = false
     var lastRun: Date?
 
-    static var newsTemplate: Workflow {
-        Workflow(name: String(localized: "10 technology news items"), topic: String(localized: "technology"), count: 10, weekdays: workingDays, enabled: true)
+    static var blank: Workflow {
+        Workflow(kind: .custom, enabled: true)
     }
 
-    static var dayTemplate: Workflow {
-        Workflow(name: String(localized: "My day"), kind: .myDay, hour: 7, minute: 30, enabled: true)
+    var isComplete: Bool {
+        !weekdays.isEmpty && (kind != .custom || !(prompt ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
     var fallbackName: String {
-        guard kind == .news else { return String(localized: "My day") }
+        if kind == .myDay { return String(localized: "My day") }
+        if kind == .custom {
+            let question = prompt?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return question.isEmpty ? String(localized: "My workflow") : NewsFeedTool.shortened(question.components(separatedBy: .newlines)[0], limit: 32)
+        }
         let subject = topic.trimmingCharacters(in: .whitespacesAndNewlines)
         return subject.isEmpty ? String(localized: "News") : subject
     }
 
     var request: String {
-        guard kind == .news else { return String(localized: "What does my day look like?") }
+        if kind == .custom { return prompt ?? "" }
+        if kind == .myDay { return String(localized: "What does my day look like?") }
         let subject = topic.trimmingCharacters(in: .whitespacesAndNewlines)
         return subject.isEmpty
             ? String(localized: "Give me the top \(count) news")

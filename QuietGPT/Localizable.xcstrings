@@ -4247,17 +4247,6 @@
         }
       }
     },
-    "10 technology news items" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "10 noticias de tecnología"
-          }
-        }
-      }
-    },
     "All day" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4287,17 +4276,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se ha podido guardar"
-          }
-        }
-      }
-    },
-    "Daily news and your day" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Noticias diarias y tu día"
           }
         }
       }
@@ -6366,6 +6344,94 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "QuietGPT no puede eliminar este evento."
+          }
+        }
+      }
+    },
+    "My own" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribir"
+          }
+        }
+      }
+    },
+    "My workflow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mi rutina"
+          }
+        }
+      }
+    },
+    "What should it do?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Qué debe hacer?"
+          }
+        }
+      }
+    },
+    "For example: weather in Barcelona today and what to wear" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por ejemplo: el tiempo hoy en Barcelona y qué ropa me pongo"
+          }
+        }
+      }
+    },
+    "Write what you want, and choose when. QuietGPT notifies you, and answers when you tap." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe lo que quieres y elige cuándo. QuietGPT te avisa y responde cuando tocas el aviso."
+          }
+        }
+      }
+    },
+    "Tap to get your answer." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca para ver tu respuesta."
+          }
+        }
+      }
+    },
+    "The app reads public news feeds. It can send the topic to Exa." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app lee fuentes públicas de noticias. Puede enviar el tema a Exa."
+          }
+        }
+      }
+    },
+    "Your own requests at a set time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que tú pidas, a la hora que elijas"
           }
         }
       }

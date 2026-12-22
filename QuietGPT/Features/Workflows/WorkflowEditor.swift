@@ -24,13 +24,14 @@ struct WorkflowEditor: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    field(draft.fallbackName, text: $draft.name, label: "Name")
-                    MetalPicker(options: [(Workflow.Kind.news, String(localized: "News")), (.myDay, String(localized: "My day"))], selection: $draft.kind)
+                    MetalPicker(options: [(Workflow.Kind.custom, String(localized: "My own")), (.news, String(localized: "News")), (.myDay, String(localized: "My day"))], selection: $draft.kind)
                         .overlay { Capsule().strokeBorder(palette.line, lineWidth: 1) }
+                    if draft.kind == .custom { request }
                     if draft.kind == .news {
                         field(String(localized: "Topic, for example technology"), text: $draft.topic, label: "Topic")
                         counter
                     }
+                    field(draft.fallbackName, text: $draft.name, label: "Name")
                     Toggle(isOn: $draft.enabled) {
                         Text("Notify me")
                             .font(QuietGPTFont.body)
@@ -61,7 +62,7 @@ struct WorkflowEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save)
-                        .disabled(draft.weekdays.isEmpty)
+                        .disabled(!draft.isComplete)
                 }
             }
             .confirmationDialog("Delete workflow?", isPresented: $confirmingDelete, titleVisibility: .visible) {
@@ -91,6 +92,16 @@ struct WorkflowEditor: View {
             .frame(minHeight: 48)
             .background(palette.surface, in: .rect(cornerRadius: Radius.small))
             .accessibilityLabel(label)
+    }
+
+    private var request: some View {
+        TextField("For example: weather in Barcelona today and what to wear", text: Binding(get: { draft.prompt ?? "" }, set: { draft.prompt = $0 }), axis: .vertical)
+            .font(QuietGPTFont.body)
+            .foregroundStyle(palette.text)
+            .lineLimit(3...8)
+            .padding(16)
+            .background(palette.surface, in: .rect(cornerRadius: Radius.small))
+            .accessibilityLabel("What should it do?")
     }
 
     private var counter: some View {
@@ -179,6 +190,7 @@ struct WorkflowEditor: View {
     private func save() {
         var workflow = draft
         workflow.name = workflow.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        workflow.prompt = workflow.kind == .custom ? workflow.prompt?.trimmingCharacters(in: .whitespacesAndNewlines) : nil
         workflow.topic = workflow.topic.trimmingCharacters(in: .whitespacesAndNewlines)
         if workflow.name.isEmpty { workflow.name = workflow.fallbackName }
         do {

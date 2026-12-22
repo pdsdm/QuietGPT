@@ -25,7 +25,7 @@ struct ChatToolsMenu: View {
                     NavigationLink {
                         WorkflowsScreen()
                     } label: {
-                        row("Workflows", detail: "Daily news and your day", symbol: "clock.badge", disclosure: true)
+                        row("Workflows", detail: "Your own requests at a set time", symbol: "clock.badge", disclosure: true)
                     }.buttonStyle(.plain)
 
                     if hasTools {

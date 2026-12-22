@@ -25,11 +25,16 @@ final class WorkflowRunner {
         self.producer = producer ?? WorkflowProducer()
     }
 
-    func start(_ request: WorkflowHandoff.Request, deliver: @escaping (Workflow, String) -> Void) {
+    func start(_ request: WorkflowHandoff.Request, ask: (Workflow) -> Void = { _ in }, deliver: @escaping (Workflow, String) -> Void) {
         store.load()
         guard let workflow = store.workflow(request.id) else { return }
         cancel()
         starts += 1
+        if workflow.kind == .custom {
+            try? store.markRun(workflow.id, at: producer.now())
+            ask(workflow)
+            return
+        }
         self.deliver = deliver
         if request.useSaved, let saved = store.result(for: workflow.id), saved.isFresh(now: producer.now(), calendar: producer.calendar) {
             finish(workflow, text: saved.text)

@@ -10,6 +10,7 @@ nonisolated enum WorkflowError: LocalizedError {
 
 struct WorkflowProducer {
     var fetch: @Sendable (URLRequest) async throws -> (Data, URLResponse) = { try await ToolHTTP.load($0) }
+    var search = NewsSearch.automatic
     var data: any PhoneData = LivePhoneData.shared
     var now: () -> Date = { .now }
     var calendar = Calendar.current
@@ -24,12 +25,13 @@ struct WorkflowProducer {
         switch workflow.kind {
         case .news: text = try await news(workflow)
         case .myDay: text = await day()
+        case .custom: throw WorkflowError.noNews
         }
         return WorkflowResult(date: now(), text: text)
     }
 
     private func news(_ workflow: Workflow) async throws -> String {
-        let tool = NewsFeedTool(count: workflow.count, language: language, fetch: fetch)
+        let tool = NewsFeedTool(count: workflow.count, language: language, search: search, fetch: fetch)
         let context = ToolContext(now: now(), calendar: calendar, data: data)
         guard case .proposal(_, let apply) = await tool.step(["query": workflow.topic], context: context) else { throw WorkflowError.noNews }
         let result = await apply()

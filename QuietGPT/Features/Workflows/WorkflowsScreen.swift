@@ -16,7 +16,7 @@ struct WorkflowsScreen: View {
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
                     if !store.workflows.isEmpty && store.workflows.count < WorkflowStore.maximum {
-                        Button { editing = Workflow(enabled: true) } label: {
+                        Button { editing = .blank } label: {
                             Image(systemName: "plus")
                         }
                         .buttonStyle(CircleIconButtonStyle(filled: true))
@@ -27,7 +27,7 @@ struct WorkflowsScreen: View {
                 .padding(.bottom, 16)
 
                 if store.workflows.isEmpty {
-                    templates
+                    empty
                 } else {
                     ForEach(store.workflows) { row($0) }
                 }
@@ -44,7 +44,7 @@ struct WorkflowsScreen: View {
             store.load()
             #if DEBUG
             switch DebugLaunch.workflows {
-            case "editor": editing = Workflow.newsTemplate
+            case "editor": editing = .blank
             case "run": store.workflows.first.map { WorkflowHandoff.shared.submit(WorkflowHandoff.Request(id: $0.id, useSaved: false)) }
             default: break
             }
@@ -52,33 +52,15 @@ struct WorkflowsScreen: View {
         }
     }
 
-    private var templates: some View {
-        VStack(spacing: 8) {
-            template(.newsTemplate, symbol: "newspaper")
-            template(.dayTemplate, symbol: "sun.max")
-            Button("New workflow") { editing = Workflow(enabled: true) }
-                .buttonStyle(QuietButtonStyle(color: palette.text))
+    private var empty: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text("Write what you want, and choose when. QuietGPT notifies you, and answers when you tap.")
+                .font(QuietGPTFont.body)
+                .foregroundStyle(palette.text2)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("New workflow") { editing = .blank }
+                .buttonStyle(PrimaryButtonStyle())
         }
-    }
-
-    private func template(_ workflow: Workflow, symbol: String) -> some View {
-        Button { editing = workflow } label: {
-            HStack(spacing: 14) {
-                Image(systemName: symbol)
-                    .font(.system(size: 19))
-                    .frame(width: 28)
-                    .accessibilityHidden(true)
-                description(workflow)
-                Spacer(minLength: 0)
-                Image(systemName: "plus")
-                    .accessibilityHidden(true)
-            }
-            .foregroundStyle(palette.text)
-            .padding(16)
-            .background(palette.surface, in: .rect(cornerRadius: Radius.medium))
-            .contentShape(.rect)
-        }
-        .buttonStyle(PressableStyle(scale: 0.98))
     }
 
     private func description(_ workflow: Workflow) -> some View {

@@ -274,4 +274,43 @@ struct WorkflowTests {
     func theRequestOfANewsWorkflowAlsoWorksInTheChat(prompt: String) {
         #expect(NewsFeedTool.requestsHeadlines(prompt))
     }
+
+    @Test func anOwnRequestIsSentToTheChat() async throws {
+        let store = Self.store()
+        var workflow = Workflow.blank
+        #expect(!workflow.isComplete)
+        workflow.prompt = "Weather in Barcelona today"
+        #expect(workflow.isComplete)
+        workflow.name = workflow.fallbackName
+        try store.save(workflow)
+        let runner = WorkflowRunner(store: store, producer: Self.producer(fetch: Self.offline))
+        var asked: [String] = []
+
+        runner.start(.init(id: workflow.id), ask: { asked.append($0.request) }) { _, _ in Issue.record("Delivered") }
+
+        #expect(asked == ["Weather in Barcelona today"])
+        #expect(runner.state == .idle)
+        #expect(store.workflow(workflow.id)?.lastRun != nil)
+        #expect(WorkflowSchedule.requests(for: [workflow]).first?.content.body == "Tap to get your answer.")
+    }
+
+    @Test func workflowsSavedByTheOldVersionStillOpen() throws {
+        let old = #"{"id":"7D3C1F0A-0000-4000-8000-000000000001","name":"Tech","kind":"news","topic":"technology","count":10,"weekdays":[2],"hour":8,"minute":0,"enabled":true}"#
+        #expect(try JSONDecoder().decode(Workflow.self, from: Data(old.utf8)).name == "Tech")
+    }
+
+    @Test func anOwnRequestStartsANamedChat() async throws {
+        let container = try ModelContainer(for: Conversation.self, Message.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let controller = ChatController()
+        controller.attach(ModelContext(container))
+        controller.simulateReplies(with: "Sunny and dry")
+        controller.send("First question")
+        let first = controller.conversation
+
+        controller.start("Weather in Barcelona today", titled: "Weather")
+        #expect(controller.conversation !== first)
+        #expect(controller.conversation?.title == "Weather")
+        while controller.isResponding { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(controller.conversation?.orderedMessages.map(\.text) == ["Weather in Barcelona today", "Sunny and dry"])
+    }
 }

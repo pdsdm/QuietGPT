@@ -37,12 +37,20 @@ enum WorkflowSchedule {
         "\(Bundle.main.bundleIdentifier ?? "quietgpt").workflows.refresh"
     }
 
+    private static func body(of kind: Workflow.Kind) -> String {
+        switch kind {
+        case .news: String(localized: "Tap to read your news.")
+        case .myDay: String(localized: "Tap to see your day.")
+        case .custom: String(localized: "Tap to get your answer.")
+        }
+    }
+
     static func requests(for workflows: [Workflow]) -> [UNNotificationRequest] {
         workflows.filter(\.enabled).flatMap { workflow in
             workflow.weekdays.sorted().map { weekday in
                 let content = UNMutableNotificationContent()
                 content.title = workflow.name
-                content.body = workflow.kind == .news ? String(localized: "Tap to read your news.") : String(localized: "Tap to see your day.")
+                content.body = body(of: workflow.kind)
                 content.sound = .default
                 content.userInfo = [userInfoKey: workflow.id.uuidString]
                 let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: workflow.hour, minute: workflow.minute, weekday: weekday), repeats: true)

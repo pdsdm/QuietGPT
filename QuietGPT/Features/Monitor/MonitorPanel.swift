@@ -23,9 +23,9 @@ struct MonitorPanel: View {
             }
         }
         .padding(12)
-        .background(palette.surface, in: .rect(cornerRadius: Radius.panel, style: .continuous))
+        .background(palette.surface, in: .rect(cornerRadius: Radius.large, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: Radius.panel, style: .continuous)
+            RoundedRectangle(cornerRadius: Radius.large, style: .continuous)
                 .strokeBorder(palette.line, lineWidth: 1)
         }
         .onAppear { store.start(reading: controller) }
@@ -34,20 +34,20 @@ struct MonitorPanel: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            LiveDot(color: controller.isResponding ? palette.accent : palette.local, size: 6)
+            LiveDot(color: controller.isResponding ? palette.text : palette.text, size: 6)
             Text("monitor")
                 .font(QuietGPTFont.mono)
                 .foregroundStyle(palette.text)
             Text("live · \(MonitorStore.interval.seconds.formatted()) s")
                 .font(QuietGPTFont.monoSmall)
-                .foregroundStyle(palette.text3)
+                .foregroundStyle(palette.text2)
             Spacer()
             Button(action: onClose) {
                 Image(systemName: "xmark")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(palette.text2)
                     .frame(width: 26, height: 26)
-                    .background(palette.elevated, in: .circle)
+                    .background(palette.surface, in: .circle)
             }
             .buttonStyle(PressableStyle(scale: 0.86))
             .accessibilityLabel("Close monitor")
@@ -61,7 +61,7 @@ struct MonitorPanel: View {
             metrics.tokensPerSecond.map { "last \(Int($0.rounded())) tok/s" }
         } ?? "no replies yet"
         return MonitorTile(label: "neural engine", value: value, detail: detail) {
-            Sparkline(series: [.init(values: store.samples.map(\.tokensPerSecond), color: palette.accent)], floor: 40)
+            Sparkline(series: [.init(values: store.samples.map(\.tokensPerSecond), color: palette.text)], floor: 40)
         }
     }
 
@@ -71,8 +71,8 @@ struct MonitorPanel: View {
         return MonitorTile(label: "cpu", value: "\(Int(app.rounded()))% QuietGPT", detail: "\(Int(device.rounded()))% iphone") {
             Sparkline(
                 series: [
-                    .init(values: store.samples.map(\.deviceCPU), color: palette.text3),
-                    .init(values: store.samples.map(\.appCPU), color: palette.local)
+                    .init(values: store.samples.map(\.deviceCPU), color: palette.text2),
+                    .init(values: store.samples.map(\.appCPU), color: palette.text)
                 ],
                 floor: 100
             )
@@ -82,7 +82,7 @@ struct MonitorPanel: View {
     private var gpuTile: some View {
         let rate = store.latest?.framesPerSecond ?? 0
         return MonitorTile(label: "gpu", value: "\(Int(rate.rounded())) fps", detail: "interface frames") {
-            Sparkline(series: [.init(values: store.samples.map(\.framesPerSecond), color: palette.accentText)], floor: 120)
+            Sparkline(series: [.init(values: store.samples.map(\.framesPerSecond), color: palette.text)], floor: 120)
         }
     }
 
@@ -103,7 +103,7 @@ struct MonitorPanel: View {
         ) {
             Sparkline(
                 series: [
-                    .init(values: store.samples.map(\.networkIn), color: palette.local),
+                    .init(values: store.samples.map(\.networkIn), color: palette.text),
                     .init(values: store.samples.map(\.networkOut), color: palette.danger)
                 ],
                 floor: 1024
@@ -160,7 +160,7 @@ private struct MonitorTile<Graph: View>: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(label)
                     .font(QuietGPTFont.monoSmall)
-                    .foregroundStyle(palette.text3)
+                    .foregroundStyle(palette.text2)
                 Spacer(minLength: 4)
                 Text(value)
                     .font(QuietGPTFont.monoSmall)
@@ -173,13 +173,13 @@ private struct MonitorTile<Graph: View>: View {
                 .frame(height: 24)
             Text(detail)
                 .font(QuietGPTFont.caption)
-                .foregroundStyle(palette.text3)
+                .foregroundStyle(palette.text2)
                 .lineLimit(1)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(palette.raised, in: .rect(cornerRadius: Radius.medium, style: .continuous))
-        .animation(Motion.snappy, value: value)
+        .background(palette.surface, in: .rect(cornerRadius: Radius.medium, style: .continuous))
+        .animation(Motion.quick, value: value)
     }
 }
 
@@ -233,18 +233,18 @@ private struct ThermalBar: View {
         HStack(spacing: 4) {
             ForEach(1...4, id: \.self) { step in
                 Capsule()
-                    .fill(step <= level ? color(for: step) : palette.elevated)
+                    .fill(step <= level ? color(for: step) : palette.surface)
                     .frame(height: 6)
             }
         }
         .frame(maxHeight: .infinity)
-        .animation(Motion.spring, value: level)
+        .animation(Motion.soft, value: level)
     }
 
     private func color(for step: Int) -> Color {
         switch step {
-        case 1: palette.local
-        case 2: palette.accent
+        case 1: palette.text
+        case 2: palette.text
         default: palette.danger
         }
     }

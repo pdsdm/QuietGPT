@@ -6,6 +6,7 @@ struct Composer: View {
     let isResponding: Bool
     let canSend: Bool
     var thinks: Binding<Bool>?
+    var toolsOpen = false
     let onTools: () -> Void
     let onSend: () -> Void
     let onStop: () -> Void
@@ -23,8 +24,10 @@ struct Composer: View {
                 Image(systemName: "plus")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(palette.text)
+                    .rotationEffect(.degrees(toolsOpen ? 135 : 0))
+                    .animation(Motion.release, value: toolsOpen)
                     .frame(width: 40, height: 44)
-                    .background { Circle().fill(palette.elevated).frame(width: 32, height: 32) }
+                    .background { Circle().fill(palette.line).frame(width: 32, height: 32) }
             }
             .buttonStyle(PressableStyle(scale: 0.86))
             .padding(.leading, 5)
@@ -35,7 +38,7 @@ struct Composer: View {
             TextField(placeholder, text: $text, axis: .vertical)
                 .font(QuietGPTFont.body)
                 .foregroundStyle(palette.text)
-                .tint(palette.accent)
+                .tint(palette.text)
                 .lineLimit(1...6)
                 .focused($focused)
                 .padding(.vertical, 12)
@@ -55,8 +58,7 @@ struct Composer: View {
                     Image(systemName: thinks.wrappedValue ? "brain.fill" : "brain")
                         .font(.system(size: 18, weight: .medium))
                         .contentTransition(.symbolEffect(.replace))
-                        .foregroundStyle(thinks.wrappedValue ? palette.accent : palette.text3)
-                        .shadow(color: thinks.wrappedValue ? palette.accent.opacity(0.55) : .clear, radius: 6)
+                        .foregroundStyle(thinks.wrappedValue ? palette.text : palette.text2)
                         .frame(width: 40, height: 44)
                         .contentShape(.rect)
                 }
@@ -65,13 +67,19 @@ struct Composer: View {
                 .accessibilityLabel("Think first")
                 .accessibilityValue(thinks.wrappedValue ? "On" : "Off")
                 .sensoryFeedback(.selection, trigger: thinks.wrappedValue)
-                .animation(Motion.spring, value: thinks.wrappedValue)
+                .animation(Motion.soft, value: thinks.wrappedValue)
             }
-            Button(action: isResponding ? onStop : send) {
-                Image(systemName: isResponding ? "stop.fill" : "arrow.up")
-                    .font(.system(size: isResponding ? 14 : 18, weight: .medium))
-                    .contentTransition(.symbolEffect(.replace.downUp))
-                    .symbolEffect(.bounce, value: sends)
+            Button(action: isResponding ? stop : send) {
+                ZStack {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 18, weight: .medium))
+                        .scaleEffect(isResponding ? 0.2 : 1)
+                        .opacity(isResponding ? 0 : 1)
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .frame(width: 14, height: 14)
+                        .scaleEffect(isResponding ? 1 : 0.2)
+                        .opacity(isResponding ? 1 : 0)
+                }
                     .foregroundStyle(buttonForeground)
                     .frame(width: 44, height: 44)
                     .background(buttonBackground, in: .circle)
@@ -80,8 +88,8 @@ struct Composer: View {
             .disabled(!canSend && !isResponding)
             .accessibilityLabel(isResponding ? "Stop" : "Send")
             .padding(4)
-            .animation(Motion.spring, value: isResponding)
-            .animation(Motion.spring, value: canSend)
+            .animation(Motion.release, value: isResponding)
+            .animation(Motion.quick, value: canSend)
             .simultaneousGesture(
                 LongPressGesture(minimumDuration: 10).onEnded { _ in
                     skipsNextSend = true
@@ -90,26 +98,31 @@ struct Composer: View {
                 }
             )
         }
-        .background(palette.raised, in: .rect(cornerRadius: Radius.large, style: .continuous))
+        .background(palette.surface, in: .rect(cornerRadius: Radius.large, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: Radius.large, style: .continuous)
-                .strokeBorder(lineWidth: 1)
-                .animation(Motion.spring) {
-                    $0.foregroundStyle(focused ? palette.accent.opacity(0.5) : palette.raised)
+                .strokeBorder(lineWidth: 1.5)
+                .animation(Motion.quick) {
+                    $0.foregroundStyle(focused ? palette.text2 : .clear)
                 }
         }
-        .sensoryFeedback(.impact(weight: .light), trigger: sends)
+        .sensoryFeedback(.impact(weight: .medium), trigger: sends)
         .sensoryFeedback(.success, trigger: secretHolds)
     }
 
     private var buttonBackground: Color {
-        if isResponding { return palette.primary }
-        return canSend ? palette.accent : palette.elevated
+        if isResponding { return palette.text }
+        return canSend ? palette.text : palette.line
     }
 
     private var buttonForeground: Color {
-        if isResponding { return palette.onPrimary }
-        return canSend ? palette.onAccent : palette.text3
+        if isResponding { return palette.background }
+        return canSend ? palette.background : palette.text2
+    }
+
+    private func stop() {
+        Haptics.click()
+        onStop()
     }
 
     private func send() {

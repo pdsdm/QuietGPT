@@ -13,7 +13,7 @@ struct ChatScreen: View {
     @State private var readsLibrary = false
     private let library = LocalLibrary.shared
     private let installed = InstalledIntegrations.shared
-    @ScaledMetric(relativeTo: .largeTitle) private var greetingSize: CGFloat = 64
+    @ScaledMetric(relativeTo: .largeTitle) private var greetingSize: CGFloat = 46
 
     private static let ideas: [(title: String, prompt: String)] = [
         (String(localized: "Help me write a message"), String(localized: "Help me write a short, kind message to a friend I have not talked to in a while.")),
@@ -25,11 +25,7 @@ struct ChatScreen: View {
         ZStack {
             palette.background.ignoresSafeArea()
 
-            LiquidField(
-                mode: controller.isResponding ? .think : .drift,
-                mask: controller.hasConversation ? .fadeUp : .fadeDown
-            )
-            .ignoresSafeArea()
+            MetalSea(busy: controller.isResponding, edge: controller.hasConversation ? 0.42 : 1.2)
 
             VStack(spacing: 0) {
                 header
@@ -47,9 +43,13 @@ struct ChatScreen: View {
                 footer
             }
         }
-        .animation(Motion.spring, value: controller.hasConversation)
-        .animation(Motion.gentle, value: controller.isResponding)
-        .animation(Motion.spring, value: monitorShown)
+        .animation(Motion.soft, value: controller.hasConversation)
+        .animation(Motion.soft, value: controller.isResponding)
+        .animation(Motion.soft, value: monitorShown)
+        .animation(Motion.soft, value: controller.proposals.map(\.id))
+        .onChange(of: controller.proposals.isEmpty) { _, empty in
+            if !empty { KeyboardDismissal.hide() }
+        }
         .sheet(isPresented: $showingTools) {
             ChatToolsMenu(
                 installed: installed, library: library, hasTools: controller.canSearchWeb,
@@ -93,7 +93,6 @@ struct ChatScreen: View {
             if DebugLaunch.opensMonitor { monitorShown = true }
         }
         #endif
-        .toolbarVisibility(controller.hasConversation ? .hidden : .visible, for: .tabBar)
     }
 
     @ViewBuilder
@@ -117,7 +116,7 @@ struct ChatScreen: View {
                         .foregroundStyle(palette.text)
                         .lineLimit(1)
                     HStack(spacing: 6) {
-                        LiveDot(color: palette.local, size: 5)
+                        LiveDot(color: palette.text, size: 5)
                         Text("on this iPhone")
                     }
                     .font(QuietGPTFont.caption)
@@ -153,14 +152,14 @@ struct ChatScreen: View {
                 .opacity(greeted ? 1 : 0)
                 .blur(radius: greeted ? 0 : 8)
                 .offset(y: greeted ? 0 : 12)
-                .animation(Motion.gentle.delay(0.12), value: greeted)
+                .animation(Motion.soft.delay(0.12), value: greeted)
         }
         .font(BrandFont.font(size: greetingSize))
-        .tracking(-greetingSize * 0.025)
+        .tracking(-greetingSize * 0.03)
         .lineLimit(1)
         .minimumScaleFactor(0.6)
         .foregroundStyle(palette.text)
-        .animation(Motion.gentle, value: greeted)
+        .animation(Motion.soft, value: greeted)
         .padding(.horizontal, 20)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .bottom) {
@@ -175,16 +174,13 @@ struct ChatScreen: View {
                                 .foregroundStyle(palette.text)
                                 .padding(.horizontal, 14)
                                 .frame(height: 44)
-                                .background(palette.background, in: .capsule)
-                                .overlay {
-                                    Capsule().strokeBorder(palette.line, lineWidth: 1)
-                                }
+                                .background(palette.surface, in: .capsule)
                                 .contentShape(.capsule)
                         }
                         .buttonStyle(PressableStyle(scale: 0.96))
                         .opacity(greeted ? 1 : 0)
                         .offset(y: greeted ? 0 : 16)
-                        .animation(Motion.gentle.delay(0.25 + Double(index) * 0.07), value: greeted)
+                        .animation(Motion.soft.delay(0.25 + Double(index) * 0.07), value: greeted)
                     }
                 }
                 .padding(.horizontal, 12)
@@ -198,7 +194,7 @@ struct ChatScreen: View {
 
     private var conversation: some View {
         ScrollView {
-            LazyVStack(spacing: 20) {
+            LazyVStack(spacing: 14) {
                 if let conversation = controller.conversation {
                     let messages = conversation.orderedMessages
                     let lastAssistant = messages.last(where: { $0.role == .assistant })?.id
@@ -225,7 +221,7 @@ struct ChatScreen: View {
                     }
                 }
                 if controller.isResponding {
-                    StreamingMessage(text: controller.streamingText, thought: controller.streamingThought, tools: controller.streamingTools, proposals: controller.proposals, answer: { controller.answer($0) }, isThinking: controller.phase == .thinking, readiness: controller.readiness, thoughtOpen: $controller.thoughtOpen)
+                    StreamingMessage(text: controller.streamingText, thought: controller.streamingThought, tools: controller.streamingTools, waitsFor: controller.proposals, isThinking: controller.phase == .thinking, readiness: controller.readiness, thoughtOpen: $controller.thoughtOpen)
                         .transition(.asymmetric(
                             insertion: .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.96, anchor: .bottomLeading)),
                             removal: .identity
@@ -234,8 +230,8 @@ struct ChatScreen: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 16)
-            .animation(Motion.spring, value: controller.conversation?.messages.count)
-            .animation(Motion.spring, value: controller.isResponding)
+            .animation(Motion.soft, value: controller.conversation?.messages.count)
+            .animation(Motion.soft, value: controller.isResponding)
         }
         .defaultScrollAnchor(.bottom, for: .sizeChanges)
         .defaultScrollAnchor(.bottom, for: .initialOffset)
@@ -251,20 +247,28 @@ struct ChatScreen: View {
                 }
                 .transition(.move(edge: .bottom).combined(with: .opacity).combined(with: AnyTransition(.blurReplace)))
             }
-            if controller.isResponding {
-                Text("thinking on this iPhone · \(NetworkMeter.format(NetworkWatch.shared.total.sentBytes)) sent")
-                    .font(QuietGPTFont.monoSmall)
-                    .foregroundStyle(palette.text3)
-                    .transition(.blurReplace)
+            if controller.proposals.isEmpty {
+                VStack(spacing: 8) {
+                    if controller.isResponding {
+                        Text("on this iPhone · \(NetworkMeter.format(NetworkWatch.shared.total.sentBytes)) sent")
+                            .font(QuietGPTFont.monoSmall)
+                            .foregroundStyle(palette.text2)
+                            .transition(.opacity)
+                    } else {
+                        selectedTools
+                        mentionSuggestions
+                    }
+                    composer
+                }
+                .transition(.opacity)
+            } else {
+                PermissionPanel(proposals: controller.proposals) { controller.answer($0) }
+                    .id(controller.proposals.map(\.id))
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            if !controller.isResponding {
-                selectedTools
-                mentionSuggestions
-            }
-            composer
         }
         .padding(.horizontal, 12)
-        .padding(.bottom, controller.hasConversation ? 8 : 24)
+        .padding(.bottom, 8)
     }
 
     private var composer: Composer {
@@ -274,6 +278,7 @@ struct ChatScreen: View {
             isResponding: controller.isResponding,
             canSend: controller.canSend,
             thinks: controller.canThink ? $controller.thinks : nil,
+            toolsOpen: showingTools,
             onTools: {
                 KeyboardDismissal.hide()
                 showingTools = true
@@ -316,10 +321,10 @@ struct ChatScreen: View {
                 Image(systemName: "xmark").font(.caption2.weight(.semibold))
             }
             .font(QuietGPTFont.footnote)
-            .foregroundStyle(palette.accent)
+            .foregroundStyle(palette.text)
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
-            .background(palette.accent.opacity(0.13), in: .capsule)
+            .background(palette.surface, in: .capsule)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Remove \(title)")
@@ -333,10 +338,10 @@ struct ChatScreen: View {
                 ForEach(matches.prefix(4)) { file in
                     Button { insert(file, replacingMention: true) } label: {
                         HStack(spacing: 10) {
-                            Image(systemName: "doc.text").foregroundStyle(palette.accent)
+                            Image(systemName: "doc.text").foregroundStyle(palette.text)
                             Text(file.name).foregroundStyle(palette.text).lineLimit(1)
                             Spacer(minLength: 4)
-                            Image(systemName: "at").foregroundStyle(palette.text3)
+                            Image(systemName: "at").foregroundStyle(palette.text2)
                         }
                         .font(QuietGPTFont.callout)
                         .padding(.horizontal, 12)
@@ -346,7 +351,7 @@ struct ChatScreen: View {
                     .buttonStyle(.plain)
                 }
             }
-            .background(palette.raised, in: .rect(cornerRadius: Radius.medium))
+            .background(palette.surface, in: .rect(cornerRadius: Radius.medium))
         }
     }
 

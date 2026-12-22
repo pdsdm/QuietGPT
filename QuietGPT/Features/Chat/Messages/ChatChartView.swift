@@ -97,6 +97,7 @@ struct ChatChartView: View {
                     }
                 }
             }
+            .chartForegroundStyleScale(range: [1, 0.4, 0.7, 0.25, 0.55, 0.85].map { palette.text.opacity($0) })
             .chartYAxisLabel(chart.unit ?? "")
             .chartLegend(chart.series.count > 1 || chart.type == .pie ? .visible : .hidden)
             .frame(height: chart.type == .pie ? 200 : 180)
@@ -112,9 +113,7 @@ struct ChatChartView: View {
                     .foregroundStyle(palette.text2)
             }
         }
-        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.background, in: .rect(cornerRadius: Radius.medium))
     }
 
     @ChartContentBuilder
@@ -124,6 +123,7 @@ struct ChatChartView: View {
                 let label = chart.labels[index]
                 let value = series.values[index]
                 BarMark(x: .value("Category", label), y: .value(valueLabel, value))
+                    .cornerRadius(6)
                     .foregroundStyle(by: .value("Series", series.name))
                     .position(by: .value("Series", series.name))
                     .annotation(position: .top) {

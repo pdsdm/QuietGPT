@@ -37,6 +37,7 @@ struct StreamingText: View {
     var font: Font = QuietGPTFont.body
     var color: Color
 
+    @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -46,6 +47,15 @@ struct StreamingText: View {
                 .foregroundStyle(color)
                 .textRenderer(ArrivalRenderer(now: reduceMotion ? .greatestFiniteMagnitude : context.date.timeIntervalSinceReferenceDate))
         }
+        .accessibilityLabel(text)
+    }
+
+    private func tail(now: TimeInterval) -> Text {
+        let step = Int(now * 14)
+        let glyphs = (0..<4).map { AsciiGlyphs.ramp[max(1, 9 - $0 * 2 - (step * 7 + $0 * 5) % 3 / 2)] }
+        return Text(" " + String(glyphs))
+            .font(.system(.footnote, design: .monospaced))
+            .foregroundStyle(palette.text2)
     }
 
     private func composed(now: TimeInterval) -> Text {
@@ -72,51 +82,16 @@ struct StreamingText: View {
             segments.append((start..<characters.count, nil))
         }
 
-        return segments.reduce(Text("")) { partial, segment in
+        let written = segments.reduce(Text("")) { partial, segment in
             let piece = Text(String(characters[segment.range]))
             let styled = segment.time.map { piece.customAttribute(ArrivalAttribute(time: $0)) } ?? piece
             return Text("\(partial)\(styled)")
         }
+        return Text("\(written)\(tail(now: now))")
     }
 }
 
 struct StreamArrival: Equatable {
     let offset: Int
     let time: TimeInterval
-}
-
-struct StreamCursor: View {
-    @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private static let blink = 0.55
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: Self.blink)) { context in
-            let step = Int(context.date.timeIntervalSinceReferenceDate / Self.blink)
-            Capsule()
-                .fill(palette.accent)
-                .frame(width: 3, height: 18)
-                .opacity(reduceMotion || step % 2 == 0 ? 1 : 0.2)
-        }
-        .accessibilityHidden(true)
-    }
-}
-
-struct ThinkingGlyphs: View {
-    @Environment(\.palette) private var palette
-
-    private static let ramp: [Character] = Array(" .·:=*")
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 14)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            Text(String((0..<7).map { index in
-                let wave = 0.5 + 0.5 * sin(t * 5 - Double(index) * 0.8)
-                return Self.ramp[min(Self.ramp.count - 1, Int(wave * Double(Self.ramp.count)))]
-            }))
-            .font(.system(.body, design: .monospaced))
-            .foregroundStyle(palette.accent)
-        }
-        .accessibilityLabel("QuietGPT is thinking")
-    }
 }

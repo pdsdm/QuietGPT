@@ -4,6 +4,7 @@ struct MCPConnectorSetup: View {
     let onChange: (Bool) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.palette) private var palette
     @State private var address = ""
     @State private var token = ""
     @State private var toolNames = ""
@@ -23,35 +24,42 @@ struct MCPConnectorSetup: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("HTTPS MCP endpoint", text: $address)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    SecureField(saved?.token == nil ? "Bearer token (optional)" : "Replace Bearer token", text: $token)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    TextField("Allowed tool names (optional)", text: $toolNames)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                } footer: {
-                    Text("Connect a Streamable HTTP MCP server. QuietGPT shows each tool and its arguments before it runs.")
-                }
-                Button("Check connection") { check() }
-                    .disabled(connection == nil || checking)
-                if checking { ProgressView() }
-                if let feedback { Text(feedback).font(.footnote) }
-                if saved != nil {
-                    Button("Remove connector", role: .destructive) {
-                        if MCPConnection.remove() {
-                            onChange(false)
-                            dismiss()
-                        } else {
-                            feedback = String(localized: "Could not remove the connector.")
+                Group {
+                    Section {
+                        TextField("HTTPS MCP endpoint", text: $address)
+                            .keyboardType(.URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        SecureField(saved?.token == nil ? "Bearer token (optional)" : "Replace Bearer token", text: $token)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        TextField("Allowed tool names (optional)", text: $toolNames)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                    } footer: {
+                        Text("Connect a Streamable HTTP MCP server. QuietGPT shows each tool and its arguments before it runs.")
+                    }
+                    Button("Check connection") { check() }
+                        .disabled(connection == nil || checking)
+                    if checking { ProgressView() }
+                    if let feedback { Text(feedback).font(.footnote) }
+                    if saved != nil {
+                        Button("Remove connector", role: .destructive) {
+                            if MCPConnection.remove() {
+                                onChange(false)
+                                dismiss()
+                            } else {
+                                feedback = String(localized: "Could not remove the connector.")
+                            }
                         }
                     }
                 }
+                .listRowBackground(palette.surface)
+                .listRowSeparatorTint(palette.line)
             }
+            .font(QuietGPTFont.body)
+            .scrollContentBackground(.hidden)
+            .background(palette.background.ignoresSafeArea())
             .navigationTitle("Connected tools")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

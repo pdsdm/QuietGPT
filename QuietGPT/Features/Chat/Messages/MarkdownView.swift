@@ -4,8 +4,7 @@ struct StreamingMessage: View {
     let text: String
     var thought = ""
     var tools: [ToolActivity] = []
-    var proposals: [ToolProposal] = []
-    var answer: (Bool) -> Void = { _ in }
+    var waitsFor: [ToolProposal] = []
     let isThinking: Bool
     var readiness = TextReadiness.ready
     @Binding var thoughtOpen: Bool
@@ -15,39 +14,27 @@ struct StreamingMessage: View {
     @State private var seen = 0
 
     var body: some View {
-        AssistantBox {
-            VStack(alignment: .leading, spacing: 10) {
-                if !thought.isEmpty {
-                    ThoughtBox(text: thought, isLive: text.isEmpty, expanded: $thoughtOpen)
-                }
-                if !tools.isEmpty {
-                    ToolSteps(steps: tools)
-                }
-                if !proposals.isEmpty {
-                    ProposalCard(proposals: proposals, answer: answer)
-                        .transition(.opacity.combined(with: .move(edge: .bottom)))
-                }
-                if isThinking && text.isEmpty && proposals.isEmpty {
-                    if thought.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            ThinkingGlyphs()
-                            if let note {
-                                Text(note)
-                                    .font(QuietGPTFont.footnote)
-                                    .foregroundStyle(palette.text3)
-                                    .transition(.opacity)
-                            }
-                        }
-                        .transition(.blurReplace)
-                    }
-                } else {
-                    content
-                        .transition(.blurReplace)
-                }
+        VStack(alignment: .leading, spacing: 12) {
+            ReplyStatus(text: status, working: waitsFor.isEmpty)
+            if !thought.isEmpty {
+                ThoughtBox(text: thought, isLive: text.isEmpty, expanded: $thoughtOpen)
+            }
+            if !tools.isEmpty {
+                ToolSteps(steps: tools, isLive: text.isEmpty)
+            }
+            if let note, isThinking, text.isEmpty {
+                Text(note)
+                    .font(QuietGPTFont.subheadline)
+                    .foregroundStyle(palette.text2)
+                    .transition(.opacity)
+            }
+            if !text.isEmpty {
+                content
+                    .transition(.opacity)
             }
         }
-        .animation(Motion.spring, value: isThinking && text.isEmpty)
-        .animation(Motion.spring, value: proposals.map(\.id))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(Motion.soft, value: isThinking && text.isEmpty)
         .onChange(of: text, initial: true) { _, newValue in
             if newValue.count < seen {
                 arrivals.removeAll()
@@ -58,6 +45,11 @@ struct StreamingMessage: View {
             }
             seen = newValue.count
         }
+    }
+
+    private var status: LocalizedStringKey {
+        if !waitsFor.isEmpty { return "Waiting for you" }
+        return text.isEmpty ? "Thinking" : "Writing"
     }
 
     private var note: String? {
@@ -77,19 +69,16 @@ struct StreamingMessage: View {
     @ViewBuilder
     private var content: some View {
         let blocks = MarkdownBlocks.parse(text, streaming: true)
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 14) {
             ForEach(blocks) { block in
                 if block.id == blocks.last?.id, block.streamsAsText {
-                    HStack(alignment: .lastTextBaseline, spacing: 3) {
-                        StreamingText(
-                            text: block.text,
-                            arrivals: arrivals,
-                            offset: block.start,
-                            font: Self.font(for: block),
-                            color: palette.text
-                        )
-                        StreamCursor()
-                    }
+                    StreamingText(
+                        text: block.text,
+                        arrivals: arrivals,
+                        offset: block.start,
+                        font: Self.font(for: block),
+                        color: palette.text
+                    )
                     .modifier(BlockChrome(kind: block.kind))
                 } else {
                     MarkdownBlockView(block: block)
@@ -104,7 +93,7 @@ struct MarkdownView: View {
     let text: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 14) {
             ForEach(MarkdownBlocks.parse(text)) { block in
                 MarkdownBlockView(block: block)
             }
@@ -163,7 +152,7 @@ struct MarkdownBlockView: View {
             }
             var piece = Text(content)
             if intent.contains(.code) {
-                piece = piece.font(.system(.callout, design: .monospaced)).foregroundStyle(palette.accentText)
+                piece = piece.font(.system(.callout, design: .monospaced)).foregroundStyle(palette.text)
             } else {
                 if intent.contains(.stronglyEmphasized) {
                     piece = piece.fontWeight(.semibold)
@@ -185,10 +174,11 @@ private struct BlockChrome: ViewModifier {
     func body(content: Content) -> some View {
         switch kind {
         case .bullet:
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("·")
-                    .font(.system(.body, design: .monospaced))
-                    .foregroundStyle(palette.accent)
+            HStack(alignment: .firstTextBaseline, spacing: 14) {
+                RoundedRectangle(cornerRadius: 1)
+                    .fill(palette.text)
+                    .frame(width: 6, height: 6)
+                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }
                 content
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -196,7 +186,7 @@ private struct BlockChrome: ViewModifier {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(number)
                     .font(QuietGPTFont.mono)
-                    .foregroundStyle(palette.text3)
+                    .foregroundStyle(palette.text2)
                 content
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -204,17 +194,12 @@ private struct BlockChrome: ViewModifier {
             content
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(palette.background, in: .rect(cornerRadius: Radius.medium, style: .continuous))
+                .background(palette.surface, in: .rect(cornerRadius: Radius.medium, style: .continuous))
         case .quote:
-            HStack(spacing: 10) {
-                Capsule()
-                    .fill(palette.accent.opacity(0.6))
-                    .frame(width: 3)
-                content
-                    .foregroundStyle(palette.text2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .fixedSize(horizontal: false, vertical: true)
+            content
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+                .background(palette.surface, in: .rect(cornerRadius: Radius.medium, style: .continuous))
         case .paragraph, .heading, .table, .rule, .chart:
             content
         }
@@ -245,16 +230,15 @@ private struct MarkdownTable: View {
                         ForEach(0..<width, id: \.self) { column in
                             cell(column < row.count ? row[column] : "")
                                 .font(QuietGPTFont.callout)
-                                .fontWeight(index == 0 ? .bold : .regular)
+                                .fontWeight(index == 0 ? .semibold : .regular)
                                 .foregroundStyle(index == 0 ? palette.text : palette.text2)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: 220, alignment: alignments[column])
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 7)
-                                .background(index > 0 && index.isMultiple(of: 2) ? palette.line.opacity(0.35) : Color.clear)
-                        }
+                                .padding(.trailing, 20)
+                                .padding(.vertical, 9)
+                                                        }
                     }
-                    if index == 0 {
+                    if index < rows.count - 1 {
                         Rectangle()
                             .fill(palette.line)
                             .frame(height: 1)
@@ -265,8 +249,6 @@ private struct MarkdownTable: View {
             .padding(.vertical, 4)
         }
         .scrollIndicators(.hidden)
-        .clipShape(.rect(cornerRadius: Radius.medium, style: .continuous))
-        .background(palette.background, in: .rect(cornerRadius: Radius.medium, style: .continuous))
     }
 
     private static func isNumeric(column: Int, in rows: [[String]]) -> Bool {

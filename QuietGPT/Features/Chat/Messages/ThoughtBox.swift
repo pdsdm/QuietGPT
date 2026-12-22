@@ -8,22 +8,25 @@ struct ThoughtBox: View {
     @Environment(\.palette) private var palette
     @State private var textHeight: CGFloat = 0
 
-    private let previewHeight: CGFloat = 84
+    private let previewHeight: CGFloat = 104
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             Button {
-                withAnimation(Motion.snappy) { expanded.toggle() }
+                withAnimation(Motion.quick) { expanded.toggle() }
             } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: 9) {
                     Image(systemName: "brain")
+                        .font(.system(size: 14, weight: .medium))
+                        .frame(width: 18)
                     Text(isLive ? "Thinking" : "Thought")
-                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(QuietGPTFont.subheadline)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .rotationEffect(.degrees(expanded || isLive ? 90 : 0))
                 }
-                .font(QuietGPTFont.caption)
-                .foregroundStyle(palette.text3)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .foregroundStyle(palette.text2)
+                .frame(minHeight: 32)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -45,15 +48,13 @@ struct ThoughtBox: View {
                     .transition(.opacity)
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(palette.elevated.opacity(0.6), in: .rect(cornerRadius: 12, style: .continuous))
     }
 
     private func thoughtText(_ text: String) -> some View {
         Text(text)
-            .font(QuietGPTFont.footnote)
-            .foregroundStyle(palette.text3)
+            .font(QuietGPTFont.subheadline)
+            .foregroundStyle(palette.text2)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, 27)
     }
 }

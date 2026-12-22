@@ -15,7 +15,7 @@ struct ChatToolsMenu: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 10) {
+                VStack(spacing: 2) {
                     NavigationLink {
                         LibraryScreen(library: library, onPick: chooseFile)
                     } label: {
@@ -55,7 +55,7 @@ struct ChatToolsMenu: View {
 
     private var integrations: some View {
         ScrollView {
-            VStack(spacing: 10) {
+            VStack(spacing: 2) {
                 ForEach(installed.items) { item in
                     Button { chooseIntegration(item) } label: {
                         row(LocalizedStringKey(item.name), detail: LocalizedStringKey(item.detail), symbol: item.symbol, icon: item.icon)
@@ -85,12 +85,11 @@ struct ChatToolsMenu: View {
             }
             Spacer(minLength: 4)
             if disclosure {
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(palette.text3)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(palette.text2)
             }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.surface, in: .rect(cornerRadius: Radius.medium))
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
         .contentShape(.rect)
     }
 }

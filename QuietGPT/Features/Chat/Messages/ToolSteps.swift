@@ -2,8 +2,13 @@ import SwiftUI
 
 struct ToolSteps: View {
     let steps: [ToolActivity]
+    var isLive = false
 
     @Environment(\.palette) private var palette
+    @State private var shown = 0
+    @State private var expanded = false
+
+    private static let hold = Duration.milliseconds(900)
 
     static func symbol(for tool: String) -> String {
         switch tool {
@@ -51,33 +56,88 @@ struct ToolSteps: View {
         }
     }
 
+    private var current: ToolActivity? {
+        guard !steps.isEmpty else { return nil }
+        return steps[min(shown, steps.count - 1)]
+    }
+
+    private var summarizes: Bool {
+        !isLive && steps.count > 1 && steps.last?.ok == true
+    }
+
+    private var canExpand: Bool {
+        !isLive && steps.count > 1
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ForEach(steps) { step in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image(systemName: step.ok ? Self.symbol(for: step.tool) : "exclamationmark.circle")
-                        .font(.system(size: 11, weight: .medium))
-                        .frame(width: 14)
-                        .foregroundStyle(step.ok ? palette.local : palette.text3)
-                    Text(Self.name(for: step.tool))
-                        .font(QuietGPTFont.caption)
-                        .foregroundStyle(palette.text3)
-                        .fixedSize()
-                        .frame(minWidth: 44, alignment: .leading)
-                    Text(step.summary)
-                        .font(QuietGPTFont.monoSmall)
-                        .foregroundStyle(step.ok ? palette.text2 : palette.text3)
-                        .strikethrough(!step.ok, color: palette.text3)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(Motion.quick) { expanded.toggle() }
+            } label: {
+                HStack(spacing: 9) {
+                    ZStack(alignment: .leading) {
+                        if summarizes {
+                            line(symbol: "checkmark", text: Text("\(steps.count) steps"), ok: true)
+                                .transition(.opacity)
+                        } else if let current {
+                            line(symbol: current.ok ? Self.symbol(for: current.tool) : "exclamationmark.circle", text: Text(current.summary), ok: current.ok)
+                                .id(current.id)
+                                .transition(.opacity)
+                        }
+                    }
+                    if canExpand {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(palette.text2)
+                            .rotationEffect(.degrees(expanded ? 90 : 0))
+                            .transition(.opacity)
+                    }
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(Self.name(for: step.tool)) + Text(": ") + Text(step.summary))
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                .frame(minHeight: 28)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .allowsHitTesting(canExpand)
+            .accessibilityRemoveTraits(canExpand ? [] : .isButton)
+            .accessibilityHint(canExpand ? Text(expanded ? "Hide steps" : "Show steps") : Text(verbatim: ""))
+
+            if expanded, canExpand {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(steps) { step in
+                        line(symbol: step.ok ? Self.symbol(for: step.tool) : "exclamationmark.circle", text: Text(step.summary), ok: step.ok)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(Text(Self.name(for: step.tool)) + Text(": ") + Text(step.summary))
+                    }
+                }
+                .padding(.leading, 25)
+                .padding(.top, 4)
+                .transition(.opacity)
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(palette.elevated.opacity(0.6), in: .rect(cornerRadius: 12, style: .continuous))
-        .animation(Motion.snappy, value: steps.count)
+        .animation(.easeInOut(duration: 0.3), value: shown)
+        .animation(.easeInOut(duration: 0.3), value: isLive)
+        .task(id: steps.count) {
+            guard isLive else {
+                shown = max(0, steps.count - 1)
+                return
+            }
+            while shown < steps.count - 1 {
+                try? await Task.sleep(for: Self.hold)
+                if Task.isCancelled { return }
+                shown += 1
+            }
+        }
+    }
+
+    private func line(symbol: String, text: Text, ok: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 9) {
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .medium))
+                .frame(width: 18)
+            text
+                .font(QuietGPTFont.subheadline)
+                .multilineTextAlignment(.leading)
+        }
+        .foregroundStyle(ok ? palette.text2 : palette.danger)
     }
 }

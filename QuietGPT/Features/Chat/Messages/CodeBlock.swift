@@ -15,10 +15,10 @@ struct CodeBlock: View {
                 Spacer()
                 Button {
                     UIPasteboard.general.string = code
-                    withAnimation(Motion.snappy) { copied = true }
+                    withAnimation(Motion.quick) { copied = true }
                     Task {
                         try? await Task.sleep(for: Motion.copiedHold)
-                        withAnimation(Motion.snappy) { copied = false }
+                        withAnimation(Motion.quick) { copied = false }
                     }
                 } label: {
                     Text(copied ? "copied" : "copy")
@@ -28,7 +28,7 @@ struct CodeBlock: View {
                 .buttonStyle(PressableStyle())
             }
             .font(QuietGPTFont.monoSmall)
-            .foregroundStyle(palette.text3)
+            .foregroundStyle(palette.text2)
             .padding(.horizontal, 12)
             .padding(.top, 2)
 
@@ -42,10 +42,6 @@ struct CodeBlock: View {
                     .textSelection(.enabled)
             }
         }
-        .background(palette.background, in: .rect(cornerRadius: Radius.medium, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
-                .strokeBorder(palette.line, lineWidth: 1)
-        }
+        .background(palette.surface, in: .rect(cornerRadius: Radius.medium, style: .continuous))
     }
 }

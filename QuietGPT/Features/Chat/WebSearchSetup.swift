@@ -4,6 +4,7 @@ struct WebSearchSetup: View {
     var onChange: (Bool) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.palette) private var palette
     @State private var key = ""
     @State private var exaKey = ""
     @State private var hasKey = false
@@ -25,42 +26,49 @@ struct WebSearchSetup: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    SecureField("Brave Search API key", text: $key)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    Link("Get an API key from Brave", destination: URL(string: "https://api-dashboard.search.brave.com/")!)
-                } footer: {
-                    Text("With a Brave key, QuietGPT sends your question to Brave Search. The answer is generated on this iPhone.")
-                }
-                Section {
-                    SecureField("Exa API key", text: $exaKey)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    Link("Get a free API key from Exa", destination: URL(string: "https://dashboard.exa.ai/api-keys")!)
-                    if hasExaKey {
-                        Button("Remove Exa key", role: .destructive) {
-                            guard ExaKey.remove() else {
+                Group {
+                    Section {
+                        SecureField("Brave Search API key", text: $key)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        Link("Get an API key from Brave", destination: URL(string: "https://api-dashboard.search.brave.com/")!)
+                    } footer: {
+                        Text("With a Brave key, QuietGPT sends your question to Brave Search. The answer is generated on this iPhone.")
+                    }
+                    Section {
+                        SecureField("Exa API key", text: $exaKey)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        Link("Get a free API key from Exa", destination: URL(string: "https://dashboard.exa.ai/api-keys")!)
+                        if hasExaKey {
+                            Button("Remove Exa key", role: .destructive) {
+                                guard ExaKey.remove() else {
+                                    saveFailed = true
+                                    return
+                                }
+                                hasExaKey = false
+                            }
+                        }
+                    } footer: {
+                        Text("Without a Brave key, QuietGPT searches with Exa. Exa's shared free use has a limit. A free Exa key gives you your own limit. If Exa can't answer, QuietGPT searches Wikipedia.")
+                    }
+                    if hasKey {
+                        Button("Remove search key", role: .destructive) {
+                            guard WebSearchKey.remove() else {
                                 saveFailed = true
                                 return
                             }
-                            hasExaKey = false
+                            onChange(false)
+                            dismiss()
                         }
                     }
-                } footer: {
-                    Text("Without a Brave key, QuietGPT searches with Exa. Exa's shared free use has a limit. A free Exa key gives you your own limit. If Exa can't answer, QuietGPT searches Wikipedia.")
                 }
-                if hasKey {
-                    Button("Remove search key", role: .destructive) {
-                        guard WebSearchKey.remove() else {
-                            saveFailed = true
-                            return
-                        }
-                        onChange(false)
-                        dismiss()
-                    }
-                }
+                .listRowBackground(palette.surface)
+                .listRowSeparatorTint(palette.line)
             }
+            .font(QuietGPTFont.body)
+            .scrollContentBackground(.hidden)
+            .background(palette.background.ignoresSafeArea())
             .navigationTitle("Web search")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

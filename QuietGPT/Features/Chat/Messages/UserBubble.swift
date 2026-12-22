@@ -13,7 +13,7 @@ struct UserBubble: View {
                 .foregroundStyle(palette.text)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 11)
-                .background(palette.elevated, in: UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: 22, bottomTrailingRadius: 6, topTrailingRadius: 22, style: .continuous))
+                .background(palette.surface, in: UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: 22, bottomTrailingRadius: 6, topTrailingRadius: 22, style: .continuous))
                 .textSelection(.enabled)
         }
     }

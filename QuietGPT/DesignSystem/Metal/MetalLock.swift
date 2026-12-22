@@ -54,6 +54,10 @@ struct MetalLock: View, Animatable {
         }
     }
 
+    static func prepare(_ finish: Finish) async {
+        try? await shader(finish, size: CGSize(width: 320, height: 320), time: 0, light: false, pose: Pose()).compile(as: .colorEffect)
+    }
+
     struct Pose: Sendable {
         var yaw = 0.0
         var pitch = 0.16

@@ -15,19 +15,22 @@ struct RootView: View {
     @AppStorage(Appearance.key) private var appearance = Appearance.dark
 
     var body: some View {
-        ThemedContent(chatsAreTemporary: chatsAreTemporary)
+        ThemedContent(chatsAreTemporary: chatsAreTemporary, chosen: appearance.scheme)
             .preferredColorScheme(appearance.scheme)
     }
 }
 
 private struct ThemedContent: View {
     var chatsAreTemporary: Bool
+    var chosen: ColorScheme?
 
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorScheme) private var system
 
     var body: some View {
+        let colorScheme = chosen ?? system
         let palette = Palette.forScheme(colorScheme)
         AppFlow(chatsAreTemporary: chatsAreTemporary)
+            .environment(\.colorScheme, colorScheme)
             .environment(\.palette, palette)
             .tint(palette.text)
             .font(QuietGPTFont.body)
@@ -123,6 +126,14 @@ private struct AppFlow: View {
         }
     }
 
+    private func leaveSplash() {
+        Task {
+            withAnimation(.easeIn(duration: 0.28)) { leaving = true }
+            try? await Task.sleep(for: .milliseconds(280))
+            withAnimation(.easeOut(duration: 0.4)) { loading = false }
+        }
+    }
+
     private func deliverWorkflow() {
         guard let request = handoff.take(unlocked: canShowPack) else { return }
         KeyboardDismissal.hide()
@@ -168,7 +179,7 @@ private struct AppFlow: View {
             }
 
             if loading {
-                SplashScreen(leaving: leaving)
+                SplashScreen(leaving: leaving, finished: leaveSplash)
                     .transition(.opacity)
                     .zIndex(4)
             }
@@ -203,12 +214,6 @@ private struct AppFlow: View {
             #if DEBUG
             DebugLaunch.apply(controller: controller, tab: &tab)
             #endif
-        }
-        .task {
-            try? await Task.sleep(for: reduceMotion ? SplashScreen.shortDuration : SplashScreen.duration)
-            withAnimation(.easeIn(duration: 0.28)) { leaving = true }
-            try? await Task.sleep(for: .milliseconds(280))
-            withAnimation(.easeOut(duration: 0.4)) { loading = false }
         }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }

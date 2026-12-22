@@ -14,15 +14,24 @@ struct MetalTitle: View {
                 MetalTime { time in
                     Rectangle()
                         .fill(.white)
-                        .colorEffect(ShaderLibrary.metalTitle(
-                            .float2(size), .float(time * 0.8), .float(scheme == .light ? 1 : 0),
-                            .float2(Double(relief.width), Double(relief.height)), .data(relief.data)
-                        ))
+                        .colorEffect(Self.shader(relief, size: size, time: time, light: scheme == .light))
                 }
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text)
+    }
+
+    static func prepare() async {
+        let size = CGSize(width: 300, height: 74)
+        try? await shader(LetterRelief.make(BrandFont.name, size: size), size: size, time: 0, light: false).compile(as: .colorEffect)
+    }
+
+    private static func shader(_ relief: LetterRelief, size: CGSize, time: Double, light: Bool) -> Shader {
+        ShaderLibrary.metalTitle(
+            .float2(size), .float(time * 0.8), .float(light ? 1 : 0),
+            .float2(Double(relief.width), Double(relief.height)), .data(relief.data)
+        )
     }
 }
 

@@ -234,8 +234,9 @@ actor MCPConnector {
     }
 
     nonisolated static func argument(_ value: String, as type: String) -> Any? {
-        guard value.utf8.count <= 1200 else { return nil }
+        guard value.utf8.count <= (type == "array" ? 12_000 : 1200) else { return nil }
         switch type {
+        case "array": return try? JSONDecoder().decode([String].self, from: Data(value.utf8))
         case "string": return value
         case "integer": return Int(value)
         case "number": return Double(value).flatMap { $0.isFinite ? $0 : nil }

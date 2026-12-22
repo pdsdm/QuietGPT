@@ -40,6 +40,13 @@ struct DeepFactsTests {
         #expect(facts(source, strict: false).checked("A partir de ahora.").isEmpty)
     }
 
+    @Test func aVictimDoesNotConfess() {
+        let source = "Police are looking for a man who met Joanne Young. She was drugged and raped by her then husband, Philip Young, 50, a former Conservative local councillor. Philip Young admitted 56 sexual offences, 48 of them against his former wife. The BBC spoke to Joanne on Tuesday."
+        #expect(facts(source).checked("Joanne, a former Conservative local councillor, admitted 56 sexual offences, 48 against her former husband.").isEmpty)
+        let right = "Philip Young admitted 56 sexual offences, most of them against his former wife."
+        #expect(facts(source).checked(right) == right)
+    }
+
     @Test func unknownNamesGoAwayInNews() {
         #expect(facts(Self.crash).checked("La policía de Chicago dijo que Rolando Vasquez vio el accidente en la carretera.").isEmpty)
     }

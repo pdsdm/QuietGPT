@@ -35,11 +35,25 @@ nonisolated struct DeepFacts {
         return Self.names(in: sentence).allSatisfy { name in Self.tokens(name).allSatisfy { words.contains($0) || $0.count < 3 } }
     }
 
-    private static let harm = #"^(shot|shoot\w*|kill\w*|murder\w*|stabb\w*|rap(e|ed|ist)|attack\w*|assault\w*|abus\w*|brib\w*|stole|steal\w*|fraud\w*|arrest\w*|convict\w*|guilty|indict\w*|charged|accused|dispar\w*|balead\w*|mato|mata\w*|asesin\w*|apunal\w*|viol(o|ado|ada|ador|acion)|agred\w*|ataca\w*|ataco|abuso|abusado|sobor\w*|robo|robado|robaron|estaf\w*|deten(ido|ida|idos|idas)|arrestad\w*|conden(o|a|aron|ad\w*)|pena|penas|procesad\w*|sentenciad\w*|sentenced|prosecuted|jailed|culpable\w*|imputad\w*|acusad\w*|matar|mort|mata|detingu\w*|condemnat\w*)$"#
+    private func subject(of sentence: String) -> String? {
+        guard let word = sentence.split(whereSeparator: \.isWhitespace).first?.trimmingCharacters(in: CharacterSet.alphanumerics.inverted), word.count >= 3, word.first?.isUppercase == true else { return nil }
+        let pattern = "[\\p{Ll},] " + NSRegularExpression.escapedPattern(for: word) + "\\b"
+        guard !Self.openers.contains(ToolRouter.normalized(word)), material.range(of: pattern, options: .regularExpression) != nil else { return nil }
+        return Self.tokens(word).last
+    }
+
+    private static let harm = #"^(shot|shoot\w*|kill\w*|murder\w*|stabb\w*|rap(e|ed|ist)|attack\w*|assault\w*|abus\w*|brib\w*|stole|steal\w*|fraud\w*|arrest\w*|convict\w*|guilty|indict\w*|charged|accused|dispar\w*|balead\w*|mato|mata\w*|asesin\w*|apunal\w*|viol(o|ado|ada|ador|acion)|agred\w*|ataca\w*|ataco|abuso|abusado|sobor\w*|robo|robado|robaron|estaf\w*|deten(ido|ida|idos|idas)|arrestad\w*|conden(o|a|aron|ad\w*)|pena|penas|procesad\w*|sentenciad\w*|sentenced|prosecuted|jailed|admit\w*|confess\w*|offen[cs]es?|crimes?|threaten\w*|admitio|admite|confeso|confiesa|delitos?|amenaz\w*|culpable\w*|imputad\w*|acusad\w*|matar|mort|mata|detingu\w*|condemnat\w*)$"#
 
     func accusesWrongly(_ sentence: String) -> Bool {
         let own = Self.tokens(sentence)
         let names = Set(Self.names(in: sentence).flatMap(Self.tokens).filter { $0.count >= 3 })
+        if let subject = subject(of: sentence), let deed = own.prefix(14).dropFirst().first(where: { $0.range(of: Self.harm, options: .regularExpression) != nil }) {
+            let isTold = tokens.indices.contains(where: { index in
+                guard tokens[index] == subject else { return false }
+                return tokens[(index + 1)..<max(index + 1, min(tokens.count, index + 11))].contains { $0.hasPrefix(deed.prefix(4)) }
+            })
+            if !isTold { return true }
+        }
         guard !names.isEmpty else { return false }
         for (place, word) in own.enumerated() where word.range(of: Self.harm, options: .regularExpression) != nil {
             let near = (max(0, place - 4)..<min(own.count, place + 5)).filter { names.contains(own[$0]) }

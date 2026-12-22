@@ -36,6 +36,13 @@ nonisolated struct DeepWriter: Sendable {
         var draft = Draft()
         var sources = request.searches ? await research.search(request.question, "Pages that explain this in depth, with causes, figures, dates and names. Prefer encyclopedias, official sources and quality press.") : []
         try Task.checkCancellation()
+        if research.isLimited() {
+            let wanted = DeepText.stems(request.question)
+            sources.removeAll { DeepText.stems($0.title).isDisjoint(with: wanted) }
+            if let best = sources.map({ DeepText.stems($0.title).intersection(wanted).count }).max() {
+                sources.removeAll { DeepText.stems($0.title).intersection(wanted).count < best }
+            }
+        }
         if request.searches { report(sources, about: nil) }
         let drawn = OSAllocatedUnfairLock(initialState: [String]())
         let facts = OSAllocatedUnfairLock<String?>(initialState: nil)

@@ -1,4 +1,3 @@
-import LocalAuthentication
 import SwiftUI
 
 struct LockScreen: View {
@@ -62,31 +61,24 @@ struct LockScreen: View {
 
     private func authenticate(biometricsOnly: Bool) {
         guard !authenticating else { return }
-        let context = LAContext()
-        let policy: LAPolicy = biometricsOnly ? .deviceOwnerAuthenticationWithBiometrics : .deviceOwnerAuthentication
-        var error: NSError?
-
-        guard context.canEvaluatePolicy(policy, error: &error) else {
-            if !context.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) {
-                onUnlock()
-            } else {
-                failed += 1
-            }
-            return
-        }
-
-        authenticating = true
-        Task {
-            let success = (try? await context.evaluatePolicy(policy, localizedReason: "Unlock your chats")) ?? false
-            if success {
-                withAnimation(Motion.release) { open = 1 }
-                Haptics.arrive()
-                try? await Task.sleep(for: .milliseconds(620))
-                authenticating = false
-                onUnlock()
-            } else {
-                authenticating = false
-                failed += 1
+        switch LockAuthentication.check(biometricsOnly: biometricsOnly) {
+        case .unprotected:
+            onUnlock()
+        case .unavailable:
+            failed += 1
+        case .ready(let context, let policy):
+            authenticating = true
+            Task {
+                if await LockAuthentication.passes(context, policy, reason: "Unlock your chats") {
+                    withAnimation(Motion.release) { open = 1 }
+                    Haptics.arrive()
+                    try? await Task.sleep(for: .milliseconds(620))
+                    authenticating = false
+                    onUnlock()
+                } else {
+                    authenticating = false
+                    failed += 1
+                }
             }
         }
     }

@@ -1,6 +1,6 @@
 # QuietGPT Privacy Policy
 
-Effective date: 22 November 2026
+Effective date: 22 December 2026
 
 [Español](#política-de-privacidad-de-quietgpt)
 
@@ -8,25 +8,30 @@ QuietGPT is an iPhone app with a keyboard and a chat. It is published by the dev
 
 ## Summary
 
-The developer of QuietGPT does not collect your data. QuietGPT has no account, no server, no analytics and no ads. Your chat history and settings stay on your iPhone. Optional web search sends the query you approve to Brave. The LFM3 language files by Liquid AI and the llama.cpp tokenizer code run on your iPhone.
+The developer of QuietGPT does not collect your data. QuietGPT has no account, no server, no analytics and no ads. Your chat history and settings stay on your iPhone. Web search sends your question to Exa or Brave. It can start automatically for questions about current facts, and you can turn that off. The LFM3 language files by Liquid AI and the llama.cpp tokenizer code run on your iPhone.
 
 ## Data that stays on your iPhone
 
 | Data | Where it stays | How to remove it |
 |---|---|---|
-| Chats | A private app folder, with iOS file protection. iCloud Backup and computer backups do not include it | **Delete all data** in the Privacy tab, or delete the chat |
-| Rules, styles, people and keyboard settings | A folder that the app and the keyboard share. Backups do not include its settings file | **Delete all data** in the Privacy tab |
+| Chats | A private app folder, with iOS file protection. iCloud Backup and computer backups do not include it | **Delete all data** in Settings, or delete the chat |
+| Rules, styles, people and keyboard settings | A folder that the app and the keyboard share. Backups do not include its settings file | **Delete all data** in Settings |
 | Recent emojis and the keyboard language | The keyboard's own storage | Delete the app |
 | Network counts: bytes sent and connections opened by QuietGPT | The folder that the app and the keyboard share. These are numbers only | Delete the app |
-| Optional Brave Search API key | Keychain on this iPhone | Remove it in search settings or choose **Delete all data** |
+| Optional Brave Search and Exa API keys | Keychain on this iPhone | Remove them in search settings or choose **Delete all data** |
 | Optional MCP connector address and access token | Keychain on this iPhone | Remove the connector in the chat or choose **Delete all data** |
 | Prepared chat engine files. iOS makes them from the files in the app the first time the chat starts. They contain none of your text | A private app folder. Backups do not include it | Delete the app |
 
 ## How QuietGPT uses your text
 
 - **Chat replies.** QuietGPT answers with a language engine that is inside the app and runs on the Apple Neural Engine of your iPhone. The engine runs in the QuietGPT process, and it does not send your text anywhere.
-- **Optional chat web search.** The globe enables search for the next message. If you approve the displayed query, the app sends that query and your search key to Brave. The answer is generated on your iPhone using the results. Brave's [privacy policy](https://brave.com/privacy/browser/#brave-search) applies to its service.
-- **News questions.** When you ask for news in the chat, the app downloads public news feeds, for example El País and the BBC. This works without the globe. Your question is not sent. The publishers can see the IP address of your connection.
+- **Chat web search.** The app searches the web for a message in two cases. You tap the globe before you send it. Or **Search the web automatically** is on, and the app decides on your iPhone that the message asks for current public facts, for example a price, the weather or a result, or asks for a search. This setting is on by default. You can turn it off in Settings.
+  - The app does not ask you to approve a search. It sends the text of that message, up to 400 characters, and can add the current year. It does not add your chat history or your files.
+  - If you saved a Brave Search key, the text and the key go to Brave. If not, they go to Exa, with your Exa key if you saved one.
+  - The app can also send key words from the message to Wikipedia and Wikidata. It does this first for questions about a population or about who holds an office, and when Brave or Exa cannot answer. If the message asks about news, the app first reads the public news feeds.
+  - Automatic search does not start for messages that look personal, for writing and translation tasks, for texts of 200 characters or more, or when you use a file or a connected tool. This check can make mistakes.
+  - The answer is generated on your iPhone from the results. The privacy policies of [Brave](https://brave.com/privacy/browser/#brave-search), [Exa](https://exa.ai/privacy-policy) and [Wikimedia](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy) apply to their services.
+- **News questions.** When you ask for news in the chat, the app downloads public news feeds, for example El País and the BBC. This works without the globe. Your question is not sent to the publishers. The publishers can see the IP address of your connection.
 - **Optional connected tools.** The plug contacts the MCP server you configure to list its tools. When you allow a call, QuietGPT sends the displayed arguments to that server. The server may contact other services to do the requested work. QuietGPT generates the answer on your iPhone from the returned results.
 - **Rewrites, and chat replies while the engine gets ready.** The keyboard rewrites text with Apple Foundation Models, a system framework of iOS that does this work on your iPhone. The chat also uses it the first time the chat engine gets ready, or if the engine cannot start. QuietGPT does not send your text to a server. Apple's system service runs outside QuietGPT, so QuietGPT cannot measure its network use. Apple's terms and its [privacy policy](https://www.apple.com/legal/privacy/) apply to iOS and Apple Intelligence.
 - **Keyboard.** The keyboard does not ask for full access. It reads the text near the cursor for typing functions, for example automatic capitals and the double-space period. When you start a rewrite, it reads the selected text or the text in the field. It does not save this text to storage or send it to a server. It keeps the last rewrite in memory for undo.
@@ -65,7 +70,7 @@ Open an [issue](https://github.com/pdsdm/QuietGPT/issues) on GitHub. An issue is
 
 # Política de privacidad de QuietGPT
 
-Fecha de entrada en vigor: 22 de noviembre de 2026
+Fecha de entrada en vigor: 22 de diciembre de 2026
 
 Esta es una traducción de la política en inglés.
 
@@ -73,25 +78,30 @@ QuietGPT es una app para iPhone con un teclado y un chat. La publica el desarrol
 
 ## Resumen
 
-El desarrollador de QuietGPT no recoge tus datos. QuietGPT no tiene cuentas, servidores, analíticas ni anuncios. Tu historial de chat y los ajustes se quedan en tu iPhone. La búsqueda web opcional envía a Brave la consulta que apruebes. Los archivos de lenguaje LFM3 de Liquid AI y el tokenizador de llama.cpp funcionan en tu iPhone.
+El desarrollador de QuietGPT no recoge tus datos. QuietGPT no tiene cuentas, servidores, analíticas ni anuncios. Tu historial de chat y los ajustes se quedan en tu iPhone. La búsqueda web envía tu pregunta a Exa o a Brave. Puede empezar automáticamente con preguntas sobre datos actuales, y puedes desactivarlo. Los archivos de lenguaje LFM3 de Liquid AI y el tokenizador de llama.cpp funcionan en tu iPhone.
 
 ## Datos que se quedan en tu iPhone
 
 | Datos | Dónde se quedan | Cómo eliminarlos |
 |---|---|---|
-| Chats | Una carpeta privada de la app, con la protección de archivos de iOS. Las copias de iCloud y del ordenador no la incluyen | **Eliminar todos los datos** en la pestaña Privacidad, o elimina el chat |
-| Reglas, estilos, personas y ajustes del teclado | Una carpeta que comparten la app y el teclado. Las copias no incluyen su archivo de ajustes | **Eliminar todos los datos** en la pestaña Privacidad |
+| Chats | Una carpeta privada de la app, con la protección de archivos de iOS. Las copias de iCloud y del ordenador no la incluyen | **Eliminar todos los datos** en Ajustes, o elimina el chat |
+| Reglas, estilos, personas y ajustes del teclado | Una carpeta que comparten la app y el teclado. Las copias no incluyen su archivo de ajustes | **Eliminar todos los datos** en Ajustes |
 | Emojis recientes e idioma del teclado | El almacenamiento propio del teclado | Elimina la app |
 | Contadores de red: bytes enviados y conexiones abiertas por QuietGPT | La carpeta que comparten la app y el teclado. Solo son números | Elimina la app |
-| Clave opcional de la API de Brave Search | Llavero de este iPhone | Elimínala en los ajustes de búsqueda o desde **Eliminar todos los datos** |
+| Claves opcionales de las API de Brave Search y Exa | Llavero de este iPhone | Elimínalas en los ajustes de búsqueda o desde **Eliminar todos los datos** |
 | Dirección y token de acceso del conector MCP opcional | Llavero de este iPhone | Quita el conector en el chat o usa **Eliminar todos los datos** |
 | Archivos preparados del motor del chat. iOS los crea a partir de los archivos de la app la primera vez que se abre el chat. No contienen ningún texto tuyo | Una carpeta privada de la app. Las copias no la incluyen | Elimina la app |
 
 ## Cómo usa QuietGPT tus textos
 
 - **Respuestas del chat.** QuietGPT responde con un motor de lenguaje que está dentro de la app y funciona en el Apple Neural Engine de tu iPhone. El motor funciona en el proceso de QuietGPT y no envía tu texto a ningún sitio.
-- **Búsqueda web opcional en el chat.** El globo activa la búsqueda para el siguiente mensaje. Si apruebas la consulta que aparece en pantalla, la app envía esa consulta y tu clave a Brave. Tu iPhone genera la respuesta con los resultados. El servicio está sujeto a la [política de privacidad](https://brave.com/privacy/browser/#brave-search) de Brave.
-- **Preguntas sobre noticias.** Cuando pides noticias en el chat, la app descarga canales públicos de noticias, por ejemplo los de El País y la BBC. Funciona sin activar el globo. Tu pregunta no se envía. Los medios pueden ver la dirección IP de tu conexión.
+- **Búsqueda web en el chat.** La app busca en internet para un mensaje en dos casos. Tocas el globo antes de enviarlo. O **Buscar en internet automáticamente** está activado y la app decide en tu iPhone que el mensaje pide datos públicos actuales, por ejemplo un precio, el tiempo o un resultado, o pide una búsqueda. Este ajuste está activado por defecto. Puedes desactivarlo en Ajustes.
+  - La app no te pide que apruebes una búsqueda. Envía el texto de ese mensaje, hasta 400 caracteres, y puede añadir el año actual. No añade tu historial de chat ni tus archivos.
+  - Si has guardado una clave de Brave Search, el texto y la clave van a Brave. Si no, van a Exa, con tu clave de Exa si la has guardado.
+  - La app también puede enviar palabras clave del mensaje a Wikipedia y Wikidata. Lo hace primero con preguntas sobre una población o sobre quién ocupa un cargo, y cuando Brave o Exa no pueden responder. Si el mensaje pregunta por noticias, la app lee primero los canales públicos de noticias.
+  - La búsqueda automática no empieza con mensajes que parecen personales, con tareas de escritura y traducción, con textos de 200 caracteres o más, ni cuando usas un archivo o una herramienta conectada. Esta comprobación puede equivocarse.
+  - Tu iPhone genera la respuesta con los resultados. Cada servicio está sujeto a su política de privacidad: [Brave](https://brave.com/privacy/browser/#brave-search), [Exa](https://exa.ai/privacy-policy) y [Wikimedia](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy).
+- **Preguntas sobre noticias.** Cuando pides noticias en el chat, la app descarga canales públicos de noticias, por ejemplo los de El País y la BBC. Funciona sin activar el globo. Tu pregunta no se envía a los medios. Los medios pueden ver la dirección IP de tu conexión.
 - **Herramientas conectadas opcionales.** El enchufe consulta las herramientas del servidor MCP que configures. Si apruebas una llamada, QuietGPT envía los argumentos que ves en pantalla a ese servidor. El servidor puede contactar otros servicios para realizar el trabajo. Tu iPhone genera la respuesta a partir de los resultados.
 - **Reescrituras, y respuestas del chat mientras el motor se prepara.** El teclado reescribe el texto con Apple Foundation Models, un framework del sistema iOS que hace este trabajo en tu iPhone. El chat también lo usa la primera vez que el motor del chat se prepara, o si el motor no puede arrancar. QuietGPT no envía tu texto a ningún servidor. El servicio del sistema de Apple funciona fuera de QuietGPT, por lo que QuietGPT no puede medir su uso de la red. Los términos de Apple y su [política de privacidad](https://www.apple.com/legal/privacy/) se aplican a iOS y a Apple Intelligence.
 - **Teclado.** El teclado no pide acceso total. Lee el texto cercano al cursor para funciones de escritura, por ejemplo las mayúsculas automáticas y el punto con doble espacio. Cuando empiezas una reescritura, lee el texto seleccionado o el texto del campo. No guarda este texto en el almacenamiento ni lo envía a ningún servidor. Conserva la última reescritura en la memoria para poder deshacerla.

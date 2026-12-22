@@ -45,10 +45,20 @@ nonisolated enum DeepPrompt {
 
     static func story(_ title: String, date: String, material: String, language: String) -> String {
         block(material) + """
-        News story: \(title)\(date.isEmpty ? "" : " (\(date))")
+        News story: \(title)\(date.isEmpty ? "" : "\nPublished on \(date). The event can be earlier than this date.")
 
-        Tell this story in \(DeepLanguage.name(language)) in four paragraphs, about 280 words. First, what happened, who is involved, where and when. Then, why it happened and the background. Then, the effects and what the people involved say. Last, what comes next, if the material says it.
+        Tell this story in \(DeepLanguage.name(language)) in \(storySize(material).words). \(storySize(material).parts) Write only what the material says. Leave out what it does not say.
         """
+    }
+
+    static func storySize(_ material: String) -> (words: String, parts: String, minimum: Int) {
+        let first = "First, what happened, who is involved, where and when."
+        return switch material.count {
+        case ..<900: ("one short paragraph, about 60 words", first, 15)
+        case ..<1700: ("two paragraphs, about 130 words", first + " Then, why it happened and the background.", 25)
+        case ..<2600: ("three paragraphs, about 200 words", first + " Then, why it happened and the background. Last, the effects.", 45)
+        default: ("four paragraphs, about 280 words", first + " Then, why it happened and the background. Then, the effects and what the people involved say. Last, what comes next.", 45)
+        }
     }
 
     private static func block(_ material: String) -> String {

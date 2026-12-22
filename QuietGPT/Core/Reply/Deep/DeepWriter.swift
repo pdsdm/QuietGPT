@@ -105,6 +105,11 @@ nonisolated struct DeepWriter: Sendable {
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
         formatter.setLocalizedDateFormatFromTemplate("dMMMMHHmm")
+        let dayFormatter = DateFormatter()
+        dayFormatter.locale = formatter.locale
+        dayFormatter.calendar = calendar
+        dayFormatter.timeZone = calendar.timeZone
+        dayFormatter.setLocalizedDateFormatFromTemplate("EEEEdMMMMyyyy")
         for (index, story) in found.stories.enumerated() {
             let background = await next.value
             let pages = await articles.value
@@ -120,12 +125,13 @@ nonisolated struct DeepWriter: Sendable {
             var material = DeepText.passages(for: story.title, question: story.title, in: Array(pool), used: [], limit: DeepPrompt.passageLimit, perSource: own.isEmpty ? 4 : 9)
             if material.text.count < 200, story.detail.count >= 60 { material.text = ToolHTTP.untrustedText(story.detail, limit: 900) }
             let date = story.date.map(formatter.string(from:)) ?? ""
+            let day = story.date.map(dayFormatter.string(from:)) ?? ""
             let publisher = (story.url.host() ?? "").replacingOccurrences(of: "www.", with: "")
             let heading = "## [\(NewsFeedTool.plain(story.title))](\(CoreMLTextEngine.linkDestination(story.url)))\n\n*\([publisher, date].filter { !$0.isEmpty }.joined(separator: " · "))*"
             var body: String?
             if material.text.count >= 200 {
-                let prompt = DeepPrompt.story(story.title, date: date, material: material.text, language: request.language)
-                body = try await write(prompt, tokens: DeepPrompt.sectionTokens, minimum: Self.minimumWords, material: material.text + "\n" + story.title + "\n" + date, title: story.title, heading: heading, request: request, draft: &draft, yield: yield)
+                let prompt = DeepPrompt.story(story.title, date: day, material: material.text, language: request.language)
+                body = try await write(prompt, tokens: DeepPrompt.sectionTokens, minimum: DeepPrompt.storySize(material.text).minimum, material: material.text + "\n" + story.title + "\n" + publisher, title: story.title, heading: heading, request: request, draft: &draft, yield: yield)
             }
             draft.parts.append(heading)
             if let body {
@@ -174,13 +180,17 @@ nonisolated struct DeepWriter: Sendable {
             var text = DeepText.withoutTitle(DeepText.prose(LFMPrompt.clean(raw, thinking: false, final: true)), title)
             let original = text
             text = DeepText.withoutTalk(DeepText.ended(text))
-            if !material.isEmpty { text = checked(text, material: material, question: request.question) }
+            if !material.isEmpty {
+                text = checked(text, material: material, question: request.question)
+                let strict = request.kind == .news && !TextLanguage.differs(material, from: request.language)
+                text = DeepFacts(material: material, strict: strict, now: now, calendar: calendar).checked(text)
+            }
             text = DeepText.withoutOrphans(DeepText.withoutRepeats(text, earlier: &said), original: original)
             let isRight = !TextLanguage.differs(text, from: request.language)
             if isRight, DeepText.words(text) > best.map({ DeepText.words($0.text) }) ?? 0 { best = (text, said) }
             if isRight, DeepText.words(text) >= minimum { break }
         }
-        guard let best, DeepText.words(best.text) >= min(minimum, 25) else { return nil }
+        guard let best, DeepText.words(best.text) >= min(minimum, 20) else { return nil }
         draft.said = best.said
         return best.text
     }

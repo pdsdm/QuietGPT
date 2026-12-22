@@ -47,7 +47,7 @@ struct DeepWriterTests {
 
     private func writer(stories: DeepStories = DeepStories(), pass: @escaping DeepWriter.Pass) -> DeepWriter {
         let source = DeepSource(title: "Rome", url: URL(string: "https://example.com/rome")!, text: Self.filler)
-        let research = DeepResearch(search: { _, _ in [source] }, read: { urls in urls.map { DeepSource(title: "Page", url: $0, text: Self.filler + " " + Self.filler) } }, stories: { _, _, _ in stories }, charts: { _, _, _ in ["```chart\n{}\n```"] })
+        let research = DeepResearch(search: { _, _ in [source] }, read: { urls in urls.map { DeepSource(title: "Page", url: $0, text: Self.filler + " " + Self.bodies[0]) } }, stories: { _, _, _ in stories }, charts: { _, _, _ in ["```chart\n{}\n```"] })
         return DeepWriter(research: research, now: Date(timeIntervalSince1970: 1_798_000_000), calendar: Calendar(identifier: .gregorian), pass: pass, onStep: { _ in })
     }
 

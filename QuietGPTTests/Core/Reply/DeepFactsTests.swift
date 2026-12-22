@@ -1,0 +1,50 @@
+import Foundation
+import Testing
+@testable import QuietGPT
+
+struct DeepFactsTests {
+    private func facts(_ material: String, strict: Bool = true) -> DeepFacts {
+        DeepFacts(material: material, strict: strict, now: Date(timeIntervalSince1970: 1_798_000_000), calendar: Calendar(identifier: .gregorian))
+    }
+
+    private static let crash = "Un peatón murió temprano el domingo por la mañana después de ser atropellado por un vehículo en la autopista Interestatal 57 en dirección sur cerca de la calle 111 en el extremo sur de Chicago. La víctima fue transportada a un hospital. La policía cerró varios carriles de la carretera durante varias horas para investigar el accidente antes de reabrirlos alrededor de las 7 a.m., aunque se desconoce la causa."
+    private static let charges = "Así lo informó la oficina de la fiscal estatal del Condado de Cook, Eileen O’Neill Burke, que anunció la noticia el viernes por la mañana. Funcionarios electos han presionado a O’Neill Burke para que presente cargos penales contra los agentes. La Policía de Chicago también investiga el tiroteo contra Marimar Martínez. Villegas González recibió un disparo a corta distancia. Alex Pretti murió en Minneapolis."
+
+    @Test(arguments: [
+        "Testigos cercanos describieron cómo el vehículo entró en la carretera sin detenerse y golpeó al transeúnte, causando lesiones graves antes de morir.",
+        "La familia del fallecido expresó su dolor y pidió una investigación exhaustiva para evitar que otros sufran el mismo destino.",
+        "Se cree que el accidente pudo deberse a una falla en la señalización o a un error de conducción por parte del motorista.",
+    ])
+    func inventedDetailsGoAway(sentence: String) {
+        #expect(facts(Self.crash).checked(sentence).isEmpty)
+    }
+
+    @Test func supportedSentencesStay() {
+        let text = "La policía cerró varios carriles de la carretera durante varias horas para investigar el accidente, aunque se desconoce la causa."
+        #expect(facts(Self.crash).checked(text) == text)
+    }
+
+    @Test func aNameIsNotAccusedWithoutASource() {
+        #expect(facts(Self.charges, strict: false).checked("El agente de inmigración O’Neill Burke disparó a él mismo mientras intentaba escapar.").isEmpty)
+        let shot = "Villegas González recibió un disparo a corta distancia."
+        #expect(facts(Self.charges, strict: false).checked(shot) == shot)
+        let guilty = "Eric Ulrich was found guilty of two counts of bribery."
+        #expect(facts("Former commissioner Eric Ulrich was found guilty on Tuesday of two counts of bribery.").checked(guilty) == guilty)
+    }
+
+    @Test func unknownNamesGoAwayInNews() {
+        #expect(facts(Self.crash).checked("La policía de Chicago dijo que Rolando Vasquez vio el accidente en la carretera.").isEmpty)
+    }
+
+    @Test func wrongWeekdaysAreRepaired() {
+        #expect(facts("A fire broke out on Sunday.", strict: false).checked("On Tuesday, December 21, 2026, a fire broke out.") == "On December 21, 2026, a fire broke out.")
+        #expect(facts("The pipe burst Friday.", strict: false).checked("On Friday, December 20, the pipe burst.") == "On Friday, the pipe burst.")
+        #expect(facts("Un choque.", strict: false).checked("En la madrugada del domingo 22 de diciembre de 2026 hubo un choque.") == "En la madrugada del 22 de diciembre de 2026 hubo un choque.")
+        #expect(facts("A vote.", strict: false).checked("On Monday, December 21, 2026, the council voted.") == "On Monday, December 21, 2026, the council voted.")
+    }
+
+    @Test func thinMaterialAsksForAShortText() {
+        #expect(DeepPrompt.storySize(Self.crash).words.contains("one short paragraph"))
+        #expect(DeepPrompt.storySize(String(repeating: "a", count: 3000)).words.contains("four paragraphs"))
+    }
+}

@@ -1,6 +1,5 @@
 import Accelerate
 import CoreML
-import CoreVideo
 import Foundation
 import llama
 import os
@@ -8,8 +7,7 @@ import os
 nonisolated final class CoreMLCore: @unchecked Sendable {
     private struct Part {
         let chunk: CoreMLBundle.Chunk
-        let decode: MLModel
-        let prefill: CoreMLBundle.Graph?
+        let model: MLModel
         let attention: [Int]
         let conv: [Int]
         let kinds: [String]
@@ -17,15 +15,25 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
 
     private struct Snapshot {
         let tokens: [Int32]
-        let pos: Int
         let arrays: [String: Data]
+        let draft: CoreMLDrafter.Memory?
     }
 
     private struct Inputs {
         let hidden: MLMultiArray
+        let gather: MLMultiArray
         var cos: [String: MLMultiArray] = [:]
         var sin: [String: MLMultiArray] = [:]
         var mask: [String: MLMultiArray] = [:]
+    }
+
+    private struct Pass {
+        let hidden: MLMultiArray
+        let outputs: [MLFeatureProvider]
+    }
+
+    private struct Logits {
+        let parts: [(array: MLMultiArray, start: Int)]
     }
 
     private static let backend: Void = llama_backend_init()
@@ -34,6 +42,7 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
     let queue = DispatchQueue(label: "QuietGPT.coreml", qos: .userInitiated)
     private let warmQueue = DispatchQueue(label: "QuietGPT.coreml.warm", qos: .utility)
     static let reserve = 768
+    static let keptSnapshots = 4
     let folder: URL
     private let compiledFolder: URL
     private let units: MLComputeUnits
@@ -45,23 +54,25 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
     private var values: [Int: MLMultiArray] = [:]
     private var convs: [Int: MLMultiArray] = [:]
     private var inverse: [String: [Float]] = [:]
-    private var inputs: [Int: Inputs] = [:]
+    private var inputs: Inputs?
     private var headInput: MLMultiArray?
-    private var embedding: Data?
-    private var scales: [Float] = []
+    private var embedding: QuantizedTable?
+    private var drafter: CoreMLDrafter?
+    var draftNodes = 31
     private var vocabModel: OpaquePointer?
     private var vocab: OpaquePointer?
     private var logits: [Float] = []
-    private var row: [Float] = []
 
     private(set) var pos = 0
     private(set) var size = 0
     private(set) var predictSeconds = 0.0
+    private(set) var draftSeconds = 0.0
+    private(set) var headSeconds = 0.0
     private var cached: [Int32] = []
     private var cachedConversation: UUID?
     private var cachedTurns = -1
     private var cachedPrefix: String?
-    private var snapshot: Snapshot?
+    private var snapshots: [Snapshot] = []
 
     init(folder: URL, compiledFolder: URL, units: MLComputeUnits = .cpuAndNeuralEngine) {
         self.folder = folder
@@ -91,14 +102,15 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
         keys = [:]
         values = [:]
         convs = [:]
-        inputs = [:]
+        inputs = nil
         headInput = nil
         embedding = nil
+        drafter = nil
         if let vocabModel { llama_model_free(vocabModel) }
         vocabModel = nil
         vocab = nil
         bundle = nil
-        snapshot = nil
+        snapshots = []
         pos = 0
         size = 0
         forgetAll()
@@ -127,22 +139,19 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
         values.isExcludedFromBackup = true
         try? store.setResourceValues(values)
         size = bundle.sizes[0]
-        try loadParts(bundle, warm: true)
+        try loadParts(bundle)
         heads = try bundle.head.chunks.map { (try model(CoreMLBundle.Graph(file: $0.file, function: nil)), $0.start, $0.end) }
         let spec = bundle.spec
         for (kind, rope) in spec.rope {
             inverse[kind] = CoreMLMath.inverseFrequencies(theta: rope.theta, partial: rope.partial, headDim: spec.headDim)
         }
         try makeCaches(bundle, keeping: 0)
-        headInput = try Self.array([1, 1, spec.hiddenSize])
-        embedding = try Data(contentsOf: folder.appending(path: bundle.embedding.file), options: .alwaysMapped)
-        let scaleData = try Data(contentsOf: folder.appending(path: bundle.embedding.scale))
-        scales = scaleData.withUnsafeBytes { raw in raw.bindMemory(to: Float16.self).map(Float.init) }
-        guard embedding?.count == bundle.embedding.vocab * bundle.embedding.hidden, scales.count == bundle.embedding.vocab else {
-            throw TextEngineError.notReady
-        }
+        headInput = try CoreMLArrays.plain([1, bundle.shapes.step, spec.hiddenSize])
+        embedding = try QuantizedTable(file: folder.appending(path: bundle.embedding.file), scale: folder.appending(path: bundle.embedding.scale), rows: bundle.embedding.vocab, width: bundle.embedding.hidden)
         logits = [Float](repeating: 0, count: bundle.head.vocab)
-        row = [Float](repeating: 0, count: spec.hiddenSize)
+        if let draft = bundle.draft {
+            drafter = try CoreMLDrafter(spec: draft, model: model(CoreMLBundle.Graph(file: draft.file, function: nil)), bundle: bundle, folder: folder)
+        }
 
         var params = llama_model_default_params()
         params.vocab_only = true
@@ -155,25 +164,17 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
         try reset()
     }
 
-    private func loadParts(_ bundle: CoreMLBundle, warm: Bool) throws {
-        var parts: [Part] = []
-        for chunk in bundle.chunks {
-            guard let decode = bundle.graph(chunk, "decode", size: size) else { throw TextEngineError.notReady }
-            let decodeModel = try model(decode)
-            let prefill = bundle.graph(chunk, "prefill", size: size)
-            if warm, let prefill {
-                try autoreleasepool { _ = try model(prefill) }
-            }
-            parts.append(Part(
+    private func loadParts(_ bundle: CoreMLBundle) throws {
+        parts = try bundle.chunks.map { chunk in
+            guard let graph = bundle.graph(chunk, size: size) else { throw TextEngineError.notReady }
+            return Part(
                 chunk: chunk,
-                decode: decodeModel,
-                prefill: prefill,
+                model: try model(graph),
                 attention: bundle.attentionLayers(chunk),
                 conv: bundle.convLayers(chunk),
                 kinds: bundle.attentionKinds(chunk)
-            ))
+            )
         }
-        self.parts = parts
     }
 
     private func makeCaches(_ bundle: CoreMLBundle, keeping rows: Int) throws {
@@ -183,32 +184,30 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
         for layer in 0..<spec.layerTypes.count {
             if bundle.isAttention(layer) {
                 let length = bundle.cacheLength(bundle.kind(layer), size: size)
-                let k = try Self.surfaceArray(heads: spec.numKvHeads, rows: length, width: spec.headDim)
-                let v = try Self.surfaceArray(heads: spec.numKvHeads, rows: length, width: spec.headDim)
+                let k = try CoreMLArrays.surface(heads: spec.numKvHeads, rows: length, width: spec.headDim)
+                let v = try CoreMLArrays.surface(heads: spec.numKvHeads, rows: length, width: spec.headDim)
                 if let oldK = keys[layer], let oldV = values[layer] {
                     let oldLength = oldK.shape[2].intValue
                     let count = oldLength == length ? length : min(rows, length, oldLength)
-                    Self.copyRows(oldK, into: k, rows: count)
-                    Self.copyRows(oldV, into: v, rows: count)
+                    CoreMLArrays.copyRows(oldK, into: k, rows: count)
+                    CoreMLArrays.copyRows(oldV, into: v, rows: count)
                 }
                 newKeys[layer] = k
                 newValues[layer] = v
             } else if convs[layer] == nil {
-                convs[layer] = try MLMultiArray(shape: [1, spec.hiddenSize, spec.convKernel - 1].map { NSNumber(value: $0) }, dataType: .float16)
+                convs[layer] = try CoreMLArrays.plain([1, spec.hiddenSize, spec.convKernel - 1])
             }
         }
         keys = newKeys
         values = newValues
-        inputs = [:]
-        for seq in Set([1, bundle.shapes.prefill]) {
-            var set = Inputs(hidden: try Self.array([1, seq, spec.hiddenSize]))
-            for kind in CoreMLBundle.attentionKinds where spec.rope[kind] != nil {
-                set.cos[kind] = try Self.array([1, seq, spec.headDim])
-                set.sin[kind] = try Self.array([1, seq, spec.headDim])
-                set.mask[kind] = try Self.array([1, 1, seq, bundle.cacheLength(kind, size: size) + seq])
-            }
-            inputs[seq] = set
+        let step = bundle.shapes.step
+        var set = Inputs(hidden: try CoreMLArrays.plain([1, step, spec.hiddenSize]), gather: try CoreMLArrays.plain([1, spec.convKernel - 1 + step, spec.convKernel * step]))
+        for kind in CoreMLBundle.attentionKinds where spec.rope[kind] != nil {
+            set.cos[kind] = try CoreMLArrays.plain([1, step, spec.headDim])
+            set.sin[kind] = try CoreMLArrays.plain([1, step, spec.headDim])
+            set.mask[kind] = try CoreMLArrays.plain([1, 1, step, bundle.cacheLength(kind, size: size) + step])
         }
+        inputs = set
     }
 
     func resize(to newSize: Int) throws {
@@ -219,7 +218,7 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
         size = newSize
         do {
             try makeCaches(bundle, keeping: pos)
-            try loadParts(bundle, warm: false)
+            try loadParts(bundle)
         } catch {
             unload()
             throw error
@@ -261,7 +260,7 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
         let marker = compiledFolder.appending(path: "warm-\(build)-\(system)-\(install)")
         guard !FileManager.default.fileExists(atPath: marker.path) else { return }
         let graphs = bundle.sizes.dropFirst().flatMap { size in
-            bundle.chunks.flatMap { chunk in ["decode", "prefill"].compactMap { bundle.graph(chunk, $0, size: size) } }
+            bundle.chunks.compactMap { bundle.graph($0, size: size) }
         }
         warmQueue.async { [self] in
             let started = Date()
@@ -282,10 +281,9 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
     func reset() throws {
         pos = 0
         for array in Array(keys.values) + Array(values.values) + Array(convs.values) {
-            array.withUnsafeMutableBytes { raw, _ in
-                _ = memset(raw.baseAddress!, 0, raw.count)
-            }
+            CoreMLArrays.clear(array)
         }
+        drafter?.reset()
     }
 
     func tokenize(_ text: String) throws -> [Int32] {
@@ -306,17 +304,45 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
 
     func feed(_ ids: [Int32], isCancelled: () -> Bool = { false }) throws -> [Float] {
         guard let last = try advance(ids, isCancelled: isCancelled) else { throw TextEngineError.failed }
-        return try autoreleasepool { try head(last) }
+        return try autoreleasepool {
+            try read(head(last.hidden), row: last.row)
+            return logits
+        }
+    }
+
+    func step(_ token: Int32) throws -> [Float] {
+        try feed([token])
     }
 
     func warm(prefix text: String) throws {
         try load()
-        let prefix = try tokenize(text)
-        guard snapshot?.tokens != prefix, !prefix.isEmpty else { return }
-        try reset()
+        let prefix = Array(try tokenize(text).dropLast(2))
+        guard !prefix.isEmpty, !snapshots.contains(where: { $0.tokens == prefix }) else { return }
         forgetAll()
-        _ = try advance(prefix)
-        snapshot = Snapshot(tokens: prefix, pos: pos, arrays: cacheArrays().mapValues(save))
+        let reused = try restoreLongest(for: prefix)
+        _ = try advance(Array(prefix[reused...]))
+        save(prefix)
+    }
+
+    private func save(_ tokens: [Int32]) {
+        guard pos == tokens.count else { return }
+        snapshots.removeAll { $0.tokens == tokens }
+        snapshots.append(Snapshot(tokens: tokens, arrays: cacheArrays().mapValues(save), draft: drafter?.memory))
+        if snapshots.count > Self.keptSnapshots { snapshots.removeFirst() }
+    }
+
+    private func restoreLongest(for ids: [Int32]) throws -> Int {
+        try reset()
+        let found = snapshots.indices.filter { snapshots[$0].tokens.count <= size && ids.starts(with: snapshots[$0].tokens) }.max { snapshots[$0].tokens.count < snapshots[$1].tokens.count }
+        guard let found else { return 0 }
+        let snapshot = snapshots.remove(at: found)
+        snapshots.append(snapshot)
+        guard restore(snapshot) else {
+            snapshots.removeLast()
+            try reset()
+            return 0
+        }
+        return snapshot.tokens.count
     }
 
     private func usedRows(_ array: MLMultiArray) -> Int? {
@@ -345,23 +371,23 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
         return data
     }
 
-    func begin(prefix text: String, ids: [Int32]) throws -> Int {
-        try reset()
+    func begin(prefix text: String, ids: [Int32], isCancelled: () -> Bool = { false }) throws -> Int {
         let prefix = try tokenize(text)
-        guard prefix.count < ids.count, ids.starts(with: prefix) else { return 0 }
-        if !restore(prefix) {
-            try warm(prefix: text)
-            guard restore(prefix) else {
-                try reset()
-                return 0
-            }
+        let isPrefix = prefix.count < ids.count && ids.starts(with: prefix)
+        let reused = try restoreLongest(for: isPrefix ? prefix : ids)
+        guard isPrefix, reused < prefix.count else {
+            guard reused == ids.count else { return reused }
+            try reset()
+            return 0
         }
+        _ = try advance(Array(prefix[reused...]), isCancelled: isCancelled)
+        save(prefix)
         return prefix.count
     }
 
-    private func restore(_ prefix: [Int32]) -> Bool {
-        guard let snapshot, snapshot.tokens == prefix else { return false }
-        pos = snapshot.pos
+    private func restore(_ snapshot: Snapshot) -> Bool {
+        pos = snapshot.tokens.count
+        if let draft = snapshot.draft { drafter?.restore(draft) }
         for (name, array) in cacheArrays() {
             guard let data = snapshot.arrays[name] else { return false }
             if let rows = usedRows(array) {
@@ -397,175 +423,154 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
         return arrays
     }
 
-    private func advance(_ ids: [Int32], isCancelled: () -> Bool = { false }) throws -> MLMultiArray? {
+    private func advance(_ ids: [Int32], isCancelled: () -> Bool = { false }) throws -> (hidden: MLMultiArray, row: Int)? {
         guard let bundle else { throw TextEngineError.notReady }
-        guard !ids.isEmpty else { return nil }
-        let block = bundle.shapes.prefill
-        let canPrefill = block > 1 && parts.allSatisfy { $0.prefill != nil }
-        let blocks = canPrefill ? CoreMLMath.passes(count: ids.count, prefill: block).filter { $0 == block }.count : 0
-        var last: MLMultiArray?
-        if blocks > 0 {
-            last = try prefill(Array(ids[0..<blocks * block]), isCancelled: isCancelled)
-        }
-        for id in ids[(blocks * block)...] {
+        guard pos + ids.count <= size else { throw TextEngineError.tooLong }
+        let width = bundle.shapes.step
+        var last: (hidden: MLMultiArray, row: Int)?
+        for start in stride(from: 0, to: ids.count, by: width) {
             if isCancelled() { throw CancellationError() }
-            last = try autoreleasepool { try forward(id) }
+            let block = Array(ids[start..<min(start + width, ids.count)])
+            last = try autoreleasepool {
+                let pass = try forward(DraftTree(chain: block))
+                try commit(pass, rows: Array(block.indices))
+                return (pass.hidden, block.count - 1)
+            }
         }
         return last
     }
 
-    func step(_ token: Int32) throws -> [Float] {
-        try autoreleasepool { try head(forward(token)) }
-    }
-
-    private func prefill(_ ids: [Int32], isCancelled: () -> Bool) throws -> MLMultiArray {
-        guard let bundle else { throw TextEngineError.notReady }
-        let block = bundle.shapes.prefill
-        guard let set = inputs[block] else { throw TextEngineError.failed }
-        guard pos + ids.count <= size else { throw TextEngineError.tooLong }
-        let count = ids.count / block
-        let hidden = try (0..<count).map { b in
-            let array = try Self.array([1, block, bundle.spec.hiddenSize])
-            embed(Array(ids[b * block..<(b + 1) * block]), into: array)
-            return array
-        }
+    private func forward(_ tree: DraftTree) throws -> Pass {
+        guard let bundle, let inputs, let embedding else { throw TextEngineError.failed }
+        let width = bundle.shapes.step
+        guard tree.count <= width else { throw TextEngineError.failed }
+        fill(inputs, tree: tree, bundle: bundle, embedding: embedding)
+        var hidden = inputs.hidden
+        var outputs: [MLFeatureProvider] = []
         for part in parts {
-            if isCancelled() { throw CancellationError() }
-            guard let graph = part.prefill else { throw TextEngineError.failed }
-            try autoreleasepool {
-                let model = try model(graph)
-                for b in 0..<count {
-                    let start = pos + b * block
-                    fill(set, seq: block, pos: start)
-                    let out = try run(part, model: model, hidden: hidden[b], set: set, seq: block, pos: start)
-                    Self.copy(out, into: hidden[b])
-                }
+            var features: [String: MLFeatureValue] = ["hidden": MLFeatureValue(multiArray: hidden), "gather": MLFeatureValue(multiArray: inputs.gather)]
+            for kind in part.kinds {
+                features["cos_\(kind)"] = MLFeatureValue(multiArray: inputs.cos[kind]!)
+                features["sin_\(kind)"] = MLFeatureValue(multiArray: inputs.sin[kind]!)
+                features["mask_\(kind)"] = MLFeatureValue(multiArray: inputs.mask[kind]!)
             }
+            for layer in part.attention {
+                features["k_\(layer)"] = MLFeatureValue(multiArray: keys[layer]!)
+                features["v_\(layer)"] = MLFeatureValue(multiArray: values[layer]!)
+            }
+            for layer in part.conv {
+                features["conv_\(layer)"] = MLFeatureValue(multiArray: convs[layer]!)
+            }
+            let provider = try MLDictionaryFeatureProvider(dictionary: features)
+            let out = try timed(\.predictSeconds) { try part.model.prediction(from: provider) }
+            guard let next = out.featureValue(for: "hidden_out")?.multiArrayValue else { throw TextEngineError.failed }
+            outputs.append(out)
+            hidden = next
         }
-        pos += ids.count
-        return hidden[count - 1]
+        return Pass(hidden: hidden, outputs: outputs)
     }
 
-    private func forward(_ id: Int32) throws -> MLMultiArray {
-        guard bundle != nil, let set = inputs[1] else { throw TextEngineError.failed }
-        guard pos + 1 <= size else { throw TextEngineError.tooLong }
-        embed([id], into: set.hidden)
-        fill(set, seq: 1, pos: pos)
-        var hidden = set.hidden
-        for part in parts {
-            hidden = try run(part, model: part.decode, hidden: hidden, set: set, seq: 1, pos: pos)
-        }
-        pos += 1
-        return hidden
+    private func timed(_ total: ReferenceWritableKeyPath<CoreMLCore, Double>, _ work: () throws -> MLFeatureProvider) throws -> MLFeatureProvider {
+        let started = DispatchTime.now().uptimeNanoseconds
+        defer { self[keyPath: total] += Double(DispatchTime.now().uptimeNanoseconds - started) / 1e9 }
+        return try work()
     }
 
-    private func fill(_ set: Inputs, seq: Int, pos: Int) {
-        guard let bundle else { return }
+    private func fill(_ set: Inputs, tree: DraftTree, bundle: CoreMLBundle, embedding: QuantizedTable) {
+        let width = bundle.shapes.step
+        var row = [Float](repeating: 0, count: embedding.width)
+        for index in 0..<width {
+            if index < tree.count {
+                embedding.read(tree.tokens[index], into: &row)
+            } else if index == tree.count {
+                row = [Float](repeating: 0, count: embedding.width)
+            }
+            CoreMLArrays.write(row, row: index, into: set.hidden)
+        }
+        CoreMLArrays.write(CoreMLMath.gather(tree: tree, rows: width, kernel: bundle.spec.convKernel), into: set.gather)
+        let positions = (0..<width).map { pos + ($0 < tree.count ? tree.depths[$0] : 0) }
         for (kind, inverse) in inverse {
             guard let cosArray = set.cos[kind], let sinArray = set.sin[kind], let maskArray = set.mask[kind] else { continue }
-            let (cosines, sines) = CoreMLMath.rope(inverse: inverse, start: pos, count: seq)
-            Self.write(cosines, into: cosArray)
-            Self.write(sines, into: sinArray)
+            let (cosines, sines) = CoreMLMath.rope(inverse: inverse, positions: positions)
+            CoreMLArrays.write(cosines, into: cosArray)
+            CoreMLArrays.write(sines, into: sinArray)
             let mask = CoreMLMath.mask(
                 sliding: kind == CoreMLBundle.slidingAttention,
                 length: bundle.cacheLength(kind, size: size),
-                seq: seq,
+                rows: width,
                 pos: pos,
-                window: bundle.spec.slidingWindow
+                window: bundle.spec.slidingWindow,
+                tree: tree
             )
-            Self.write(mask, into: maskArray)
+            CoreMLArrays.write(mask, into: maskArray)
         }
     }
 
-    private func run(_ part: Part, model: MLModel, hidden: MLMultiArray, set: Inputs, seq: Int, pos: Int) throws -> MLMultiArray {
+    private func commit(_ pass: Pass, rows: [Int]) throws {
         guard let bundle else { throw TextEngineError.notReady }
-        var features: [String: MLFeatureValue] = ["hidden": MLFeatureValue(multiArray: hidden)]
-        for kind in part.kinds {
-            features["cos_\(kind)"] = MLFeatureValue(multiArray: set.cos[kind]!)
-            features["sin_\(kind)"] = MLFeatureValue(multiArray: set.sin[kind]!)
-            features["mask_\(kind)"] = MLFeatureValue(multiArray: set.mask[kind]!)
+        let state = bundle.spec.convKernel - 1
+        let columns = Array((Array(0..<state) + rows.map { state + $0 }).suffix(state))
+        var taps: [Int: MLMultiArray] = [:]
+        for (part, out) in zip(parts, pass.outputs) {
+            for layer in part.attention {
+                guard let k = out.featureValue(for: "k_\(layer)_out")?.multiArrayValue, let v = out.featureValue(for: "v_\(layer)_out")?.multiArrayValue else { throw TextEngineError.failed }
+                let length = bundle.cacheLength(bundle.kind(layer), size: size)
+                let pairs = rows.enumerated().map { (from: $0.element, to: CoreMLMath.cacheRow(position: pos + $0.offset, length: length)) }
+                CoreMLArrays.copyRows(k, into: keys[layer]!, pairs: pairs)
+                CoreMLArrays.copyRows(v, into: values[layer]!, pairs: pairs)
+            }
+            for layer in part.conv {
+                guard let window = out.featureValue(for: "conv_\(layer)_window")?.multiArrayValue else { throw TextEngineError.failed }
+                CoreMLArrays.copyColumns(window, into: convs[layer]!, columns: columns)
+            }
+            for layer in part.chunk.layers where bundle.draft?.taps.contains(layer) == true {
+                taps[layer] = out.featureValue(for: "tap_\(layer)")?.multiArrayValue
+            }
         }
-        for layer in part.attention {
-            features["k_\(layer)"] = MLFeatureValue(multiArray: keys[layer]!)
-            features["v_\(layer)"] = MLFeatureValue(multiArray: values[layer]!)
-        }
-        for layer in part.conv {
-            features["conv_\(layer)"] = MLFeatureValue(multiArray: convs[layer]!)
-        }
-        let started = DispatchTime.now().uptimeNanoseconds
-        let out = try model.prediction(from: MLDictionaryFeatureProvider(dictionary: features))
-        predictSeconds += Double(DispatchTime.now().uptimeNanoseconds - started) / 1e9
-        for layer in part.attention {
-            let length = bundle.cacheLength(bundle.kind(layer), size: size)
-            try Self.store(out.featureValue(for: "k_\(layer)_out")?.multiArrayValue, into: keys[layer]!, pos: pos, length: length)
-            try Self.store(out.featureValue(for: "v_\(layer)_out")?.multiArrayValue, into: values[layer]!, pos: pos, length: length)
-        }
-        for layer in part.conv {
-            guard let state = out.featureValue(for: "conv_\(layer)_out")?.multiArrayValue else { throw TextEngineError.failed }
-            Self.copy(state, into: convs[layer]!)
-        }
-        guard let next = out.featureValue(for: "hidden_out")?.multiArrayValue else { throw TextEngineError.failed }
-        return next
+        drafter?.remember(taps, rows: rows, from: pos)
+        pos += rows.count
     }
 
-    private func head(_ hidden: MLMultiArray) throws -> [Float] {
-        guard let headInput else { throw TextEngineError.notReady }
-        let seq = hidden.shape[1].intValue
-        let width = hidden.shape[2].intValue
-        let strides = hidden.strides.map(\.intValue)
-        hidden.withUnsafeBufferPointer(ofType: Float16.self) { source in
-            headInput.withUnsafeMutableBufferPointer(ofType: Float16.self) { target, targetStrides in
-                let base = (seq - 1) * strides[1]
-                for i in 0..<width {
-                    target[i * targetStrides[2]] = source[base + i * strides[2]]
-                }
-            }
-        }
-        let provider = try MLDictionaryFeatureProvider(dictionary: ["hidden": MLFeatureValue(multiArray: headInput)])
-        for part in heads {
-            let started = DispatchTime.now().uptimeNanoseconds
-            let result = try part.model.prediction(from: provider)
-            predictSeconds += Double(DispatchTime.now().uptimeNanoseconds - started) / 1e9
-            guard let out = result.featureValue(for: "logits")?.multiArrayValue else {
-                throw TextEngineError.failed
-            }
-            let strides = out.strides.map(\.intValue)
-            out.withUnsafeBufferPointer(ofType: Float16.self) { source in
-                logits.withUnsafeMutableBufferPointer { target in
-                    let count = part.end - part.start
-                    if strides[2] == 1 {
-                        var input = vImage_Buffer(data: UnsafeMutableRawPointer(mutating: source.baseAddress!), height: 1, width: vImagePixelCount(count), rowBytes: count * 2)
-                        var output = vImage_Buffer(data: target.baseAddress! + part.start, height: 1, width: vImagePixelCount(count), rowBytes: count * 4)
-                        vImageConvert_Planar16FtoPlanarF(&input, &output, 0)
-                    } else {
-                        for i in 0..<count {
-                            target[part.start + i] = Float(source[i * strides[2]])
-                        }
-                    }
-                }
-            }
-        }
-        return logits
+    private func head(_ hidden: MLMultiArray) throws -> Logits {
+        let provider = try MLDictionaryFeatureProvider(dictionary: ["hidden": MLFeatureValue(multiArray: hidden)])
+        return Logits(parts: try heads.map { part in
+            let result = try timed(\.headSeconds) { try part.model.prediction(from: provider) }
+            guard let out = result.featureValue(for: "logits")?.multiArrayValue else { throw TextEngineError.failed }
+            return (out, part.start)
+        })
     }
 
-    private func embed(_ ids: [Int32], into array: MLMultiArray) {
-        guard let bundle, let embedding else { return }
-        let width = bundle.embedding.hidden
-        embedding.withUnsafeBytes { raw in
-            let table = raw.bindMemory(to: Int8.self).baseAddress!
-            array.withUnsafeMutableBufferPointer(ofType: Float16.self) { target, strides in
-                row.withUnsafeMutableBufferPointer { values in
-                    for (t, id) in ids.enumerated() {
-                        let index = Int(id)
-                        vDSP_vflt8(table + index * width, 1, values.baseAddress!, 1, vDSP_Length(width))
-                        var scale = scales[index]
-                        vDSP_vsmul(values.baseAddress!, 1, &scale, values.baseAddress!, 1, vDSP_Length(width))
-                        let base = t * strides[1]
-                        for i in 0..<width {
-                            target[base + i * strides[2]] = Float16(values[i])
-                        }
-                    }
-                }
+    private func read(_ result: Logits, row: Int) {
+        logits.withUnsafeMutableBufferPointer { target in
+            for part in result.parts {
+                CoreMLArrays.floats(part.array, row: row, into: target.baseAddress! + part.start)
+            }
+        }
+    }
+
+    private func draft(from anchor: Int32, sampler: CoreMLSampler, recent: ArraySlice<Int32>, room: Int) throws -> DraftTree {
+        let nodes = min(draftNodes, (bundle?.shapes.step ?? 1) - 1)
+        guard let drafter, let embedding, let headInput, let bundle, nodes > 0, room > 1 else { return DraftTree(root: anchor) }
+        let output = try drafter.run(anchor: anchor, at: pos, embedding: embedding) { try timed(\.draftSeconds, $0) }
+        var scales: [Float] = []
+        var row = [Float](repeating: 0, count: bundle.spec.hiddenSize)
+        for index in 0...drafter.depth {
+            CoreMLArrays.floats(output, row: index, into: &row)
+            var size: Float = 0
+            vDSP_rmsqv(row, 1, &size, vDSP_Length(row.count))
+            size = max(size, 1e-6)
+            vDSP_vsdiv(row, 1, &size, &row, 1, vDSP_Length(row.count))
+            CoreMLArrays.write(row, row: index, into: headInput)
+            scales.append(size)
+        }
+        let result = try head(headInput)
+        return drafter.tree(root: anchor, nodes: nodes) { depth in
+            read(result, row: depth)
+            var scale = scales[depth]
+            vDSP_vsmul(logits, 1, &scale, &logits, 1, vDSP_Length(logits.count))
+            return logits.withUnsafeMutableBufferPointer { values in
+                sampler.penalize(values, recent: recent)
+                return CoreMLSampler.top(UnsafeBufferPointer(values), count: CoreMLDrafter.choices)
             }
         }
     }
@@ -618,106 +623,6 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
         return try result.get()
     }
 
-    private static func array(_ shape: [Int]) throws -> MLMultiArray {
-        try MLMultiArray(shape: shape.map { NSNumber(value: $0) }, dataType: .float16)
-    }
-
-    private static func surfaceArray(heads: Int, rows: Int, width: Int) throws -> MLMultiArray {
-        var buffer: CVPixelBuffer?
-        let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary
-        let status = CVPixelBufferCreate(nil, width, heads * rows, kCVPixelFormatType_OneComponent16Half, attributes, &buffer)
-        guard status == kCVReturnSuccess, let buffer else { throw TextEngineError.failed }
-        let array = MLMultiArray(pixelBuffer: buffer, shape: [1, heads, rows, width].map { NSNumber(value: $0) })
-        array.withUnsafeMutableBytes { raw, _ in
-            _ = memset(raw.baseAddress!, 0, raw.count)
-        }
-        return array
-    }
-
-    private static func copyRows(_ source: MLMultiArray, into target: MLMultiArray, rows: Int) {
-        let heads = source.shape[1].intValue
-        let width = source.shape[3].intValue
-        guard rows > 0 else { return }
-        source.withUnsafeMutableBufferPointer(ofType: Float16.self) { from, s in
-            target.withUnsafeMutableBufferPointer(ofType: Float16.self) { to, t in
-                for h in 0..<heads {
-                    for r in 0..<rows {
-                        let a = h * s[1] + r * s[2]
-                        let b = h * t[1] + r * t[2]
-                        if s[3] == 1, t[3] == 1 {
-                            (to.baseAddress! + b).update(from: from.baseAddress! + a, count: width)
-                        } else {
-                            for c in 0..<width {
-                                to[b + c * t[3]] = from[a + c * s[3]]
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private static func write(_ values: [Float16], into array: MLMultiArray) {
-        let shape = array.shape.map(\.intValue)
-        let width = shape[shape.count - 1]
-        let rows = values.count / width
-        array.withUnsafeMutableBufferPointer(ofType: Float16.self) { target, strides in
-            let rowStride = strides[strides.count - 2]
-            let column = strides[strides.count - 1]
-            values.withUnsafeBufferPointer { source in
-                for r in 0..<rows {
-                    if column == 1 {
-                        (target.baseAddress! + r * rowStride).update(from: source.baseAddress! + r * width, count: width)
-                    } else {
-                        for c in 0..<width {
-                            target[r * rowStride + c * column] = source[r * width + c]
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private static func store(_ new: MLMultiArray?, into cache: MLMultiArray, pos: Int, length: Int) throws {
-        guard let new else { throw TextEngineError.failed }
-        let heads = new.shape[1].intValue
-        let seq = new.shape[2].intValue
-        let width = new.shape[3].intValue
-        let s = new.strides.map(\.intValue)
-        new.withUnsafeBufferPointer(ofType: Float16.self) { source in
-            cache.withUnsafeMutableBufferPointer(ofType: Float16.self) { target, t in
-                for h in 0..<heads {
-                    for r in 0..<seq {
-                        let row = CoreMLMath.cacheRow(position: pos + r, length: length)
-                        let from = h * s[1] + r * s[2]
-                        let to = h * t[1] + row * t[2]
-                        if s[3] == 1, t[3] == 1 {
-                            (target.baseAddress! + to).update(from: source.baseAddress! + from, count: width)
-                        } else {
-                            for c in 0..<width {
-                                target[to + c * t[3]] = source[from + c * s[3]]
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private static func copy(_ source: MLMultiArray, into target: MLMultiArray) {
-        let shape = target.shape.map(\.intValue)
-        let s = source.strides.map(\.intValue)
-        source.withUnsafeBufferPointer(ofType: Float16.self) { from in
-            target.withUnsafeMutableBufferPointer(ofType: Float16.self) { to, t in
-                for a in 0..<shape[1] {
-                    for b in 0..<shape[2] {
-                        to[a * t[1] + b * t[2]] = from[a * s[1] + b * s[2]]
-                    }
-                }
-            }
-        }
-    }
-
     func generate(
         conversation: UUID,
         turns: Int,
@@ -733,6 +638,8 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
     ) throws -> EngineMetrics {
         var metrics = EngineMetrics()
         predictSeconds = 0
+        draftSeconds = 0
+        headSeconds = 0
         if !isLoaded {
             let started = Date()
             try load()
@@ -756,6 +663,7 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
                 reuse = false
             }
         }
+        let prefillStart = Date()
         if !reuse {
             forgetAll()
             tokens = try tokenize(full(0))
@@ -781,61 +689,90 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
                 throw TextEngineError.tooLong
             }
             metrics.droppedTurns = dropped
-            let reused = try begin(prefix: prefix, ids: tokens)
+            let reused = try begin(prefix: prefix, ids: tokens, isCancelled: isCancelled)
             fresh = Array(tokens[reused...])
             metrics.reusedTokens = reused
         }
         metrics.promptTokens = tokens.count
         cachedConversation = nil
         let limit = min(maxTokens, context - tokens.count)
-        let prefillStart = Date()
-        var current: [Float]
         do {
-            current = try feed(fresh, isCancelled: isCancelled)
+            logits = try feed(fresh, isCancelled: isCancelled)
         } catch {
+            forgetAll()
             try? reset()
             throw error
         }
         metrics.prefillSeconds = Date().timeIntervalSince(prefillStart)
 
+        let closing = thinkBudget > 0 ? try tokenize("</think>") : []
         var generated: [Int32] = []
         var bytes: [UInt8] = []
         var thinkOpen = thinkBudget > 0
         var forced: [Int32] = []
-        let decodeStart = Date()
-        while generated.count < limit, !isCancelled() {
-            let token: Int32
-            if !forced.isEmpty {
-                token = forced.removeFirst()
-            } else if thinkOpen, generated.count >= thinkBudget, let first = try tokenize("</think>").first {
-                forced = Array(try tokenize("</think>").dropFirst())
+        var ended = false
+        func choose() -> Int32? {
+            if forced.isEmpty, thinkOpen, generated.count >= thinkBudget {
+                forced = closing
                 thinkOpen = false
-                token = first
-            } else {
-                token = current.withUnsafeMutableBufferPointer { sampler.sample($0, recent: generated[...]) }
-                if isEnd(token) { break }
             }
+            if !forced.isEmpty { return forced.removeFirst() }
+            let token = logits.withUnsafeMutableBufferPointer { sampler.sample($0, recent: generated[...]) }
+            return isEnd(token) ? nil : token
+        }
+        func accept(_ token: Int32) {
+            tokens.append(token)
+            generated.append(token)
             bytes += piece(token)
             if thinkOpen, String(decoding: bytes.suffix(24), as: UTF8.self).contains("</think>") {
                 thinkOpen = false
             }
-            tokens.append(token)
-            generated.append(token)
-            metrics.generatedTokens += 1
+        }
+        let decodeStart = Date()
+        var upcoming = limit > 0 ? choose() : nil
+        while let anchor = upcoming, !isCancelled() {
+            accept(anchor)
             if metrics.firstTokenSeconds == nil {
                 metrics.firstTokenSeconds = Date().timeIntervalSince(prefillStart)
+            }
+            guard pos < context else { break }
+            do {
+                try autoreleasepool {
+                    let room = min(limit - generated.count, context - pos - 1)
+                    let tree = try draft(from: anchor, sampler: sampler, recent: generated[...], room: room)
+                    let pass = try forward(tree)
+                    let result = try head(pass.hidden)
+                    var node = 0
+                    var path = [0]
+                    upcoming = nil
+                    while generated.count < limit, pos + path.count <= context {
+                        read(result, row: node)
+                        guard let token = choose() else {
+                            ended = true
+                            break
+                        }
+                        guard let child = tree.child(of: node, token: token), pos + path.count < context else {
+                            upcoming = token
+                            break
+                        }
+                        accept(token)
+                        path.append(child)
+                        node = child
+                    }
+                    try commit(pass, rows: path)
+                    metrics.passes += 1
+                }
+            } catch {
+                forgetAll()
+                try? reset()
+                throw error
             }
             if let text = String(validating: bytes, as: UTF8.self) {
                 yield(text)
             }
-            guard pos < context else { break }
-            do {
-                current = try step(token)
-            } catch {
-                try? reset()
-                throw error
-            }
+            if ended { break }
         }
+        metrics.generatedTokens = generated.count
         metrics.decodeSeconds = Date().timeIntervalSince(decodeStart)
         if pos == tokens.count {
             cached = tokens
@@ -846,7 +783,13 @@ nonisolated final class CoreMLCore: @unchecked Sendable {
         (metrics.footprintMB, metrics.peakMB) = EngineMetrics.memory()
         metrics.thermal = EngineMetrics.thermal()
         metrics.predictSeconds = predictSeconds
+        metrics.headSeconds = headSeconds
+        metrics.draftSeconds = draftSeconds
         metrics.context = context
+        #if DEBUG
+        let summary = metrics.summary
+        EngineMetrics.log.withLock { $0.append(summary) }
+        #endif
         return metrics
     }
 }

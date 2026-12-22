@@ -19,7 +19,7 @@ nonisolated struct CoreMLBundle: Decodable, Sendable {
 
     struct Shapes: Decodable, Sendable {
         let ctx: Int
-        let prefill: Int
+        let step: Int
     }
 
     struct Graph: Decodable, Sendable {
@@ -51,6 +51,22 @@ nonisolated struct CoreMLBundle: Decodable, Sendable {
         let hidden: Int
     }
 
+    struct Draft: Decodable, Sendable {
+        let file: String
+        let before: String
+        let beforeScale: String
+        let after: String
+        let afterScale: String
+        let rank: Int
+        let layers: Int
+        let width: Int
+        let rows: Int
+        let cache: Int
+        let taps: [Int]
+        let maskToken: Int32
+        let theta: Double
+    }
+
     static let fullAttention = "full_attention"
     static let slidingAttention = "sliding_attention"
     static let attentionKinds = [fullAttention, slidingAttention]
@@ -61,10 +77,11 @@ nonisolated struct CoreMLBundle: Decodable, Sendable {
     let chunks: [Chunk]
     let head: Head
     let embedding: Embedding
-    let contexts: [Int]?
+    let contexts: [Int]
+    let draft: Draft?
 
     var sizes: [Int] {
-        contexts ?? [shapes.ctx]
+        contexts
     }
 
     static func load(from folder: URL) throws -> CoreMLBundle {
@@ -89,9 +106,9 @@ nonisolated struct CoreMLBundle: Decodable, Sendable {
         kind == Self.slidingAttention ? min(spec.slidingWindow, size) : size
     }
 
-    func graph(_ chunk: Chunk, _ tag: String, size: Int) -> Graph? {
+    func graph(_ chunk: Chunk, size: Int) -> Graph? {
+        let tag = "step"
         guard let graph = chunk.models[tag] else { return nil }
-        guard contexts != nil else { return graph }
         return Graph(file: graph.file, function: "\(tag)_\(size)")
     }
 

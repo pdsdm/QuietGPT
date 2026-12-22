@@ -1,6 +1,11 @@
 import Foundation
+import os
 
 nonisolated struct EngineMetrics: Sendable {
+    #if DEBUG
+    static let log = OSAllocatedUnfairLock(initialState: [String]())
+    #endif
+
     var loadSeconds: Double?
     var promptTokens = 0
     var reusedTokens = 0
@@ -11,7 +16,10 @@ nonisolated struct EngineMetrics: Sendable {
     var footprintMB = 0
     var peakMB = 0
     var thermal = ""
+    var passes = 0
     var predictSeconds: Double?
+    var headSeconds = 0.0
+    var draftSeconds = 0.0
     var droppedTurns = 0
     var context = 0
 
@@ -26,7 +34,8 @@ nonisolated struct EngineMetrics: Sendable {
             + "first token \(first) · "
             + String(format: "decode %d tok at %.1f tok/s · ", generatedTokens, decodeRate)
             + "memory \(footprintMB) MB, peak \(peakMB) MB · thermal \(thermal)"
-            + (predictSeconds.map { String(format: " · Core ML %.2f s", $0) } ?? "")
+            + (passes > 0 ? String(format: " · %d passes, %.2f tok each", passes, Double(generatedTokens) / Double(passes)) : "")
+            + (predictSeconds.map { String(format: " · Core ML %.2f s, head %.2f s, draft %.2f s", $0, headSeconds, draftSeconds) } ?? "")
             + (droppedTurns > 0 ? " · dropped \(droppedTurns) turns" : "")
             + (context > 0 ? " · context \(context)" : "")
     }

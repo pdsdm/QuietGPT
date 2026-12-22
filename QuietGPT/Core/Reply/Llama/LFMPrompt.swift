@@ -16,7 +16,7 @@ nonisolated enum LFMPrompt {
     """
 
     static let replyTokens = 700
-    static let thinkBudget = 256
+    static let thinkBudget = 128
     static let thinkingTokens = replyTokens + thinkBudget
     static let detailedTokens = 1100 + thinkBudget
 
@@ -91,6 +91,10 @@ nonisolated enum LFMPrompt {
 
     static func prefix(system: String = instructions) -> String {
         "<|startoftext|>" + block("system", system)
+    }
+
+    static func stem(thinking: Bool) -> String {
+        "<|startoftext|><|im_start|>system\n" + chatSystem(prompt: "", thinking: thinking)
     }
 
     static func text(system: String = instructions, history: [ChatTurn], prompt: String, thinking: Bool) -> String {

@@ -130,4 +130,5 @@ enum TextEngineError: Error {
     case notReady
     case tooLong
     case failed
+    case noSpace
 }

@@ -12,7 +12,7 @@ final class CoreMLTextEngine: TextEngine {
             return name
         }
         #endif
-        return "lfm3-lut8-dyn-app"
+        return "lfm3-lut8-step-app"
     }
 
     nonisolated static var storeFolder: URL {
@@ -35,7 +35,7 @@ final class CoreMLTextEngine: TextEngine {
     nonisolated static func removeOldCompiled() {
         let current = compiledFolder.lastPathComponent
         let names = (try? FileManager.default.contentsOfDirectory(atPath: storeFolder.path)) ?? []
-        for name in names where name.hasPrefix(bundleName + "-compiled") && name != current {
+        for name in names where name.hasPrefix("lfm3-") && name.contains("-compiled-") && name != current {
             try? FileManager.default.removeItem(at: storeFolder.appending(path: name, directoryHint: .isDirectory))
             logger.notice("Removed old compiled parts: \(name, privacy: .public)")
         }
@@ -62,17 +62,23 @@ final class CoreMLTextEngine: TextEngine {
     private let core = CoreMLTextEngine.shared
     private var running: OSAllocatedUnfairLock<Bool>?
     private var observers: [NSObjectProtocol] = []
+    private var leaving: Task<Void, Never>?
+    private var leavingTask = UIBackgroundTaskIdentifier.invalid
+    private static let grace = Duration.seconds(20)
 
     init() {
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.prepare() }
+            MainActor.assumeIsolated {
+                self?.stay()
+                self?.prepare()
+            }
         })
         for name in [UIApplication.didReceiveMemoryWarningNotification, UIApplication.didEnterBackgroundNotification] {
             observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] notification in
                 MainActor.assumeIsolated {
                     if notification.name == UIApplication.didEnterBackgroundNotification {
-                        self?.release(because: "background", cancelling: true)
+                        self?.releaseSoon()
                     } else {
                         self?.release(because: "memory warning", cancelling: false)
                     }
@@ -110,7 +116,8 @@ final class CoreMLTextEngine: TextEngine {
             Self.removeOldCompiled()
             let started = Date()
             do {
-                try core.warm(prefix: LFMPrompt.prefix())
+                try core.warm(prefix: LFMPrompt.stem(thinking: false))
+                try core.warm(prefix: LFMPrompt.stem(thinking: true))
                 core.prewarm()
                 Self.markLoaded()
                 let seconds = Date().timeIntervalSince(started)
@@ -534,7 +541,8 @@ final class CoreMLTextEngine: TextEngine {
         return await withCheckedContinuation { continuation in
             core.queue.async {
                 do {
-                    try core.warm(prefix: LFMPrompt.prefix())
+                    try core.warm(prefix: LFMPrompt.stem(thinking: false))
+                    try core.warm(prefix: LFMPrompt.stem(thinking: true))
                     core.prewarm()
                     continuation.resume(returning: true)
                 } catch {
@@ -592,6 +600,42 @@ final class CoreMLTextEngine: TextEngine {
         }
     }
     #endif
+
+    private func releaseSoon() {
+        running?.withLock { $0 = true }
+        stay()
+        leavingTask = UIApplication.shared.beginBackgroundTask { [weak self] in
+            MainActor.assumeIsolated { self?.leave() }
+        }
+        leaving = Task { [weak self] in
+            try? await Task.sleep(for: Self.grace)
+            guard !Task.isCancelled else { return }
+            self?.leave()
+        }
+    }
+
+    private func leave() {
+        leaving?.cancel()
+        leaving = nil
+        release(because: "background", cancelling: true)
+        let core = core
+        let task = leavingTask
+        leavingTask = .invalid
+        core.queue.async {
+            Task { @MainActor in
+                if task != .invalid { UIApplication.shared.endBackgroundTask(task) }
+            }
+        }
+    }
+
+    private func stay() {
+        leaving?.cancel()
+        leaving = nil
+        if leavingTask != .invalid {
+            UIApplication.shared.endBackgroundTask(leavingTask)
+            leavingTask = .invalid
+        }
+    }
 
     private func release(because reason: String, cancelling: Bool) {
         if cancelling {

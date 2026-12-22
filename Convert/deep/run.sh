@@ -2,7 +2,7 @@
 set -euo pipefail
 here="${0:A:h}"
 root="${here:h:h}"
-bundle="${BUNDLE:-/Users/pepmoyanofont/Documents/vscode_projects/Hush/Convert/bundles/lfm3-lut8-dyn-app}"
+bundle="${BUNDLE:-/Users/pepmoyanofont/Documents/vscode_projects/Hush/Convert/bundles/lfm3-lut8-step-app}"
 bench="${BENCH:-${TMPDIR:-/tmp}/quietgpt-deep-bench}"
 compiled="${COMPILED:-$bench/compiled}"
 build="$bench/build"
@@ -12,7 +12,7 @@ prefix="$(brew --prefix llama.cpp)"
 print "module llama {\n  header \"$prefix/include/llama.h\"\n  link \"llama\"\n  export *\n}" > "$build/llama/module.modulemap"
 core="$root/QuietGPT/Core"
 sources=(
-  "$core"/Reply/CoreML/CoreML{Bundle,Math,Sampler,Core,TextEngine}.swift
+  "$core"/Reply/CoreML/{CoreMLArrays,CoreMLBundle,CoreMLDrafter,DraftTree,CoreMLMath,CoreMLSampler,CoreMLCore,CoreMLTextEngine}.swift
   "$core"/Reply/Llama/{LFMPrompt,LlamaVocab}.swift
   "$core"/Reply/{EngineMetrics,TextEngine,ReplyEngine,AppleTextEngine,FallbackTextEngine}.swift
   "$core"/Reply/Deep/*.swift
@@ -44,6 +44,6 @@ manifest="$(shasum -a 256 "$bundle/manifest.json" | cut -c1-12)"
 weights="$home/Library/Application Support/Weights"
 name="$(basename "$bundle")"
 ln -sfn "$bundle" "$weights/$name"
-[[ "$name" == lfm3-lut8-dyn-app ]] || ln -sfn "$bundle" "$weights/lfm3-lut8-dyn-app"
-ln -sfn "$compiled" "$weights/lfm3-lut8-dyn-app-compiled-$manifest"
+[[ "$name" == lfm3-lut8-step-app ]] || ln -sfn "$bundle" "$weights/lfm3-lut8-step-app"
+ln -sfn "$compiled" "$weights/lfm3-lut8-step-app-compiled-$manifest"
 CFFIXED_USER_HOME="$home" exec "$build/deep" "$@" -AppleLanguages '("en-US","es-ES","ca-ES")'

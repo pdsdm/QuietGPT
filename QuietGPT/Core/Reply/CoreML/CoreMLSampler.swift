@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 
 nonisolated struct SplitMix64: RandomNumberGenerator {
@@ -37,36 +38,43 @@ nonisolated struct CoreMLSampler {
         return Int32(best)
     }
 
+    func penalize(_ logits: UnsafeMutableBufferPointer<Float>, recent: ArraySlice<Int32>) {
+        guard penalty != 1 else { return }
+        for token in Set(recent.suffix(penaltyWindow)) {
+            let i = Int(token)
+            guard i >= 0, i < logits.count else { continue }
+            logits[i] = logits[i] > 0 ? logits[i] / penalty : logits[i] * penalty
+        }
+    }
+
+    static func top(_ logits: UnsafeBufferPointer<Float>, count: Int) -> [(token: Int32, logit: Float)] {
+        let block = 256
+        var top: [(token: Int32, logit: Float)] = []
+        top.reserveCapacity(count + 1)
+        var start = 0
+        while start < logits.count {
+            let size = min(block, logits.count - start)
+            var best: Float = 0
+            vDSP_maxv(logits.baseAddress! + start, 1, &best, vDSP_Length(size))
+            if top.count < count || best > top[top.count - 1].logit {
+                for index in start..<start + size {
+                    let value = logits[index]
+                    guard top.count < count || value > top[top.count - 1].logit else { continue }
+                    var place = top.count
+                    while place > 0, top[place - 1].logit < value { place -= 1 }
+                    top.insert((Int32(index), value), at: place)
+                    if top.count > count { top.removeLast() }
+                }
+            }
+            start += size
+        }
+        return top
+    }
+
     mutating func sample(_ logits: UnsafeMutableBufferPointer<Float>, recent: ArraySlice<Int32>) -> Int32 {
-        if penalty != 1 {
-            for token in Set(recent.suffix(penaltyWindow)) {
-                let i = Int(token)
-                guard i >= 0, i < logits.count else { continue }
-                logits[i] = logits[i] > 0 ? logits[i] / penalty : logits[i] * penalty
-            }
-        }
+        penalize(logits, recent: recent)
         guard temperature > 0 else { return Self.argmax(UnsafeBufferPointer(logits)) }
-        var top: [(index: Int, logit: Float)] = []
-        top.reserveCapacity(topK + 1)
-        for i in 0..<logits.count {
-            let value = logits[i]
-            if top.count < topK {
-                top.append((i, value))
-                if top.count == topK {
-                    top.sort { $0.logit > $1.logit }
-                }
-            } else if value > top[topK - 1].logit {
-                var j = topK - 1
-                while j > 0, top[j - 1].logit < value {
-                    top[j] = top[j - 1]
-                    j -= 1
-                }
-                top[j] = (i, value)
-            }
-        }
-        if top.count < topK {
-            top.sort { $0.logit > $1.logit }
-        }
+        let top = Self.top(UnsafeBufferPointer(logits), count: topK)
         let best = top[0].logit
         let weights = top.map { exp($0.logit - best) }
         let total = weights.reduce(0, +)
@@ -88,9 +96,9 @@ nonisolated struct CoreMLSampler {
         for (i, weight) in scaled.enumerated() {
             target -= weight
             if target < 0 {
-                return Int32(candidates[i].index)
+                return candidates[i].token
             }
         }
-        return Int32(candidates[candidates.count - 1].index)
+        return candidates[candidates.count - 1].token
     }
 }

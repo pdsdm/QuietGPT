@@ -8,7 +8,7 @@ struct CoreMLBundleTests {
         .deletingLastPathComponent()
         .deletingLastPathComponent()
         .deletingLastPathComponent()
-        .appending(path: "Convert/bundles/lfm3-lut8-dyn-app")
+        .appending(path: "Convert/bundles/lfm3-lut8-step-app")
 
     static var isPresent: Bool {
         FileManager.default.fileExists(atPath: folder.appending(path: "manifest.json").path)
@@ -20,7 +20,7 @@ struct CoreMLBundleTests {
 
     @Test(.enabled(if: isPresent)) func bundleHasEveryFileItNames() throws {
         let bundle = try CoreMLBundle.load(from: Self.folder)
-        let files = bundle.chunks.flatMap { $0.models.values.map(\.file) } + bundle.head.chunks.map(\.file) + [bundle.embedding.file, bundle.embedding.scale, "tokenizer.gguf"]
+        let files = bundle.chunks.flatMap { $0.models.values.map(\.file) } + bundle.head.chunks.map(\.file) + [bundle.embedding.file, bundle.embedding.scale, "tokenizer.gguf"] + (bundle.draft.map { [$0.file, $0.before, $0.beforeScale, $0.after, $0.afterScale] } ?? [])
         #expect(files.filter { !exists($0) } == [])
     }
 
@@ -33,6 +33,14 @@ struct CoreMLBundleTests {
         #expect(zip(parts, parts.dropFirst()).allSatisfy { $0.end == $1.start })
         #expect(bundle.embedding.vocab == bundle.head.vocab)
         #expect(bundle.embedding.hidden == bundle.spec.hiddenSize)
-        #expect(bundle.chunks.allSatisfy { $0.models["prefill"] != nil && $0.models["decode"] != nil })
+        #expect(bundle.chunks.allSatisfy { $0.models["step"] != nil })
+    }
+
+    @Test(.enabled(if: isPresent)) func draftReadsLayersThatExist() throws {
+        let bundle = try CoreMLBundle.load(from: Self.folder)
+        let draft = try #require(bundle.draft)
+        #expect(draft.taps.allSatisfy(bundle.spec.layerTypes.indices.contains))
+        #expect(draft.width <= bundle.shapes.step)
+        #expect(draft.rows >= draft.width)
     }
 }

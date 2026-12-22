@@ -159,7 +159,7 @@ QuietGPT runs only on iPhone. It does not have an iPad version.
 | Apple account | Necessary to run on an iPhone. Not necessary for the simulator |
 | Packages | No Swift packages. [llama.cpp](https://github.com/ggml-org/llama.cpp) is built from source with `scripts/build-llama.sh` (needs CMake) |
 
-Real replies need iPhone 15 Pro or later. Keyboard rewrites also need Apple Intelligence. Release builds include the chat files from `Convert/bundles/lfm3-lut8-dyn-app`. Debug builds include them only with `QUIETGPT_EMBED_BUNDLE=YES`. In the simulator, use [`-QuietGPTSimulate YES`](#debug-launch-options) to get a sample reply.
+Real replies need iPhone 15 Pro or later. Keyboard rewrites also need Apple Intelligence. Release builds include the chat files from `Convert/bundles/lfm3-lut8-step-app`. Debug builds include them only with `QUIETGPT_EMBED_BUNDLE=YES`. In the simulator, use [`-QuietGPTSimulate YES`](#debug-launch-options) to get a sample reply.
 
 ## Quick start
 
@@ -361,7 +361,7 @@ The code is available under the MIT License. The QuietGPT name and icon are not.
 
 - [Geist](https://github.com/vercel/geist-font), the brand font, under the [SIL Open Font License](Rewrite/Fonts/Geist-OFL.txt).
 - [Unicode emoji data](https://www.unicode.org/Public/emoji/), the source of the emoji list in the keyboard, under the [Unicode License](docs/licenses/Unicode-LICENSE.txt).
-- [LFM3-1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B) by Liquid AI, which answers in the chat on the Apple Neural Engine, under the [LFM Open License v1.0](docs/licenses/LFM-Open-License-v1.0.txt). QuietGPT ships converted files. See the [notice](docs/licenses/NOTICE-LFM3.txt).
+- [LFM3-1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B) by Liquid AI, which answers in the chat on the Apple Neural Engine, under the [LFM Open License v1.0](docs/licenses/LFM-Open-License-v1.0.txt). QuietGPT ships converted files. [LFM3-1.7B-DFlash2](https://huggingface.co/LiquidAI/LFM3-1.7B-DFlash2), under the same license, proposes the next words, and LFM3-1.7B checks them. See the [notice](docs/licenses/NOTICE-LFM3.txt).
 - [llama.cpp](https://github.com/ggml-org/llama.cpp), which reads the tokenizer, under the [MIT License](docs/licenses/llama.cpp-LICENSE.txt).
 - [Apple Foundation Models](https://developer.apple.com/foundation-models-framework/), which rewrites text in the keyboard and answers in the chat when the Neural Engine is not ready.
 

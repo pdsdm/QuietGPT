@@ -22,27 +22,53 @@ struct CoreMLMathTests {
         #expect(CoreMLMath.droppedTurns(turns: 0) { _ in false } == nil)
     }
 
-    @Test func promptsOfWholeBlocksUseOnlyPrefillPasses() {
-        #expect(CoreMLMath.passes(count: 64, prefill: 64) == [64])
-        #expect(CoreMLMath.passes(count: 128, prefill: 64) == [64, 64])
-    }
-
-    @Test func theRestOfAPromptUsesDecodePasses() {
-        #expect(CoreMLMath.passes(count: 130, prefill: 64) == [64, 64, 1, 1])
-        #expect(CoreMLMath.passes(count: 3, prefill: 64) == [1, 1, 1])
-        #expect(CoreMLMath.passes(count: 65, prefill: 64) == [64, 1])
-    }
-
     @Test func slidingMaskMatchesTheConverter() {
-        let mask = CoreMLMath.mask(sliding: true, length: 4, seq: 2, pos: 5, window: 3)
+        let mask = CoreMLMath.mask(sliding: true, length: 4, rows: 2, pos: 5, window: 3, tree: DraftTree(chain: [1, 2]))
         #expect(Self.allowed(mask) == [1, 0, 0, 1, 1, 0, 1, 0, 0, 0, 1, 1])
     }
 
     @Test func fullMaskMatchesTheConverter() {
-        let decode = CoreMLMath.mask(sliding: false, length: 6, seq: 1, pos: 3, window: 0)
-        #expect(Self.allowed(decode) == [1, 1, 1, 0, 0, 0, 1])
-        let first = CoreMLMath.mask(sliding: false, length: 6, seq: 3, pos: 0, window: 0)
+        let one = CoreMLMath.mask(sliding: false, length: 6, rows: 1, pos: 3, window: 0, tree: DraftTree(chain: [1]))
+        #expect(Self.allowed(one) == [1, 1, 1, 0, 0, 0, 1])
+        let first = CoreMLMath.mask(sliding: false, length: 6, rows: 3, pos: 0, window: 0, tree: DraftTree(chain: [1, 2, 3]))
         #expect(Self.allowed(first) == [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1])
+    }
+
+    @Test func branchesDoNotSeeEachOther() {
+        var tree = DraftTree(root: 1)
+        _ = tree.add(2, under: 0)
+        _ = tree.add(3, under: 0)
+        let mask = CoreMLMath.mask(sliding: false, length: 1, rows: 4, pos: 1, window: 0, tree: tree)
+        #expect(Self.allowed(mask) == [1, 1, 0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 1])
+    }
+
+    @Test func convolutionReadsTheBranchAndThenTheState() {
+        var tree = DraftTree(root: 1)
+        _ = tree.add(2, under: 0)
+        _ = tree.add(3, under: 0)
+        let gather = CoreMLMath.gather(tree: tree, rows: 4, kernel: 3)
+        let sources = (0..<12).map { column in (0..<6).filter { gather[$0 * 12 + column] == 1 } }
+        #expect(sources == [[0], [1], [2], [1], [2], [3], [1], [2], [4], [], [], []])
+    }
+
+    @Test func treeFindsTheTokenOnItsBranch() {
+        var tree = DraftTree(root: 1)
+        let a = tree.add(2, under: 0)
+        let b = tree.add(3, under: 0)
+        let c = tree.add(2, under: b)
+        #expect(tree.child(of: 0, token: 2) == a)
+        #expect(tree.child(of: b, token: 2) == c)
+        #expect(tree.child(of: a, token: 2) == nil)
+        #expect(tree.path(to: c) == [0, b, c])
+        #expect(tree.depths == [0, 1, 1, 2])
+    }
+
+    @Test func treeTakesTheLikelyBranchesFirst() {
+        let tree = DraftTree.grow(root: 0, nodes: 3, depth: 2) { token, _ in
+            token == 0 ? [(token: Int32(1), score: Float(5)), (token: Int32(2), score: Float(4))] : [(token: token * 10, score: Float(3)), (token: token * 10 + 1, score: Float(0))]
+        }
+        #expect(tree.tokens == [0, 1, 10, 2])
+        #expect(tree.parents == [-1, 0, 1, 0])
     }
 
     @Test func ringRowsWrapAroundTheCache() {
@@ -55,7 +81,7 @@ struct CoreMLMathTests {
     @Test func ropeMatchesTheConverter() {
         let inverse = CoreMLMath.inverseFrequencies(theta: 10000, partial: 1, headDim: 4)
         #expect(inverse == [1, Float(0.01)])
-        let (cosines, sines) = CoreMLMath.rope(inverse: inverse, start: 3, count: 1)
+        let (cosines, sines) = CoreMLMath.rope(inverse: inverse, positions: [3])
         #expect(cosines.map(Float.init) == [-0.990234375, 0.99951171875, -0.990234375, 0.99951171875])
         #expect(sines.map(Float.init) == [0.14111328125, 0.029998779296875, 0.14111328125, 0.029998779296875])
     }

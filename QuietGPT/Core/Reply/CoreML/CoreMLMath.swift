@@ -12,11 +12,6 @@ nonisolated enum CoreMLMath {
         return dropped
     }
 
-    static func passes(count: Int, prefill: Int) -> [Int] {
-        guard prefill > 1 else { return Array(repeating: 1, count: count) }
-        return Array(repeating: prefill, count: count / prefill) + Array(repeating: 1, count: count % prefill)
-    }
-
     static func inverseFrequencies(theta: Double, partial: Double, headDim: Int) -> [Float] {
         let angles = Int(partial * Double(headDim)) / 2
         return (0..<headDim / 2).map { i in
@@ -24,15 +19,14 @@ nonisolated enum CoreMLMath {
         }
     }
 
-    static func rope(inverse: [Float], start: Int, count: Int) -> (cos: [Float16], sin: [Float16]) {
+    static func rope(inverse: [Float], positions: [Int]) -> (cos: [Float16], sin: [Float16]) {
         let half = inverse.count
         let width = half * 2
-        var cosines = [Float16](repeating: 0, count: count * width)
-        var sines = [Float16](repeating: 0, count: count * width)
-        for t in 0..<count {
-            let position = Float(start + t)
+        var cosines = [Float16](repeating: 0, count: positions.count * width)
+        var sines = [Float16](repeating: 0, count: positions.count * width)
+        for (t, position) in positions.enumerated() {
             for j in 0..<half {
-                let angle = position * inverse[j]
+                let angle = Float(position) * inverse[j]
                 let c = Float16(cos(angle))
                 let s = Float16(sin(angle))
                 cosines[t * width + j] = c
@@ -54,23 +48,48 @@ nonisolated enum CoreMLMath {
         position % length
     }
 
-    static func mask(sliding: Bool, length: Int, seq: Int, pos: Int, window: Int) -> [Float16] {
-        let width = length + seq
-        var values = [Float16](repeating: maskedValue, count: seq * width)
+    static func mask(sliding: Bool, length: Int, rows: Int, pos: Int, window: Int, tree: DraftTree) -> [Float16] {
+        let width = length + rows
+        var values = [Float16](repeating: maskedValue, count: rows * width)
         let past = (0..<length).map { cachedPosition(row: $0, pos: pos, length: length) }
-        for q in 0..<seq {
-            let query = pos + q
-            let floor = sliding ? query - (window - 1) : Int.min
-            for r in 0..<length {
-                let p = past[r]
-                if p >= 0, p <= query, p >= floor {
-                    values[q * width + r] = 0
+        values.withUnsafeMutableBufferPointer { target in
+            for row in 0..<rows {
+                let base = row * width
+                guard row < tree.count else {
+                    target[base + length + row] = 0
+                    continue
+                }
+                let floor = sliding ? max(0, pos + tree.depths[row] - (window - 1)) : 0
+                for r in 0..<length where past[r] >= floor {
+                    target[base + r] = 0
+                }
+                var node = row
+                while node >= 0 {
+                    if pos + tree.depths[node] >= floor {
+                        target[base + length + node] = 0
+                    }
+                    node = tree.parents[node]
                 }
             }
-            for n in 0..<seq {
-                let p = pos + n
-                if p <= query, p >= floor {
-                    values[q * width + length + n] = 0
+        }
+        return values
+    }
+
+    static func gather(tree: DraftTree, rows: Int, kernel: Int) -> [Float16] {
+        let state = kernel - 1
+        let columns = kernel * rows
+        var values = [Float16](repeating: 0, count: (state + rows) * columns)
+        for row in 0..<tree.count {
+            var node = row
+            var before = 0
+            for tap in stride(from: state, through: 0, by: -1) {
+                let source = node >= 0 ? state + node : state - before
+                values[source * columns + row * kernel + tap] = 1
+                if node >= 0 {
+                    node = tree.parents[node]
+                }
+                if node < 0 {
+                    before += 1
                 }
             }
         }

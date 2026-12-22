@@ -24,6 +24,8 @@ nonisolated struct DeepWriter: Sendable {
     }
 
     static let minimumWords = 45
+    static let thinPage = 1500
+    static let sectionSearches = 2
 
     func answer(_ request: DeepRequest, yield: @escaping @Sendable (String) -> Void) async throws -> String {
         if request.kind == .news, let text = try await news(request, yield: yield) { return text }
@@ -36,9 +38,11 @@ nonisolated struct DeepWriter: Sendable {
         try Task.checkCancellation()
         if request.searches { report(sources, about: nil) }
         let drawn = OSAllocatedUnfairLock(initialState: [String]())
+        let reading = Task { [sources] in request.searches ? await research.read(sources.prefix(4).map(\.url)) : [] }
+        defer { reading.cancel() }
         let charts = Task { [sources] in
             guard request.searches else { return }
-            let pages = await research.read(sources.prefix(4).map(\.url))
+            let pages = await reading.value
             guard !Task.isCancelled else { return }
             let blocks = await research.charts(request.question, request.language, pages + sources)
             drawn.withLock { $0 = blocks }
@@ -56,14 +60,19 @@ nonisolated struct DeepWriter: Sendable {
 
         let count = request.extended ? 7 : sources.isEmpty ? 4 : 5
         let titles = try await outline(request, sources: sources, count: count)
-        var next = Task<[DeepSource], Never> { [] }
+        let pages = await reading.value
+        sources = pages + sources.filter { source in !pages.contains { $0.url == source.url } }
+        let weakest = Set(titles.indices.sorted { DeepText.coverage(of: titles[$0], in: sources) < DeepText.coverage(of: titles[$1], in: sources) }.prefix(Self.sectionSearches))
+        func search(for index: Int) -> Task<[DeepSource], Never> {
+            weakest.contains(index) ? extra(titles[index], request) : Task { [] }
+        }
+        var next = search(for: 0)
         defer { next.cancel() }
-        if let title = titles.first { next = extra(title, request) }
         for (index, title) in titles.enumerated() {
             let fresh = await next.value
             try Task.checkCancellation()
             if !fresh.isEmpty { report(fresh, about: title) }
-            if index + 1 < titles.count { next = extra(titles[index + 1], request) }
+            if index + 1 < titles.count { next = search(for: index + 1) }
             let known = Set(sources.map(\.url))
             let pool = fresh + sources
             let found = DeepText.passages(for: title, question: request.question, in: pool, used: draft.used, limit: DeepPrompt.passageLimit)
@@ -88,7 +97,8 @@ nonisolated struct DeepWriter: Sendable {
     }
 
     private func news(_ request: DeepRequest, yield: @escaping @Sendable (String) -> Void) async throws -> String? {
-        let found = await research.stories(request.question, request.language, now)
+        let goesDeeper = !request.stories.isEmpty
+        let found = goesDeeper ? DeepStories(stories: Array(request.stories.prefix(3))) : await research.stories(request.question, request.language, now)
         try Task.checkCancellation()
         guard !found.stories.isEmpty else { return nil }
         onStep(ToolActivity(tool: NewsFeedTool.toolName, summary: String(localized: "Read \(found.stories.count) headlines"), ok: true))
@@ -99,8 +109,17 @@ nonisolated struct DeepWriter: Sendable {
         }
         let articles = Task { request.searches ? await research.read(found.stories.map(\.url)) : [] }
         defer { articles.cancel() }
+        if goesDeeper { _ = DeepText.withoutRepeats(request.told, earlier: &draft.said) }
         var titles: [URL: String] = [:]
-        var next = extra(found.stories[0].title, request, joined: false)
+        let pages = await articles.value
+        func page(of story: DeepStory) -> DeepSource? {
+            pages.first { $0.url.host() == story.url.host() && $0.url.path() == story.url.path() }
+        }
+        let thin = found.stories.indices.filter { goesDeeper || (page(of: found.stories[$0])?.text.count ?? 0) < Self.thinPage }.prefix(goesDeeper ? 3 : 2)
+        func background(_ index: Int) -> Task<[DeepSource], Never> {
+            thin.contains(index) ? extra(found.stories[index].title + (goesDeeper ? " background" : ""), request, joined: false) : Task { [] }
+        }
+        var next = background(0)
         defer { next.cancel() }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: request.language)
@@ -113,13 +132,11 @@ nonisolated struct DeepWriter: Sendable {
         dayFormatter.timeZone = calendar.timeZone
         dayFormatter.setLocalizedDateFormatFromTemplate("EEEEdMMMMyyyy")
         for (index, story) in found.stories.enumerated() {
-            let background = await next.value
-            let pages = await articles.value
+            let around = await next.value
             try Task.checkCancellation()
-            if index + 1 < found.stories.count { next = extra(found.stories[index + 1].title, request, joined: false) }
-            let page = pages.first { $0.url.host() == story.url.host() && $0.url.path() == story.url.path() }
-            let own = page.map { [$0] } ?? []
-            let related = background.filter { source in source.url != story.url && Self.isRelated(source, to: story) }
+            if index + 1 < found.stories.count { next = background(index + 1) }
+            let own = page(of: story).map { [$0] } ?? []
+            let related = around.filter { source in source.url != story.url && Self.isRelated(source, to: story) }
             if !own.isEmpty || !related.isEmpty { report(own + related, about: story.title) }
             let pool = own + related.prefix(3)
             for source in pool { titles[source.url] = source.title }
@@ -132,8 +149,8 @@ nonisolated struct DeepWriter: Sendable {
             let heading = "## [\(NewsFeedTool.plain(story.title))](\(CoreMLTextEngine.linkDestination(story.url)))\n\n*\([publisher, date].filter { !$0.isEmpty }.joined(separator: " · "))*"
             var body: String?
             if material.text.count >= 200 {
-                let prompt = DeepPrompt.story(story.title, date: day, material: material.text, language: request.language)
-                body = try await write(prompt, tokens: DeepPrompt.sectionTokens, minimum: DeepPrompt.storySize(material.text).minimum, material: material.text + "\n" + story.title + "\n" + publisher, title: story.title, heading: heading, request: request, draft: &draft, yield: yield)
+                let prompt = goesDeeper ? DeepPrompt.deeper(story.title, material: material.text, language: request.language) : DeepPrompt.story(story.title, date: day, material: material.text, language: request.language)
+                body = try await write(prompt, tokens: DeepPrompt.sectionTokens, minimum: DeepPrompt.storySize(material.text).minimum, material: material.text + "\n" + story.title + "\n" + publisher + "\n" + day, title: story.title, heading: heading, request: request, draft: &draft, yield: yield)
             }
             draft.parts.append(heading)
             if let body {
@@ -227,7 +244,7 @@ nonisolated struct DeepWriter: Sendable {
 
     private func report(_ sources: [DeepSource], about title: String?) {
         guard !sources.isEmpty else {
-            onStep(ToolActivity(tool: "web_search", summary: String(localized: "No sources found"), ok: false))
+            onStep(ToolActivity(tool: "web_search", summary: research.isLimited() ? String(localized: "Search limit reached") : String(localized: "No sources found"), ok: false))
             return
         }
         let count = Set(sources.map(\.host)).count

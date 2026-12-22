@@ -51,6 +51,14 @@ nonisolated enum DeepPrompt {
         """
     }
 
+    static func deeper(_ title: String, material: String, language: String) -> String {
+        block(material) + """
+        News story: \(title)
+
+        The reader already knows the basic facts of this story. Go deeper in \(DeepLanguage.name(language)) in \(storySize(material).words): the background, earlier events, the reasons, the reactions of the people involved, the consequences and what comes next. Write only what the material says. Leave out what it does not say.
+        """
+    }
+
     static func storySize(_ material: String) -> (words: String, parts: String, minimum: Int) {
         let first = "First, what happened, who is involved, where and when."
         return switch material.count {

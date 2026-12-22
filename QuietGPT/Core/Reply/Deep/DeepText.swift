@@ -125,6 +125,14 @@ nonisolated enum DeepText {
         return parts
     }
 
+    static func coverage(of title: String, in sources: [DeepSource]) -> Double {
+        let wanted = stems(title)
+        guard !wanted.isEmpty else { return 1 }
+        let pieces = sources.flatMap { $0.text.components(separatedBy: "\n") }
+        let scores = pieces.map { Double(stems($0).intersection(wanted).count) / Double(wanted.count) }.sorted(by: >).prefix(4)
+        return scores.reduce(0, +) / 4
+    }
+
     static func similar(_ left: Set<String>, _ right: Set<String>) -> Double {
         let smaller = min(left.count, right.count)
         guard smaller >= 4 else { return left == right && !left.isEmpty ? 1 : 0 }

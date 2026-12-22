@@ -19,11 +19,16 @@ nonisolated extension DeepResearch {
                 guard found.isEmpty, !Task.isCancelled else { return found }
                 return await WikipediaSearchTool(fetch: fetch).sources(query, language: DeepLanguage.code(of: query, history: []))
             },
-            read: { urls in await web.read(urls) },
+            read: { urls in
+                let direct = await PageReader(fetch: fetch).read(urls)
+                let missing = urls.filter { url in !direct.contains { $0.url == url } }
+                return missing.isEmpty || Task.isCancelled ? direct : direct + (await web.read(missing))
+            },
             stories: { question, language, now in
                 await DeepNews(web: web, calendar: calendar, fetch: fetch).stories(question, language: language, now: now)
             },
-            charts: charts
+            charts: charts,
+            isLimited: { connection.map { MCPConnector.isLimited($0.endpoint) } ?? false }
         )
     }
 }

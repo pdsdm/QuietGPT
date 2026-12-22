@@ -29,6 +29,7 @@ nonisolated struct DeepResearch: Sendable {
     var read: @Sendable (_ urls: [URL]) async -> [DeepSource]
     var stories: @Sendable (_ question: String, _ language: String, _ now: Date) async -> DeepStories
     var charts: @Sendable (_ question: String, _ language: String, _ sources: [DeepSource]) async -> [String]
+    var isLimited: @Sendable () -> Bool = { false }
 }
 
 nonisolated enum DeepError: Error {

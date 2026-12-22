@@ -75,14 +75,14 @@ nonisolated struct SourceCheck {
         while let cut = short.range(of: #"[,;]\s"#, options: [.regularExpression, .backwards], range: short.startIndex..<end) {
             end = cut.lowerBound
             let start = String(short[..<end])
-            if supports(start, style: style), Self.stands(start) { return start + "." }
+            if supports(start, style: style), Self.stands(start) { return start.hasSuffix(".") ? start : start + "." }
         }
         return nil
     }
 
     private static func stands(_ text: String) -> Bool {
         let first = ToolRouter.normalized(text).split(whereSeparator: { !$0.isLetter }).first.map(String.init) ?? ""
-        let openers: Set<String> = ["aunque", "si", "cuando", "tras", "antes", "despues", "segun", "en", "while", "although", "if", "when", "after", "before", "in", "during", "durante"]
+        let openers: Set<String> = ["aunque", "si", "cuando", "tras", "antes", "despues", "segun", "en", "on", "at", "while", "although", "if", "when", "after", "before", "in", "during", "durante"]
         return text.split(separator: " ").count >= 4 && !openers.contains(first) && text.components(separatedBy: "**").count % 2 == 1
     }
 

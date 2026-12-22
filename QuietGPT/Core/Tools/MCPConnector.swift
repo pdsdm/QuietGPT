@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 nonisolated struct MCPConnection: Codable, Equatable, Sendable {
     let endpoint: URL
@@ -154,7 +155,14 @@ actor MCPConnector {
         throw MCPConnectorError.invalidResponse
     }
 
+    private static let limits = OSAllocatedUnfairLock(initialState: [String: Date]())
+
+    nonisolated static func isLimited(_ endpoint: URL, now: Date = .now) -> Bool {
+        limits.withLock { $0[endpoint.host() ?? ""] ?? .distantPast } > now
+    }
+
     private func post(_ message: [String: Any], retry: Bool = true, waits: Int = 3) async throws -> (Data, HTTPURLResponse) {
+        if connection.token == nil, Self.isLimited(connection.endpoint) { throw MCPConnectorError.invalidResponse }
         var request = await makeRequest(method: "POST")
         request.httpBody = try JSONSerialization.data(withJSONObject: message)
         let (data, response): (Data, URLResponse)
@@ -165,6 +173,10 @@ actor MCPConnector {
             throw MCPConnectorError.unreachable
         }
         guard let http = response as? HTTPURLResponse else { throw MCPConnectorError.invalidResponse }
+        if http.statusCode == 429, connection.token == nil, let wait = http.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init), wait > 10 {
+            Self.limits.withLock { $0[connection.endpoint.host() ?? ""] = Date.now.addingTimeInterval(min(wait, 86_400)) }
+            throw MCPConnectorError.invalidResponse
+        }
         if waits > 0, http.statusCode == 429 || data.range(of: Data(#""ai.exa/rateLimited":true"#.utf8)) != nil {
             try await Task.sleep(for: limitPause)
             return try await post(message, retry: retry, waits: waits - 1)

@@ -12,6 +12,8 @@ nonisolated struct DeepRequest: Equatable, Sendable {
     var searches: Bool
     var extended = false
     var covered: [String] = []
+    var stories: [DeepStory] = []
+    var told = ""
 }
 
 nonisolated enum DeepIntent {
@@ -46,7 +48,8 @@ nonisolated enum DeepIntent {
         guard !trimmed.isEmpty, trimmed.count <= 400, !has(short, text), !ToolRouter.needsTools(trimmed) else { return nil }
         let language = DeepLanguage.code(of: trimmed, history: history)
         if let follow = followUp(trimmed, text: text, history: history) {
-            return DeepRequest(kind: follow.news ? .news : .topic, question: follow.question, language: language, searches: forceSearch || (autoSearch && mayLeave(follow.question)), covered: follow.covered)
+            let answer = follow.news ? history.last { $0.role == .assistant }?.text ?? "" : ""
+            return DeepRequest(kind: follow.news ? .news : .topic, question: follow.question, language: language, searches: forceSearch || (autoSearch && mayLeave(follow.question)), covered: follow.covered, stories: stories(in: answer), told: answer)
         }
         let previous = history.last { $0.role == .user }?.text
         if let place = NewsFeedTool.followUp(trimmed, previous: previous) {
@@ -106,6 +109,13 @@ nonisolated enum DeepIntent {
             let words = plain(turn.text).split(separator: " ").map(String.init)
             return words.contains { !moreFiller.contains($0) }
         }.map { subject(of: String($0.text.prefix(300))) }
+    }
+
+    static func stories(in answer: String) -> [DeepStory] {
+        answer.components(separatedBy: "\n").compactMap { line in
+            guard let match = line.wholeMatch(of: /\s*(?:#{2,3} |\*\*)\[((?:\\.|[^\]])*)\]\((https:[^)\s]+)\)(?:\*\*)?\s*/), let url = URL(string: String(match.2)) else { return nil }
+            return DeepStory(title: String(match.1).replacingOccurrences(of: "\\", with: ""), url: url)
+        }
     }
 
     static func titles(in answer: String) -> [String] {

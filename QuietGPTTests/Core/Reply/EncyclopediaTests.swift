@@ -64,6 +64,18 @@ struct EncyclopediaTests {
         #expect(!WikipediaSearchTool.misses("¿A qué temperatura hierve el agua?", in: [water]))
     }
 
+    @Test func barcaIsAClubAndNotABoat() {
+        let topics = NewsFeedTool.topics(in: "noticias del Barça")
+        #expect(topics == ["fcbarcelona"])
+        #expect(NewsFeedTool.matches(NewsFeedTool.Headline(title: "El Barça gana en Vigo", detail: ""), topics: topics))
+        #expect(!NewsFeedTool.matches(NewsFeedTool.Headline(title: "Una barca naufraga en Lampedusa", detail: ""), topics: topics))
+    }
+
+    @Test func aShortFactKeepsItsFirstLine() {
+        #expect(DeepText.outline("**Diego Velázquez**\n\n- **Fecha:** 1656.", keepsLead: true).prose == ["**Diego Velázquez**"])
+        #expect(DeepText.outline("**Datos clave**\n\n- **Fecha:** 1656.").prose.isEmpty)
+    }
+
     @Test func largeAmountsAreShort() {
         #expect(DeepSummary.large(3_379_842_729_587, language: "es") == "3,38 billones")
         #expect(DeepSummary.large(3_379_842_729_587, language: "en") == "3.38 trillion")

@@ -121,6 +121,7 @@ nonisolated enum SearchIntent {
         #"\b(diferencias?|diferencies|differences?|compara\w*|compare\w*|versus|vs)\b"#,
         #"^\W*(por que|why|per que|pourquoi|warum)\b|: details and background$"#,
         #"\b(como (puedo|quito|limpio|hago|empiezo|aprendo|se (hace|hacen|cocina|prepara|limpia|quita|arregla))|how (can|do|should|to) i?|com (puc|es fa|faig)|recetas?|recipe|consejos|consells|tips|ideas|ideas for)\b"#,
+        #"\b(que|cual) (es el )?(pais|ciudad|empresa|equipo|persona)\b.{0,40}\b(mas|menos|mayor|menor|mejor|peor)\b|\bwhich (country|city|company|team)\b.{0,40}\b(most|least|\w+est)\b"#,
         #"\b(invent(o|aron|ed)|descubr(io|ieron)|discovered|va inventar|va descobrir)\b"#,
         #"\b((que|como) (pasaria|sucederia|ocurriria|seria)|what (would|if|will) (happen)?|que passaria)\b"#,
     ])

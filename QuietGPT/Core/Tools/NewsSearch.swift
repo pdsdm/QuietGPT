@@ -19,11 +19,15 @@ nonisolated enum NewsSearch {
         return Found(headlines: headlines(in: text), text: String(text.prefix(2800)))
     }
 
+    static func named(_ topics: [String]) -> String {
+        topics.joined(separator: " ").replacingOccurrences(of: "fcbarcelona", with: "FC Barcelona")
+    }
+
     static func query(topics: [String], language: String, now: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: language)
         formatter.setLocalizedDateFormatFromTemplate("dMMMMyyyy")
-        return "\(topics.joined(separator: " ")) \(words[language] ?? "news") \(formatter.string(from: now))"
+        return "\(named(topics)) \(words[language] ?? "news") \(formatter.string(from: now))"
     }
 
     static func headlines(in text: String) -> [NewsFeedTool.Headline] {

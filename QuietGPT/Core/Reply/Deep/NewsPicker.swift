@@ -82,8 +82,8 @@ nonisolated struct NewsPicker: Sendable {
 
     func relevance(_ candidate: Candidate) -> Double {
         guard !topics.isEmpty else { return 1 }
-        let title = Set(Self.words(candidate.title))
-        let words = title.union(Self.words(candidate.text)).union(Self.words(candidate.detail)).union(Self.words(candidate.url.path()))
+        let title = Set(Self.words(NewsFeedTool.withClub(candidate.title)))
+        let words = title.union(Self.words(NewsFeedTool.withClub(candidate.text))).union(Self.words(NewsFeedTool.withClub(candidate.detail))).union(Self.words(candidate.url.path()))
         func holds(_ topic: String, in words: Set<String>) -> Bool {
             if let alias = Self.aliases.first(where: { $0.contains(topic) || (topic.hasPrefix("artificia") && $0.contains("ai")) }), !alias.isDisjoint(with: words) { return true }
             return topic.count < 4 ? words.contains(topic) : words.contains { $0.hasPrefix(topic.prefix(6)) }

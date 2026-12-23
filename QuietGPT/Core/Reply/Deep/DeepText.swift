@@ -208,13 +208,14 @@ nonisolated enum DeepText {
         return paragraphs.joined(separator: "\n\n")
     }
 
-    static func outline(_ text: String, limit: Int = 3) -> (prose: [String], points: [String]) {
+    static func outline(_ text: String, limit: Int = 3, keepsLead: Bool = false) -> (prose: [String], points: [String]) {
         var prose: [String] = []
         var points: [String] = []
         for line in text.components(separatedBy: "\n") {
             let trimmed = tightBold(line.trimmingCharacters(in: .whitespaces))
             if trimmed.count < 3 || trimmed.range(of: #"^(#{1,6}\s|[-*_=]{3,}$|\||```)"#, options: .regularExpression) != nil { continue }
-            if trimmed.range(of: #"^\*\*[^*]{1,89}[^*.!]\*\*:?$"#, options: .regularExpression) != nil { continue }
+            let isLead = keepsLead && prose.isEmpty && points.isEmpty && !trimmed.hasSuffix(":") && !trimmed.hasSuffix(":**")
+            if !isLead, trimmed.range(of: #"^\*\*[^*]{1,89}[^*.!]\*\*:?$"#, options: .regularExpression) != nil { continue }
             if let marker = trimmed.range(of: #"^(?:[-*•▪◦]|\d{1,2}[.)])\s+"#, options: .regularExpression) {
                 points.append(tightBold(String(trimmed[marker.upperBound...])).replacingOccurrences(of: #"^(\*\*[^*]+(?:\*\*:|:\*\*))\s*[-–•]\s+"#, with: "$1 ", options: .regularExpression))
             } else {
@@ -254,7 +255,7 @@ nonisolated enum DeepText {
     private static let talk = #"(?i)\b(the|this|these|provided|el|la|los|las|este|esta|segun el|según el|aquest|aquesta)\s+(provided\s+)?(material|sources? (say|says|do|does|provided)|section|sección|secció|article (explains|says)|art[ií]culo (explica|dice)|texto proporcionado|material proporcionado|fuentes (no|dicen|indican))\b|\b(as an ai|como (ia|inteligencia artificial))\b"#
 
     private static let figure = #"\b((el|la|los|las|the|els|les) )?(gr[aàá]fic[oa]s?|figuras?|tablas?|cuadros?|figures?|charts?|tables?|graph|taula)( (\d+|de barras|de l[ií]neas))\b|\b(the|this|el|la) (bar |line )?(chart|graph|gr[aá]fic[oa]) (shows?|muestra|indica)\b"#
-    private static let summing = #"(?i)^(en resumen|en conjunto|en conclusi[oó]n|en definitiva|en resum|en conclusi[oó]|in summary|in conclusion|to sum up|overall)\b"#
+    private static let summing = #"(?i)^(en resumen|est[oa]s puntos|these points|en conjunto|en conclusi[oó]n|en definitiva|en resum|en conclusi[oó]|in summary|in conclusion|to sum up|overall)\b"#
     private static let site = #"(?i)^(?:en|seg[uú]n|segons|according to|on|los datos|the data|data)\b[^.,;]{0,50}?\b[a-z][a-z0-9-]{1,40}(?:\.[a-z]{2,12}){1,2}\b(?:,\s*|\s(?:[\p{L}]+\s){0,4}?(?:que|that)\s)"#
 
     private static func withoutSite(_ sentence: String) -> String {
@@ -264,7 +265,9 @@ nonisolated enum DeepText {
     }
 
     static func withoutTalk(_ text: String) -> String {
-        text.replacingOccurrences(of: #"(?i)\s*\([^()]{0,30}\bmaterial(es|s)?\b[^()]{0,12}\)"#, with: "", options: .regularExpression).components(separatedBy: "\n\n").compactMap { paragraph -> String? in
+        text.replacingOccurrences(of: #"(?i)[;,]\s*el texto (?:menciona|indica|dice|explica)[^.*]*"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"(?i)\bel texto (?:menciona|indica|dice|explica) que\s+"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"(?i)\s*\([^()]{0,30}\bmaterial(es|s)?\b[^()]{0,12}\)"#, with: "", options: .regularExpression).components(separatedBy: "\n\n").compactMap { paragraph -> String? in
             let kept = sentences(paragraph).filter { sentence in
                 ![talk, "(?i)" + figure, summing].contains { sentence.range(of: $0, options: .regularExpression) != nil }
             }.map(withoutSite)

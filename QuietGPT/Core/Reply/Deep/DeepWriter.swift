@@ -31,6 +31,7 @@ nonisolated struct DeepWriter: Sendable {
     static let briefSourceCount = 3
     static let briefStories = 4
     static let briefMinimum = 20
+    static let explainMinimum = 40
     static let chartChecks = 15
     static let requestedChartChecks = 120
     static let recentSeconds = 45.0 * 86_400
@@ -260,15 +261,15 @@ nonisolated struct DeepWriter: Sendable {
         for attempt in 0..<2 {
             let words = attempt == 0 ? prompt : prompt + "\n\nWrite only in \(DeepLanguage.name(request.language))." + (request.quick ? " Start with the sentence in bold." : "")
             let raw = try await steady(DeepPass(system: system, prompt: words, maxTokens: request.quick ? DeepPrompt.factTokens : explains(request) ? DeepPrompt.explainTokens : DeepPrompt.briefTokens)) { text in
-                let (prose, points) = DeepText.outline(LFMPrompt.clean(text, thinking: false, final: false), limit: limit)
+                let (prose, points) = DeepText.outline(LFMPrompt.clean(text, thinking: false, final: false), limit: limit, keepsLead: request.quick)
                 let shown = DeepText.joined(prose: prose, points: points)
                 if !shown.isEmpty { yield(shown) }
             }
             let clean = LFMPrompt.clean(raw, thinking: false, final: true)
-            var (prose, points) = DeepText.outline(clean, limit: limit)
+            var (prose, points) = DeepText.outline(clean, limit: limit, keepsLead: request.quick)
             if points.count > 1, let last = points.last?.last, !".!?…)”\"".contains(last), points.dropLast().allSatisfy({ $0.hasSuffix(".") }) { points.removeLast() }
             let plain = DeepText.joined(prose: prose, points: points)
-            prose = polished(prose, material: material, request: request, minimum: 5)
+            prose = polished(prose, material: material, request: request, minimum: request.quick ? 1 : 5)
             if points.isEmpty, let last = prose.popLast() { prose.append(DeepText.ended(last)) }
             points = polished(points, material: material, request: request, minimum: 2)
             var said: [Set<String>] = []
@@ -277,10 +278,10 @@ nonisolated struct DeepWriter: Sendable {
                 let text = DeepText.withoutRepeats(part, earlier: &said)
                 return text.isEmpty ? nil : text
             } }
-            let text = DeepText.withLocalNumbers(DeepText.joined(prose: fresh(prose).map(DeepText.evenBold).filter { DeepText.words($0) > 1 }.map(DeepText.tightBold), points: fresh(points).map(DeepText.evenBold)), language: request.language)
+            let text = DeepText.withLocalNumbers(DeepText.joined(prose: fresh(prose).map(DeepText.evenBold).filter { $0.contains(where: { $0.isLetter || $0.isNumber }) }.map(DeepText.tightBold), points: fresh(points).map(DeepText.evenBold)), language: request.language)
             guard !TextLanguage.differs(plain, from: request.language) else { continue }
             if DeepText.words(text) > DeepText.words(best) { best = text }
-            if request.quick ? !prose.isEmpty : DeepText.words(best) >= Self.briefMinimum { break }
+            if request.quick ? !prose.isEmpty : DeepText.words(best) >= (explains(request) && !material.isEmpty ? Self.explainMinimum : Self.briefMinimum) { break }
         }
         return best.isEmpty ? nil : best
     }

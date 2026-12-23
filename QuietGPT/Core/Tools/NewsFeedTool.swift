@@ -185,12 +185,16 @@ nonisolated struct NewsFeedTool: AssistantTool {
         let short = query.split { !$0.isLetter }.map(String.init).filter { $0.count == 2 && $0 == $0.uppercased() }.map(ToolRouter.normalized)
         let words = ToolRouter.normalized(WikipediaSearchTool.keywords(in: query, limit: 24)).split(separator: " ").map(String.init)
         let long = words.filter { $0.count > 2 && !asksNews($0) && !general.contains($0) && numberWords[$0] == nil && !$0.allSatisfy(\.isNumber) }
-        return Array((short + long).prefix(6))
+        return Array((short + long).map { $0 == "barca" ? "fcbarcelona" : $0 }.prefix(6))
+    }
+
+    static func withClub(_ text: String) -> String {
+        text.replacingOccurrences(of: #"(?i)barça|\bf\.?c\.? barcelona\b"#, with: "fcbarcelona", options: .regularExpression)
     }
 
     static func matches(_ headline: Headline, topics: [String]) -> Bool {
         guard !topics.isEmpty else { return false }
-        let words = ToolRouter.normalized(headline.title + " " + headline.detail).split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
+        let words = ToolRouter.normalized(withClub(headline.title + " " + headline.detail)).split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
         if topics.contains(where: { $0.hasPrefix("artificia") }), words.contains(where: { ["ia", "ai", "openai", "chatgpt"].contains($0) }) { return true }
         return topics.allSatisfy { topic in words.contains { topic.count < 3 ? $0 == topic : $0.hasPrefix(topic.prefix(6)) } }
     }

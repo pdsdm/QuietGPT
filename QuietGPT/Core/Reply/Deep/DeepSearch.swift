@@ -283,8 +283,8 @@ nonisolated struct DeepNews: Sendable {
 
     private func search(_ topics: [String], window: NewsWindow, language: String, picker: NewsPicker, wider: Bool) async -> [NewsPicker.Candidate] {
         let dates = window.phrase(language: language, calendar: calendar)
-        let subject = topics.isEmpty ? Self.general[language] ?? Self.general["en"] ?? "" : "\(topics.joined(separator: " ")) \(NewsSearch.words[language] ?? "news")"
-        let query = wider && !topics.isEmpty ? "\(DeepLanguage.name(language)) news article about one event, \(topics.joined(separator: " ")), \(dates)" : "\(subject) \(dates)"
+        let subject = topics.isEmpty ? Self.general[language] ?? Self.general["en"] ?? "" : "\(NewsSearch.named(topics)) \(NewsSearch.words[language] ?? "news")"
+        let query = wider && !topics.isEmpty ? "\(DeepLanguage.name(language)) news article about one event, \(NewsSearch.named(topics)), \(dates)" : "\(subject) \(dates)"
         let style = Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day()
         let objective = "Rank first individual news articles about one event, in \(DeepLanguage.name(language)) if possible, published from \(window.interval.start.formatted(style)) to \(window.interval.end.addingTimeInterval(-1).formatted(style)). Exclude home pages, section and tag pages, daily digests, newsletters, live TV, event listings and lists of headlines."
         let text = await web.search(query, objective: objective, count: Self.resultsPerSearch)

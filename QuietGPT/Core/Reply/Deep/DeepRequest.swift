@@ -60,7 +60,7 @@ nonisolated enum DeepIntent {
 
     static func isStable(_ question: String) -> Bool {
         let text = plain(question)
-        if Encyclopedia.named(in: question, language: DeepLanguage.code(of: question, history: [])) != nil { return true }
+        if !has(advice, text), Encyclopedia.named(in: question, language: DeepLanguage.code(of: question, history: [])) != nil { return true }
         return !has(changing, text) && !has(advice, text) && !SearchIntent.changesOften(question) && !asksStatus(question) && !SearchIntent.asksFigure(question) && WorldBank.plan(for: question) == nil
     }
 

@@ -231,7 +231,7 @@ nonisolated enum DeepText {
     }
 
     static func withoutTalk(_ text: String) -> String {
-        text.components(separatedBy: "\n\n").compactMap { paragraph -> String? in
+        text.replacingOccurrences(of: #"(?i)\s*\([^()]{0,30}\bmaterial(es|s)?\b[^()]{0,12}\)"#, with: "", options: .regularExpression).components(separatedBy: "\n\n").compactMap { paragraph -> String? in
             let kept = sentences(paragraph).filter { sentence in
                 ![talk, "(?i)" + figure, summing].contains { sentence.range(of: $0, options: .regularExpression) != nil }
             }.map(withoutSite)

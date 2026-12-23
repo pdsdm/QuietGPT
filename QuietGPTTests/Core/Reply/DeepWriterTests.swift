@@ -236,6 +236,7 @@ struct DeepWriterTests {
         #expect(text == "The river flooded several villages during autumn storms.\n\nThen engineers built stronger wooden bridges upstream.")
         #expect(DeepText.withoutOrphans("They melt fast. Snow fell on hills.", original: "Flakes are 99 % air. They melt fast. Snow fell on hills.") == "Snow fell on hills.")
         #expect(DeepText.withoutOrphans("Snow fell. It melted.", original: "Snow fell. It melted.") == "Snow fell. It melted.")
+        #expect(DeepText.withoutTalk("El alquiler es de 23,5 €/m² (cuarto material) en Madrid.") == "El alquiler es de 23,5 €/m² en Madrid.")
         #expect(DeepText.withoutTalk("The material does not say it. Snow fell.") == "Snow fell.")
     }
 }

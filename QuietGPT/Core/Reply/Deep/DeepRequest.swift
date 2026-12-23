@@ -14,6 +14,7 @@ nonisolated struct DeepRequest: Equatable, Sendable {
     var covered: [String] = []
     var stories: [DeepStory] = []
     var told = ""
+    var chart = false
 }
 
 nonisolated enum DeepIntent {
@@ -47,6 +48,7 @@ nonisolated enum DeepIntent {
         let text = plain(trimmed)
         guard !trimmed.isEmpty, trimmed.count <= 400, !has(short, text), !ToolRouter.needsTools(trimmed) else { return nil }
         let language = DeepLanguage.code(of: trimmed, history: history)
+        if let request = chartRequest(trimmed, text: text, history: history, language: language, searches: autoSearch || forceSearch) { return request }
         if let follow = followUp(trimmed, text: text, history: history) {
             let answer = follow.more ? history.last { $0.role == .assistant }?.text ?? "" : ""
             return DeepRequest(kind: follow.news ? .news : .topic, question: follow.question, language: language, searches: forceSearch || (autoSearch && mayLeave(follow.question)), extended: has(report, text), covered: follow.covered, stories: follow.news ? stories(in: answer) : [], told: answer)
@@ -59,12 +61,36 @@ nonisolated enum DeepIntent {
             return DeepRequest(kind: .news, question: trimmed, language: language, searches: autoSearch || forceSearch, extended: has(report, text))
         }
         let asksReport = has(reportRequest, text)
-        guard asksReport || (!has(other, text) && !has(secondPerson, text) && !has(quickFact, text) && has(explains, text)) else { return nil }
-        guard asksReport || text.split(separator: " ").count >= 3 else { return nil }
+        let isFigure = WorldBank.plan(for: trimmed) != nil
+        guard asksReport || (!has(other, text) && !has(secondPerson, text) && !has(quickFact, text) && (isFigure || has(explains, text))) else { return nil }
+        guard asksReport || isFigure || text.split(separator: " ").count >= 3 else { return nil }
         return DeepRequest(kind: .topic, question: subject(of: trimmed), language: language, searches: forceSearch || (autoSearch && mayLeave(trimmed)), extended: has(report, text))
     }
 
     private static let status = compile(#"\b(ha pasado|esta pasando|paso con|que tal|como (esta|estan|va|van|sigue|siguen|anda)|ultim[oa]s?|ahora|actual|actualmente|actualidad|reciente|recientes|novedades|hoy|esta semana|este mes|latest|recent|recently|currently|right now|now|today|this (week|month)|happened (to|with)|happening|going on|ha passat|com (esta|va)|darrer\w*|avui|ara|en ce moment|actuellement|aktuell\w*)\b"#)
+
+    private static let chartWords = #"(grafic[oa]s?|grafics?|charts?|graphs?|graphiques?|diagramas?|diagrames?|diagramm\w*)"#
+    private static let chartWord = compile(#"\b"# + chartWords + #"\b"#)
+    private static let chartFiller: Set<String> = ["haz", "hazme", "hazlo", "make", "create", "crea", "creame", "draw", "dibuja", "dibujame", "show", "muestra", "muestrame", "ensename", "pon", "ponme", "pinta", "fes", "mostra", "genera", "generame", "for", "para", "linea", "lineas", "barras", "line", "bar", "datos", "data", "an", "unos", "unas", "les", "els", "ver", "see"]
+
+    private static func chartRequest(_ prompt: String, text: String, history: [ChatTurn], language: String, searches: Bool) -> DeepRequest? {
+        guard searches, has(chartWord, text), !has(other, text), !has(report, text), !has(explains, text) || WorldBank.plan(for: prompt) != nil else { return nil }
+        let values = text.split(separator: " ").compactMap { Int($0) }.filter { !(1900...2100).contains($0) }
+        guard values.isEmpty else { return nil }
+        let words = text.split(separator: " ").map(String.init).filter { word in
+            !moreFiller.contains(word) && !chartFiller.contains(word) && word.range(of: "^" + chartWords + "$", options: .regularExpression) == nil
+        }
+        let question = words.isEmpty ? origin(of: history) : withoutChartWords(prompt)
+        guard let question, mayLeave(question) else { return nil }
+        return DeepRequest(kind: .topic, question: question, language: language, searches: true, chart: true)
+    }
+
+    static func withoutChartWords(_ prompt: String) -> String {
+        let pattern = #"(?i)^.{0,40}?\b(?:gr[aàá]fic(?:[oa]s?|s)?|charts?|graphs?|graphiques?|diagram\w*)\b(?:\s+(?:de (?:barras|l[ií]neas?)))?(?:\s+(?:de la|de los|de las|del|de|d['’]|con|sobre|of|for|about|on|with|showing|the|la|el))*\s+"#
+        guard let range = prompt.range(of: pattern, options: .regularExpression) else { return prompt }
+        let rest = prompt[range.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+        return rest.count >= 3 ? rest : prompt
+    }
 
     static func asksStatus(_ question: String) -> Bool {
         has(status, plain(question))
@@ -193,6 +219,16 @@ nonisolated enum DeepLanguage {
         case "fr": "La recherche gratuite a atteint sa limite du jour. Cette réponse utilise moins de sources et peut manquer de données récentes."
         case "de": "Die kostenlose Suche hat ihr Tageslimit erreicht. Diese Antwort nutzt weniger Quellen und enthält vielleicht keine aktuellen Daten."
         default: "The free search has reached its limit for today. This answer uses fewer sources and may not have recent data."
+        }
+    }
+
+    static func noChart(_ code: String) -> String {
+        switch code {
+        case "es": "No he encontrado datos fiables para dibujar este gráfico."
+        case "ca": "No he trobat dades fiables per dibuixar aquest gràfic."
+        case "fr": "Je n'ai pas trouvé de données fiables pour tracer ce graphique."
+        case "de": "Ich habe keine verlässlichen Daten für dieses Diagramm gefunden."
+        default: "I found no reliable data to draw this chart."
         }
     }
 

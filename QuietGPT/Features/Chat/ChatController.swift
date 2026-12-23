@@ -214,6 +214,7 @@ final class ChatController {
                     }
                 }
                 try Task.checkCancellation()
+                var held: String?
                 let stream = engine.reply(to: question, in: conversation.id, history: history, options: requestOptions)
                 for try await text in stream {
                     guard let self, self.reply?.token == token else { return }
@@ -224,10 +225,13 @@ final class ChatController {
                         return
                     }
                     self.liveMetrics?.received(text)
+                    held = maySearch && text.count < SearchIntent.settledCharacters ? text : nil
+                    if held != nil { continue }
                     if self.phase == .thinking { self.phase = .streaming }
                     self.readiness = .ready
                     self.streamingText = text
                 }
+                if let held, let self, self.reply?.token == token { self.streamingText = held }
                 self?.finishReply(token, in: conversation, completed: !Task.isCancelled)
             } catch is CancellationError {
                 self?.finishReply(token, in: conversation)

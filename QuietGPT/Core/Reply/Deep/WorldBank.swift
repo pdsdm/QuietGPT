@@ -31,7 +31,15 @@ nonisolated struct WorldBankIndicator: Equatable, Sendable {
         "% of GDP", "% del PIB", "% del PIB", "% du PIB", "% des BIP",
     ]
 
+    static let salary = "nama_10_fte"
+    static let housing = "prc_hpi_a"
+    private static let eurostatFilters = [salary: ["unit": "EUR"], housing: ["unit": "I15_A_AVG", "purchase": "TOTAL"]]
+    var filters: [String: String]? { Self.eurostatFilters[code] }
+    var isEurostat: Bool { filters != nil }
+
     static let all: [Self] = [
+        make(salary, #"(?:average|mean) (?:annual |yearly |monthly |gross |net )*(?:salar(?:y|ies)|wages?|earnings|pay)|(?:salarios?|sueldos?)(?: (?:anual(?:es)?|mensual(?:es)?|brutos?))* (?:medios?|promedios?)(?: (?:anual(?:es)?|mensual(?:es)?|brutos?))*|(?:salarios|sueldos|salaries|wages|salaris)(?! (?:min|max|mes|more))|(?:salari|sou) mitja|salaires? moyens?|durchschnitts(?:lohn|gehalt)"#, ["Average yearly salary, full time", "Salario medio anual a jornada completa", "Salari mitjà anual a jornada completa", "Salaire annuel moyen à temps plein", "Durchschnittliches Jahresgehalt, Vollzeit"], ["€"], kind: .total, decimals: 0),
+        make(housing, #"(?:house|housing|home|property|real estate) prices?|prices? of (?:houses|housing|homes)|precios? (?:medios? )?(?:de|del) (?:la |las |los )?(?:viviendas?|casas?|pisos?|inmuebles)|preus? (?:de|d) (?:l |la |els |les )?(?:habitatges?|cases|pisos)|prix (?:de l )?immobilier|immobilienpreise|hauspreise"#, ["House price index (2015 = 100)", "Índice de precios de la vivienda (2015 = 100)", "Índex de preus de l'habitatge (2015 = 100)", "Indice des prix des logements (2015 = 100)", "Hauspreisindex (2015 = 100)"], ["index", "índice", "índex", "indice", "Index"], decimals: 1),
         make("MS.MIL.XPND.GD.ZS", #"(military|defen[cs]e|army) (spending|expenditures?|budget)|spending on defen[cs]e|(gastos?|presupuestos?|inversion|despesa|pressupost) (militar(es)?|(de|en) defen[sc]a)|depenses militaires|militarausgaben|verteidigungsausgaben"#, ["Military spending", "Gasto militar", "Despesa militar", "Dépenses militaires", "Militärausgaben"], gdpShare),
         make("SE.XPD.TOTL.GD.ZS", #"(education (spending|expenditure|budget)|spending on education|(gasto|despesa|inversion|inversio) (publico |publica )?(en|de) (educacion|educacio)|bildungsausgaben|depenses d education)"#, ["Public spending on education", "Gasto público en educación", "Despesa pública en educació", "Dépenses publiques d'éducation", "Bildungsausgaben"], gdpShare),
         make("SH.XPD.CHEX.GD.ZS", #"((health|healthcare|health care) (spending|expenditure)|spending on health(care)?|(gasto|despesa) (sanitario|sanitaria|en sanidad|en salud|en sanitat|en salut)|gesundheitsausgaben|depenses de sante)"#, ["Health spending", "Gasto sanitario", "Despesa sanitària", "Dépenses de santé", "Gesundheitsausgaben"], gdpShare),
@@ -313,6 +321,64 @@ nonisolated enum WorldBank {
         return request
     }
 
+    struct Page: Equatable, Sendable {
+        let url: URL
+        let title: String
+    }
+
+    static func page(for chart: String, question: String, language: String) -> Page? {
+        guard let match = chart.firstMatch(of: /\(([A-Za-z0-9_.]{4,24})\)\./), let indicator = WorldBankIndicator.find(String(match.1)) else { return nil }
+        if indicator.isEurostat {
+            return URL(string: "https://ec.europa.eu/eurostat/databrowser/view/\(indicator.code)/default/table").map { Page(url: $0, title: "Eurostat: \(indicator.title(language))") }
+        }
+        let places = places(in: question).map(\.code).joined(separator: "-")
+        return URL(string: "https://data.worldbank.org/indicator/\(indicator.code)" + (places.isEmpty ? "" : "?locations=\(places)")).map { Page(url: $0, title: "\(publisher(indicator, language: language)): \(indicator.title(language))") }
+    }
+
+    private static func publisher(_ indicator: WorldBankIndicator, language: String) -> String {
+        indicator.isEurostat ? "Eurostat" : ["es": "Banco Mundial", "ca": "Banc Mundial", "fr": "Banque mondiale", "de": "Weltbank"][language] ?? "World Bank"
+    }
+
+    private static let eurostatCodes = ["GR": "EL", "EU": "EU27_2020", "XC": "EA20"]
+
+    static func eurostatRequest(_ indicator: WorldBankIndicator, plan: Plan) -> URLRequest? {
+        var parts = URLComponents()
+        parts.scheme = "https"
+        parts.host = "ec.europa.eu"
+        parts.path = "/eurostat/api/dissemination/statistics/1.0/data/\(indicator.code)"
+        parts.queryItems = [URLQueryItem(name: "format", value: "JSON"), URLQueryItem(name: "sinceTimePeriod", value: String(plan.from)), URLQueryItem(name: "untilTimePeriod", value: String(plan.to))]
+            + (indicator.filters ?? [:]).sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
+            + plan.places.map { URLQueryItem(name: "geo", value: eurostatCodes[$0.code] ?? $0.code) }
+        guard let url = parts.url else { return nil }
+        var request = URLRequest(url: url, timeoutInterval: 12)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        return request
+    }
+
+    static func parseEurostat(_ data: Data) -> [String: [Int: Double]]? {
+        struct Reply: Decodable {
+            struct Dimension: Decodable {
+                struct Category: Decodable { let index: [String: Int] }
+                let category: Category
+            }
+            let value: [String: Double]
+            let id: [String]
+            let size: [Int]
+            let dimension: [String: Dimension]
+        }
+        guard let reply = try? JSONDecoder().decode(Reply.self, from: data), reply.id.suffix(2) == ["geo", "time"], reply.size.count == reply.id.count,
+              reply.size.dropLast(2).allSatisfy({ $0 == 1 }), let width = reply.size.last,
+              let places = reply.dimension["geo"]?.category.index, let years = reply.dimension["time"]?.category.index else { return nil }
+        var values: [String: [Int: Double]] = [:]
+        for (place, row) in places {
+            let code = eurostatCodes.first { $0.value == place }?.key ?? place
+            for (year, column) in years {
+                if let year = Int(year), let value = reply.value[String(row * width + column)], value.isFinite { values[code, default: [:]][year] = value }
+            }
+        }
+        return values
+    }
+
     static func charts(for question: String, language: String, now: Date = .now, fetch: @escaping Fetch) async -> [String] {
         guard let plan = plan(for: question, now: now) else { return [] }
         return await withTaskGroup(of: (Int, String?).self) { group in
@@ -329,11 +395,11 @@ nonisolated enum WorldBank {
     }
 
     private static func load(_ indicator: WorldBankIndicator, plan: Plan, fetch: Fetch) async -> [String: [Int: Double]]? {
-        guard let request = request(indicator, plan: plan) else { return nil }
+        guard let request = indicator.isEurostat ? eurostatRequest(indicator, plan: plan) : request(indicator, plan: plan) else { return nil }
         for _ in 0..<2 {
             guard !Task.isCancelled else { return nil }
             guard let (data, response) = try? await fetch(request), (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 2_000_000 else { continue }
-            return parse(data, indicator: indicator.code)
+            return indicator.isEurostat ? parseEurostat(data) : parse(data, indicator: indicator.code)
         }
         return nil
     }
@@ -384,11 +450,11 @@ nonisolated enum WorldBank {
 
     private static func note(_ indicator: WorldBankIndicator, year: Int, language: String) -> String {
         switch language {
-        case "es": "Fuente: Banco Mundial (\(indicator.code)). Último dato: \(year)."
-        case "ca": "Font: Banc Mundial (\(indicator.code)). Última dada: \(year)."
-        case "fr": "Source : Banque mondiale (\(indicator.code)). Dernière donnée : \(year)."
-        case "de": "Quelle: Weltbank (\(indicator.code)). Letzter Wert: \(year)."
-        default: "Source: World Bank (\(indicator.code)). Latest data: \(year)."
+        case "es": "Fuente: \(publisher(indicator, language: language)) (\(indicator.code)). Último dato: \(year)."
+        case "ca": "Font: \(publisher(indicator, language: language)) (\(indicator.code)). Última dada: \(year)."
+        case "fr": "Source : \(publisher(indicator, language: language)) (\(indicator.code)). Dernière donnée : \(year)."
+        case "de": "Quelle: \(publisher(indicator, language: language)) (\(indicator.code)). Letzter Wert: \(year)."
+        default: "Source: \(publisher(indicator, language: language)) (\(indicator.code)). Latest data: \(year)."
         }
     }
 }

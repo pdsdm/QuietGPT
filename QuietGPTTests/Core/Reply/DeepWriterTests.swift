@@ -37,6 +37,28 @@ struct DeepIntentTests {
         #expect(DeepIntent.request(prompt, history: [], autoSearch: true)?.extended == false)
     }
 
+    @Test(arguments: [
+        ("Dame el grafico de salario medio españa", "salario medio españa"), ("Dame gráficos de salario medio en España", "salario medio en España"),
+        ("Show me a chart of unemployment in Spain", "unemployment in Spain"), ("Hazme una gráfica de la inflación en Francia", "inflación en Francia"),
+    ])
+    func chartsStartWithASearch(prompt: String, question: String) {
+        let request = DeepIntent.request(prompt, history: [], autoSearch: true)
+        #expect(request?.chart == true)
+        #expect(request?.question == question)
+        #expect(request?.searches == true)
+    }
+
+    @Test func ownNumbersAreNotSearched() {
+        #expect(DeepIntent.request("Haz un gráfico con ventas de enero 10, febrero 20 y marzo 35", history: [], autoSearch: true) == nil)
+        #expect(DeepIntent.request("Write python code for a chart of unemployment", history: [], autoSearch: true) == nil)
+    }
+
+    @Test func aChartOfTheEarlierQuestion() {
+        let request = DeepIntent.request("hazme un gráfico", history: turns("salario medio en España", "Es de 35.125 €."), autoSearch: true)
+        #expect(request?.question == "salario medio en España")
+        #expect(request?.chart == true)
+    }
+
     @Test func moreInfoCarriesTheEarlierAnswer() {
         let history = turns("Explain how black holes form", "A star collapses.")
         let request = DeepIntent.request("tell me more", history: history, autoSearch: true)
@@ -103,6 +125,13 @@ struct DeepWriterTests {
         #expect(!text.contains("## Mil"))
         #expect(text.contains("```chart"))
         #expect(text.contains("https://example.com/rome"))
+    }
+
+    @Test func aRequestedChartComesFirst() async throws {
+        let writer = writer { _, _ in Self.bodies[0] }
+        let text = try await writer.answer(DeepRequest(kind: .topic, question: "Rome", language: "en", searches: true, chart: true)) { _ in }
+        #expect(text.hasPrefix("```chart"))
+        #expect(text.components(separatedBy: "```chart").count == 2)
     }
 
     @Test func generalNewsAreAListWithoutWriting() async throws {

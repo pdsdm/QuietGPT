@@ -32,6 +32,7 @@ nonisolated struct DeepWriter: Sendable {
     static let briefStories = 4
     static let briefMinimum = 20
     static let chartChecks = 15
+    static let requestedChartChecks = 60
     static let recentSeconds = 45.0 * 86_400
 
     func answer(_ request: DeepRequest, yield: @escaping @Sendable (String) -> Void) async throws -> String {
@@ -57,14 +58,20 @@ nonisolated struct DeepWriter: Sendable {
         try Task.checkCancellation()
         if request.searches, !isNews { report(sources, about: nil) }
 
+        let page = OSAllocatedUnfairLock<WorldBank.Page?>(initialState: nil)
         let drawn = OSAllocatedUnfairLock<[String]?>(initialState: request.searches && !isNews ? nil : [])
         let charts = Task {
             guard request.searches, !isNews else { return }
-            let blocks = await research.charts(request.question, request.language, sources)
-            drawn.withLock { $0 = blocks }
+            var blocks = await research.charts(request.question, request.language, sources)
+            if blocks.isEmpty, request.chart, !Task.isCancelled {
+                blocks = await research.charts(request.question, request.language, await research.read(sources.map(\.url)))
+            }
+            page.withLock { $0 = blocks.first.flatMap { WorldBank.page(for: $0, question: request.question, language: request.language) } }
+            drawn.withLock { [blocks] in $0 = blocks }
         }
         defer { charts.cancel() }
-        for _ in 0..<Self.chartChecks where drawn.withLock({ $0 == nil }) { try await Task.sleep(for: .milliseconds(100)) }
+        let checks = request.chart ? Self.requestedChartChecks : Self.chartChecks
+        for _ in 0..<checks where drawn.withLock({ $0 == nil }) { try await Task.sleep(for: .milliseconds(100)) }
 
         var found = DeepText.passages(for: request.question, question: request.question, in: sources, used: [], limit: DeepPrompt.briefPassageLimit)
         if isNews { found = (ToolHTTP.untrustedText(sources.map(dated).joined(separator: "\n\n"), limit: 3600), [], sources.map(\.url)) }
@@ -73,14 +80,22 @@ nonisolated struct DeepWriter: Sendable {
         let prompt = isNews
             ? DeepPrompt.briefNews(request.question, material: material, told: request.told, language: request.language)
             : DeepPrompt.brief(request.question, material: material, told: request.told, language: request.language)
-        guard let text = try await writeBrief(prompt, material: material, request: request, yield: yield) else { throw TextEngineError.failed }
-
         var draft = Draft()
-        draft.parts.append(text)
-        draft.cite(found.urls)
+        let picture = request.chart ? drawn.withLock { $0?.first } : nil
+        if request.chart {
+            draft.parts.append(picture ?? DeepLanguage.noChart(request.language))
+            yield(draft.text)
+        }
+        let head = draft.text
+        let written = try await writeBrief(prompt, material: material, request: request) { yield(head.isEmpty ? $0 : head + "\n\n" + $0) }
+        guard written != nil || picture != nil else { throw TextEngineError.failed }
+        if let written { draft.parts.append(written) }
         for _ in 0..<Self.chartChecks where drawn.withLock({ $0 == nil }) { try await Task.sleep(for: .milliseconds(100)) }
-        if let picture = drawn.withLock({ $0?.first }) {
-            draft.parts.append(picture)
+        let shown = drawn.withLock { $0?.first }
+        if let page = page.withLock({ $0 }), shown != nil, !request.chart || picture != nil { draft.cite([page.url]) }
+        draft.cite(found.urls)
+        if let shown, !request.chart || picture != nil {
+            if !request.chart { draft.parts.append(shown) }
             onStep(ToolActivity(tool: "chart", summary: String(localized: "Added \(1) charts"), ok: true))
         }
         if sources.isEmpty {
@@ -88,13 +103,17 @@ nonisolated struct DeepWriter: Sendable {
         } else if request.searches, research.isLimited() {
             draft.parts.append("*\(DeepLanguage.limited(request.language))*")
         }
-        return finished(draft, titles: Dictionary(sources.map { ($0.url, $0.title) }, uniquingKeysWith: { first, _ in first }), language: request.language)
+        var titles = Dictionary(sources.map { ($0.url, $0.title) }, uniquingKeysWith: { first, _ in first })
+        if let page = page.withLock({ $0 }) { titles[page.url] = page.title }
+        return finished(draft, titles: titles, language: request.language)
     }
 
     private func briefSources(_ request: DeepRequest) async -> [DeepSource] {
         guard request.searches else { return [] }
         let isStatus = DeepIntent.asksStatus(request.question)
         var query = String(request.question.prefix(300)) + (request.told.isEmpty ? "" : ": details and background")
+        let isFigure = request.chart || WorldBank.plan(for: request.question, now: now) != nil
+        if isFigure, !isStatus { query += " \(calendar.component(.year, from: now))" }
         if isStatus {
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: request.language)
@@ -108,7 +127,7 @@ nonisolated struct DeepWriter: Sendable {
             let wanted = DeepText.stems(request.question)
             sources.removeAll { DeepText.stems($0.title).isDisjoint(with: wanted) }
         }
-        if isStatus {
+        if isStatus, !isFigure {
             let recent = sources.filter { source in source.date.map { now.timeIntervalSince($0) < Self.recentSeconds } ?? false }
             if !recent.isEmpty { sources = recent.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) } }
         }

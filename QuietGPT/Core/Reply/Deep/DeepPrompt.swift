@@ -32,7 +32,7 @@ nonisolated enum DeepPrompt {
         Question: \(question)\(known(told))
 
         Answer in \(DeepLanguage.name(language)) in this form.
-        First, two short paragraphs of two or three sentences. The first paragraph answers the question directly. The second paragraph gives the main reason or the context.
+        First, two short paragraphs of two or three sentences. The first paragraph answers the question directly. The second paragraph gives the main reason or the context. Give the newest figure first and say its year.
         Then, three bullets that start with "- ". Each bullet has a bold label of one to three words, a colon and one short sentence with a different fact, figure or date.
         Write nothing after the bullets.\(material.isEmpty ? "" : " Write only what the material says.")
         """

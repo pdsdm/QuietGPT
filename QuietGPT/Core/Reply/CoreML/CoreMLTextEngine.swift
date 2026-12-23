@@ -422,7 +422,7 @@ final class CoreMLTextEngine: TextEngine {
                 let answer = final ?? String(localized: "I could not finish this in a few steps. Try a simpler request.")
                 let guarded = ToolGuard.checked(answer, acted: acted)
                 let checked = found && final != nil ? SourceCheck(sources: searched ?? "", question: prompt, now: context.now, calendar: context.calendar).checked(ChatChart.withoutBrokenBlocks(guarded)) : guarded
-                continuation.yield(Self.answerWithSources(direct == nil ? checked : Self.adding(chart, to: checked), sources: sources))
+                continuation.yield(Self.answerWithSources(direct == nil ? checked : Self.adding(chart, to: checked), sources: sources, results: searched ?? ""))
                 continuation.finish()
             }
             continuation.onTermination = { _ in
@@ -488,10 +488,11 @@ final class CoreMLTextEngine: TextEngine {
         url.absoluteString.replacingOccurrences(of: "(", with: "%28").replacingOccurrences(of: ")", with: "%29")
     }
 
-    static func answerWithSources(_ answer: String, sources: [URL]) -> String {
+    static func answerWithSources(_ answer: String, sources: [URL], results: String = "") -> String {
+        let titles = Dictionary(DeepText.sources(in: results).map { ($0.url, $0.title) }, uniquingKeysWith: { first, _ in first })
         let links = sources.compactMap { url -> String? in
             let destination = linkDestination(url)
-            return answer.contains("](\(destination))") ? nil : "- [\(url.host() ?? destination)](\(destination))"
+            return answer.contains("](\(destination))") ? nil : titles[url].map { "- [\(NewsFeedTool.plain(NewsFeedTool.shortened($0, limit: 80)))](\(destination)) · \(url.host() ?? "")" } ?? "- [\(url.host() ?? destination)](\(destination))"
         }
         guard !links.isEmpty else { return answer }
         return [answer, "### \(String(localized: "Sources"))", links.joined(separator: "\n")]

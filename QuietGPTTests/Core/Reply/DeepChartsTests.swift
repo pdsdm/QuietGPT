@@ -153,4 +153,18 @@ struct DeepChartsTests {
         #expect(DeepCharts.block(type: "line", title: "Long", unit: nil, labels: labels, series: [("Long", labels.map { Double($0) ?? 0 })], note: nil) != nil)
         #expect(DeepCharts.block(type: "bar", title: "Long", unit: nil, labels: labels, series: [("Long", labels.map { Double($0) ?? 0 })], note: nil) == nil)
     }
+
+    @Test func salariesComeFromEurostat() async throws {
+        let data = Data(#"{"value":{"0":27062,"1":29383,"2":32298,"3":33508,"4":35125},"id":["freq","unit","geo","time"],"size":[1,1,1,5],"dimension":{"freq":{"category":{"index":{"A":0}}},"unit":{"category":{"index":{"EUR":0}}},"geo":{"category":{"index":{"ES":0}}},"time":{"category":{"index":{"2017":0,"2021":1,"2023":2,"2024":3,"2025":4}}}}}"#.utf8)
+        let charts = await WorldBank.charts(for: "salario medio españa", language: "es", now: Date(timeIntervalSince1970: 1_798_000_000)) { request in
+            #expect(request.url?.host() == "ec.europa.eu")
+            #expect(request.url?.query()?.contains("geo=ES") == true)
+            return (data, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        let chart = try #require(charts.first)
+        #expect(chart.contains("35125"))
+        #expect(chart.contains("Eurostat (nama_10_fte). Último dato: 2025."))
+        #expect(WorldBank.page(for: chart, question: "salario medio españa", language: "es")?.url.absoluteString == "https://ec.europa.eu/eurostat/databrowser/view/nama_10_fte/default/table")
+        #expect(WorldBank.plan(for: "salario mínimo en España") == nil)
+    }
 }

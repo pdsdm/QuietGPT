@@ -67,7 +67,7 @@ nonisolated struct WorldBankIndicator: Equatable, Sendable {
         make("SM.POP.NETM", #"net migration|(migracion|migracio) neta|saldo migratorio|saldo migratori|solde migratoire|nettomigration"#, ["Net migration", "Migración neta", "Migració neta", "Solde migratoire", "Nettomigration"], ["people", "personas", "persones", "personnes", "Personen"], kind: .total, decimals: 0),
         make("AG.LND.FRST.ZS", #"forest (area|cover)|deforestation|(superficie|area) (forestal|de bosques?)|deforestacion|desforestacion|desforestacio|surface forestiere|waldflache"#, ["Forest area", "Superficie forestal", "Superfície forestal", "Surface forestière", "Waldfläche"], ["% of land", "% del territorio", "% del territori", "% du territoire", "% der Landfläche"]),
         make("NY.GDP.MKTP.CD", #"gdp|pib|bip|gross domestic product|producto (interior|interno) bruto|producte interior brut|produit interieur brut|bruttoinlandsprodukt|(economy of|economia de|economia d|economie de|economie du) (the |la |el |l )?(?=zzcountry)|(?<=zzcountry s )economy"#, ["GDP", "PIB", "PIB", "PIB", "BIP"], ["US$"], kind: .total, decimals: 0),
-        make("SP.POP.TOTL", #"populations?|poblacion(es)?|poblacions?|bevolkerung|inhabitants|habitantes|habitants|einwohner"#, ["Population", "Población", "Població", "Population", "Bevölkerung"], ["people", "habitantes", "habitants", "habitants", "Einwohner"], kind: .total, decimals: 0),
+        make("SP.POP.TOTL", #"(how many|cuantas|cuanta|quanta|quantes) (people|personas|gente|gent|persones) (live|lives|viven|vive|viu|viuen|hay|hi ha|habitan|habita|are there)|populations?|poblacion(es)?|poblacions?|bevolkerung|inhabitants|habitantes|habitants|einwohner"#, ["Population", "Población", "Població", "Population", "Bevölkerung"], ["people", "habitantes", "habitants", "habitants", "Einwohner"], kind: .total, decimals: 0),
     ]
 
     static func find(_ code: String) -> Self? { all.first { $0.code == code } }
@@ -148,7 +148,7 @@ nonisolated enum WorldBank {
     private static let blocked = #"\b(wolf|wolves|lobos?|llops?|dogs?|perros?|gossos?|cats?|gatos?|bears?|osos?|birds?|aves|pajaros?|fish|peces|animals?|animales|bees?|abejas?|lynx|linces?|species|especies|bacteria|cells?|women|woman|men|male|female|mujeres|mujer|hombres|dones|homes|immigrants?|inmigrantes?|immigrants|foreigners|extranjeros|estrangers|muslims?|musulman\w*|catholics?|jewish|judi[oa]s?|gypsies|gitan\w*|disabled|discapacitad\w*|graduates|universitarios|benefits?|allowance|insurance|subsidio|prestacion|prestaciones|ayudas?|subsidi|prestacio|cobrar|solicitar|apply|claim|cardiaco|cardiac|respiratorio|energetica|energy poverty|grade|asset|cosmic|cosmica|universe|universo|big bang|calculate|calculated|calcula|calcular|formula|definition|definicion|by (region|state|city|province|county)|por (regiones|region|comunidades|comunidad|provincias|provincia|ciudades|ciudad|estados)|per (comunitats|provincies|ciutats)|city|cities|ciudad|ciudades|ciutats?|province|provincia|village|pueblo|county|municipio|roman|romano|romana|roma|medieval|middle ages|edad media|ancient|antigua|empire|imperio|colonial|civil war|guerra civil|world war|guerra mundial|great depression|gran depresion|interwar|entreguerras|weimar|(1[0-9]|[1-9])(th|st|nd|rd) century|siglo (x[ivx]*|[ivx]+)|segle (x[ivx]*|[ivx]+)|franco|franquismo|franquisme|dictatorship|dictadura|game|juego|movie|pelicula|novel|novela)\b"#
     private static let ranking = #"\b((which|what) (country|countries|nation)|(que|cual|cuales|quin|quins) (es el |son los |es |son )?(pais|paises|paisos)|highest|lowest|most|least|top|richest|poorest|ranking|mayor|menor|mas (alta|alto|baja|bajo|ricos|pobres))\b"#
 
-    static func plan(for question: String, now: Date = .now) -> Plan? {
+    static func plan(for question: String, now: Date = .now, earliest: Int = 1960) -> Plan? {
         guard question.count <= 400 else { return nil }
         let currentYear = Calendar(identifier: .gregorian).component(.year, from: now)
         let expanded = expand(question)
@@ -186,7 +186,7 @@ nonisolated enum WorldBank {
         guard (1...12).contains(places.count) else { return nil }
 
         let years = years(in: text)
-        guard years.allSatisfy({ (1960...currentYear).contains($0) }) else { return nil }
+        guard years.allSatisfy({ (earliest...currentYear).contains($0) }) else { return nil }
         var from = 2000
         var to = currentYear
         if let first = years.min(), let last = years.max() {
@@ -206,7 +206,7 @@ nonisolated enum WorldBank {
             guard places.count > 1, let shared = indicator.shared, let other = WorldBankIndicator.find(shared) else { return indicator }
             return other
         }
-        return Plan(indicators: indicators, places: places, from: max(1960, from), to: to)
+        return Plan(indicators: indicators, places: places, from: max(earliest, from), to: to)
     }
 
     static func indicators(in text: String) -> Set<String> {
@@ -242,8 +242,34 @@ nonisolated enum WorldBank {
 
     static func places(in text: String) -> [Place] { mark(DeepIntent.plain(expand(text)), original: expand(text)).places }
 
+    static func corrected(_ question: String) -> String {
+        let words = question.matches(of: /\p{L}{6,}/)
+        var text = question
+        for match in words.reversed() {
+            let word = DeepIntent.plain(String(match.output))
+            guard names[word] == nil, people[word] == nil, !notCountries.contains(word), indicators(in: word).isEmpty else { continue }
+            let before = DeepIntent.plain(String(question[..<match.range.lowerBound])).split(separator: " ").last.map(String.init) ?? ""
+            guard ["in", "en", "de", "of", "a", "from", "for", "para", "y", "and"].contains(before) else { continue }
+            let near = names.filter { abs($0.key.count - word.count) <= 1 && $0.key.first == word.first && isNear(Array($0.key), Array(word)) }
+            guard Set(near.values).count == 1, let name = near.keys.sorted(by: { ($0.count == word.count ? 0 : 1, $0) < ($1.count == word.count ? 0 : 1, $1) }).first else { continue }
+            text.replaceSubrange(match.range, with: name.prefix(1).uppercased() + name.dropFirst())
+        }
+        return text
+    }
+
+    private static let notCountries: Set<String> = ["columbia", "indiana", "granada", "frances", "francesa"]
+
+    private static func isNear(_ first: [Character], _ second: [Character]) -> Bool {
+        let start = zip(first, second).prefix { $0 == $1 }.count
+        let (one, two) = (Array(first.dropFirst(start)), Array(second.dropFirst(start)))
+        if one.count == two.count {
+            return one.dropFirst() == two.dropFirst() || (one.count >= 2 && one[0] == two[1] && one[1] == two[0] && one.dropFirst(2) == two.dropFirst(2))
+        }
+        return one.count > two.count ? Array(one.dropFirst()) == two : one == Array(two.dropFirst())
+    }
+
     private static func expand(_ question: String) -> String {
-        question
+        corrected(question)
             .replacingOccurrences(of: #"(?<![\p{L}\d.])(U\.S\.(A\.?)?|USA?|EE\. ?UU\.?|EE ?UU|EUA)(?![\p{L}\d])"#, with: "United States", options: .regularExpression)
             .replacingOccurrences(of: #"(?<![\p{L}\d.])(U\.K\.?|UK)(?![\p{L}\d])"#, with: "United Kingdom", options: .regularExpression)
             .replacingOccurrences(of: #"(?<![\p{L}\d.])(EU|UE|E\.U\.|U\.E\.)(?![\p{L}\d])"#, with: "European Union", options: .regularExpression)
@@ -318,7 +344,7 @@ nonisolated enum WorldBank {
         }
     }
 
-    private static func years(in text: String) -> [Int] {
+    static func years(in text: String) -> [Int] {
         var found = text.split(separator: " ").compactMap { word -> Int? in
             let digits = word.hasSuffix("s") ? word.dropLast() : word
             guard digits.count == 4, let value = Int(digits), (1000...2999).contains(value) else { return nil }

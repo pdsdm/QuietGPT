@@ -36,6 +36,11 @@ nonisolated struct WorldInData: Sendable {
 
     func chart(for question: String, language: String) async -> Found? {
         let places = WorldBank.places(in: question)
+        let years = WorldBank.years(in: DeepIntent.plain(question)).filter { $0 <= currentYear }
+        let from = min(years.min() ?? Self.from, currentYear - 10)
+        if WorldBank.plan(for: question, now: now, earliest: 1000)?.indicators.map(\.code) == ["SP.POP.TOTL"] {
+            return await population(question, places: places, from: from, language: language)
+        }
         let words = await topic(question, language: language)
         guard !words.isEmpty, !Task.isCancelled else { return nil }
         let entities = places.map { Self.entity($0) }
@@ -47,7 +52,7 @@ nonisolated struct WorldInData: Sendable {
         let chosen = entities.isEmpty ? ["World"] : entities.compactMap { Self.match($0, in: main.availableEntities) }
         if entities.isEmpty, !main.availableEntities.contains("World") { return await ranking(main, language: language) }
         let tables = await withTaskGroup(of: (Int, Table?).self) { group in
-            for (index, item) in family.enumerated() { group.addTask { (index, await table(item, entities: chosen, from: Self.from)) } }
+            for (index, item) in family.enumerated() { group.addTask { (index, await table(item, entities: chosen, from: from)) } }
             var found: [Int: Table] = [:]
             for await (index, table) in group { found[index] = table }
             return family.indices.compactMap { index in found[index].map { (family[index], $0) } }
@@ -63,6 +68,15 @@ nonisolated struct WorldInData: Sendable {
         let shown = tables.first { $0.0.title == series.first?.name }?.0 ?? main
         if tables.count > 1, !isFamily { series = series.map { ("World", $0.values) } }
         return await draw(shown, question: question, series: series, isFamily: isFamily, places: places, language: language)
+    }
+
+    private func population(_ question: String, places: [WorldBank.Place], from: Int, language: String) async -> Found? {
+        guard let url = URL(string: "https://\(Self.host)/grapher/population"), let indicator = WorldBankIndicator.find("SP.POP.TOTL") else { return nil }
+        let entities = places.isEmpty ? ["World"] : places.map(Self.entity)
+        let item = Candidate(title: "Population", slug: "population", availableEntities: entities, availableTabs: ["LineChart"], url: url)
+        guard let table = await table(item, entities: entities, from: from) else { return nil }
+        let series = entities.compactMap { entity in table.values[entity].map { (name: entity, values: $0.compactMapValues { $0.first ?? nil }) } }
+        return await draw(item, question: question, series: series, isFamily: false, places: places, language: language, title: indicator.title(language), measure: indicator.unit(language))
     }
 
     private func topic(_ question: String, language: String) async -> String {
@@ -169,15 +183,26 @@ nonisolated struct WorldInData: Sendable {
         return finish(item, title: "\(title), \(year)", type: "bar", labels: rows.map(\.0), series: [(title, rows.map(\.1))], unit: nil, year: year, language: language)
     }
 
-    private func draw(_ item: Candidate, question: String, series: [(name: String, values: [Int: Double])], isFamily: Bool, places: [WorldBank.Place], language: String) async -> Found? {
+    private func draw(_ item: Candidate, question: String, series: [(name: String, values: [Int: Double])], isFamily: Bool, places: [WorldBank.Place], language: String, title: String? = nil, measure: String? = nil) async -> Found? {
         guard let first = series.first else { return nil }
-        let years = series.dropFirst().reduce(Set(first.values.keys)) { $0.intersection($1.values.keys) }.sorted().suffix(40)
+        let all = series.dropFirst().reduce(Set(first.values.keys)) { $0.intersection($1.values.keys) }.sorted()
+        let years = Self.spread(all)
         guard years.count >= 4, let start = years.first, let last = years.last, last >= currentYear - Self.oldest else { return nil }
-        let words = await translated(isFamily ? series.map { $0.name.split(separator: " ").dropLast().joined(separator: " ") } : [item.title], language: language)
+        let words = title != nil && !isFamily ? [title ?? ""] : await translated(isFamily ? series.map { $0.name.split(separator: " ").dropLast().joined(separator: " ") } : [item.title], language: language)
         let names = isFamily ? words : places.isEmpty ? [WorldBank.Place(code: "1W").name(language)] : places.map { $0.name(language) }
         guard names.count == series.count, Set(names).count == names.count else { return nil }
         let shown = isFamily ? question.prefix(1).uppercased() + question.dropFirst() : "\(words[0]): \(names.joined(separator: ", "))"
-        return finish(item, title: "\(shown), \(start)–\(last)", type: "line", labels: years.map(String.init), series: zip(names, series).map { name, line in (name, years.compactMap { line.values[$0] }) }, unit: await unit(item), year: last, language: language, isFamily: isFamily)
+        var measured = measure
+        if measured == nil { measured = await unit(item) }
+        return finish(item, title: "\(shown), \(start)–\(last)", type: "line", labels: years.map(String.init), series: zip(names, series).map { name, line in (name, years.compactMap { line.values[$0] }) }, unit: measured, year: last, language: language, isFamily: isFamily)
+    }
+
+    static func spread(_ years: [Int]) -> [Int] {
+        let step = max(1, Int((Double(years.count) / 38).rounded(.up)))
+        guard step > 1 else { return years }
+        var places = years.indices.filter { (years.count - 1 - $0) % step == 0 || $0 == 0 }
+        if places.count > 2, (places[1] - places[0]) * 2 <= step { places.remove(at: 1) }
+        return places.map { years[$0] }
     }
 
     private func finish(_ item: Candidate, title: String, type: String, labels: [String], series: [(name: String, values: [Double])], unit: String?, year: Int, language: String, isFamily: Bool = false) -> Found? {

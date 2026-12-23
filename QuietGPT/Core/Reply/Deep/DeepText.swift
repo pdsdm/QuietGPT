@@ -13,9 +13,25 @@ nonisolated enum DeepText {
         var found: [String] = []
         text.enumerateSubstrings(in: text.startIndex..., options: .bySentences) { sentence, _, _, _ in
             let value = sentence?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            if !value.isEmpty { found.append(value) }
+            guard !value.isEmpty else { return }
+            if let last = found.last, last.range(of: #"\b(EE|Sr|Sra|Dr|Dra|aprox|núm|St|Mr|Mrs|Ms)\.$"#, options: .regularExpression) != nil {
+                found[found.count - 1] = last + " " + value
+            } else {
+                found.append(value)
+            }
         }
         return found
+    }
+
+    static func withLocalNumbers(_ text: String, language: String) -> String {
+        guard ["es", "ca", "de"].contains(language) else { return text }
+        var result = text
+        for pattern in [#"(?<![\d.,])\d{1,3}(?:,\d{3}){2,}(?![\d.,]*\d)"#, #"(?<![\d.,])[1-9]\d{0,2},\d{3}(?![\d.,]*\d)(?!\s*(?:%|millones|milions|Millionen|mil\b|billones))"#] {
+            while let range = result.range(of: pattern, options: .regularExpression) {
+                result.replaceSubrange(range, with: result[range].replacingOccurrences(of: ",", with: "."))
+            }
+        }
+        return result.replacingOccurrences(of: #"(?<![\d.,])(\d{1,3})\.(\d{1,2})(?=\s*(?:%|puntos|punts|millones|milions|Millionen|millions|°C|€|kg\b|litros|litres))"#, with: "$1,$2", options: .regularExpression)
     }
 
     static func sources(in text: String, limit: Int = 6000) -> [DeepSource] {

@@ -34,6 +34,16 @@ struct WorldInDataTests {
         #expect(found?.page.url.absoluteString == "https://ourworldindata.org/grapher/southern-white-rhinos")
     }
 
+    @Test func populationStartsIn1900() async throws {
+        let found = await data(topic: "x", results: [], csv: { _ in "entity,code,year,a\n" + (1900...2023).map { "Malaysia,MYS,\($0),\($0 * 1000)" }.joined(separator: "\n") }).chart(for: "habitantes en Malasia desde el 1900 hasta hoy", language: "es")
+        let chart = try #require(found?.chart)
+        #expect(chart.contains("Población: Malasia, 1900–2023"))
+        #expect(DeepCharts.table(chart, language: "es")?.contains("| 1900 | 1.900.000 |") == true)
+        let text = try #require(DeepSummary.text(chart, language: "es"))
+        #expect(text.hasPrefix("**Malasia: 2.023.000 habitantes en 2023.**"))
+        #expect(text.contains("- **Desde 1900**: de 1.900.000 a 2.023.000 habitantes (+6 %)."))
+    }
+
     @Test func aWrongTopicGivesNoChart() async {
         let found = await data(topic: "smartphone sales", results: [Self.item("Mobile phone subscriptions", "mobile", ["World"])], csv: { _ in "" }).chart(for: "smartphones vendidos", language: "en")
         #expect(found == nil)

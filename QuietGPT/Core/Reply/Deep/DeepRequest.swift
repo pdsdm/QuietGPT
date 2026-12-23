@@ -15,6 +15,7 @@ nonisolated struct DeepRequest: Equatable, Sendable {
     var stories: [DeepStory] = []
     var told = ""
     var chart = false
+    var table = false
 }
 
 nonisolated enum DeepIntent {
@@ -59,7 +60,7 @@ nonisolated enum DeepIntent {
             return DeepRequest(kind: .news, question: place, language: DeepLanguage.code(of: previous ?? trimmed, history: []), searches: autoSearch || forceSearch)
         }
         if let merged = merged(trimmed, history: history), let base = merged.base, var request = request(base, history: [], autoSearch: autoSearch, forceSearch: forceSearch), request.kind == .topic, request.searches, !request.extended {
-            request.question = request.chart ? withoutChartWords(merged.question) : merged.question
+            request.question = request.chart ? cleaned(merged.question) : merged.question
             request.language = language
             return request
         }
@@ -81,23 +82,73 @@ nonisolated enum DeepIntent {
     private static let chartWord = compile(#"\b"# + chartWords + #"\b"#)
     private static let chartFiller: Set<String> = ["haz", "hazme", "hazlo", "make", "create", "crea", "creame", "draw", "dibuja", "dibujame", "show", "muestra", "muestrame", "ensename", "pon", "ponme", "pinta", "fes", "mostra", "genera", "generame", "for", "para", "linea", "lineas", "barras", "line", "bar", "datos", "data", "an", "unos", "unas", "les", "els", "ver", "see"]
 
+    private static let tableWord = compile(#"\b(tablas?|taula|taules|tableaux?|tabellen?|data tables?|table of)\b(?! (de multiplicar|periodica|periodic))"#)
+    private static let correction = #"(?i)^\W*(?:(?:no|pero|but|que|oye|hey|i|yo|ya|te|lo que|what)\b[\s,.:]*)*(?:he dicho|te he dicho|te dije|dije|digo|quer[ií]a decir|quise decir|me refer[ií]a a|me refiero a|he preguntado(?: por)?|he pedido|preguntaba por|i said|i meant|i mean|i asked(?: for| about)?|he dit|vull dir|em refereixo a)\b[\s,:]*"#
+
+    private static func isChartFiller(_ word: String) -> Bool {
+        moreFiller.contains(word) || chartFiller.contains(word) || word.range(of: "^(" + chartWords + "|tablas?|taula|tabla|table|tables|tableau|tabelle|o|or|u|hasta|hoy|today|until|now|ahora|avui)$", options: .regularExpression) != nil
+    }
+
+    private static func hasTopic(_ text: String) -> Bool {
+        plain(text).split(separator: " ").map(String.init).contains { !isChartFiller($0) && year($0) == nil }
+    }
+
+    private static func isCorrection(_ prompt: String) -> Bool {
+        prompt.range(of: correction, options: .regularExpression) != nil
+    }
+
+    static func cleaned(_ prompt: String) -> String {
+        let text = prompt.replacingOccurrences(of: correction, with: "", options: .regularExpression)
+        return WorldBank.corrected(withoutChartWords(hasTopic(text) ? text : prompt))
+    }
+
     private static func chartRequest(_ prompt: String, text: String, history: [ChatTurn], language: String, searches: Bool) -> DeepRequest? {
-        guard searches, has(chartWord, text), !has(other, text), !has(long, text), !has(explains, text) || WorldBank.plan(for: prompt) != nil else { return nil }
-        let values = text.split(separator: " ").compactMap { Int($0) }.filter { !(1900...2100).contains($0) }
+        let earlier = history.filter { $0.role == .user }.map(\.text)
+        let continues = isCorrection(prompt) && earlier.suffix(8).contains { has(chartWord, plain($0)) || has(tableWord, plain($0)) }
+        let asksChart = has(chartWord, text) || continues
+        let asksTable = has(tableWord, text)
+        guard searches, asksChart || asksTable, !has(other, text), !has(long, text), !has(explains, text) || WorldBank.plan(for: cleaned(prompt), earliest: 1000) != nil else { return nil }
+        let values = text.split(separator: " ").compactMap { Int($0) }.filter { !(1000...2100).contains($0) }
         guard values.isEmpty else { return nil }
-        let words = text.split(separator: " ").map(String.init).filter { word in
-            !moreFiller.contains(word) && !chartFiller.contains(word) && word.range(of: "^" + chartWords + "$", options: .regularExpression) == nil
+        var question = hasTopic(prompt) ? cleaned(prompt) : origin(of: history)
+        if !hasTopic(prompt), let base = question {
+            let years = text.split(separator: " ").filter { year(String($0)) != nil }
+            if !years.isEmpty { question = join(base, "desde " + years.joined(separator: " ")) }
+        } else if continues, let base = question, !plain(base).split(separator: " ").contains(where: { year(String($0)) != nil }) {
+            question = withRange(base, from: earlier)
         }
-        let question = words.isEmpty ? origin(of: history) : withoutChartWords(prompt)
-        guard let question, mayLeave(question) else { return nil }
-        return DeepRequest(kind: .topic, question: question, language: language, searches: true, chart: true)
+        guard let question, hasTopic(question), mayLeave(question) else { return nil }
+        guard asksChart || WorldBank.plan(for: question, earliest: 1000) != nil || SearchIntent.asksFigure(question) else { return nil }
+        return DeepRequest(kind: .topic, question: question, language: language, searches: true, chart: true, table: !asksChart)
+    }
+
+    private static func withRange(_ question: String, from earlier: [String]) -> String {
+        let pattern = #"(?i)\b(?:desde|since|from|des de|depuis|seit|entre|between)\s+(?:(?:el|the|l)\s+)?(?:a[nñ]o\s+|any\s+|year\s+)?\d{4}(?:\s+(?:hasta|a|al|to|until|till|y|and|fins)\s+(?:(?:el|the)\s+)?(?:\d{4}|hoy|today|now|ahora|avui))?"#
+        for text in earlier.suffix(8).reversed() {
+            if let range = text.range(of: pattern, options: .regularExpression) { return question.trimmingCharacters(in: CharacterSet(charactersIn: "¿?¡!. ")) + " " + text[range] }
+        }
+        return question
     }
 
     static func withoutChartWords(_ prompt: String) -> String {
-        let pattern = #"(?i)^.{0,40}?\b(?:gr[aàá]fic(?:[oa]s?|s)?|charts?|graphs?|graphiques?|diagram\w*)\b(?:\s+(?:de (?:barras|l[ií]neas?)))?(?:\s+(?:de la|de los|de las|del|de|d['’]|con|sobre|of|for|about|on|with|showing|the|la|el))*\s+"#
+        let noun = #"(?:gr[aàá]fic(?:[oa]s?|s)?|charts?|graphs?|graphiques?|diagram\w*|tablas?|taul(?:a|es)|tableaux?|data tables?)"#
+        let small = #"(?:un[oa]?s?|el|la|los|las|an?|the|some|en|in|con|with|como|as|este|ese|this|that)"#
+        let verb = #"(?:dame|damelo|d[aá]melo|haz(?:me|lo)?|hacer(?:me)?|muestra(?:me)?|mu[eé]strame|mostrar(?:me)?|ense[ñn]a(?:me)?|ens[eé][ñn]ame|pon(?:me|lo)?|pinta(?:me)?|dibuja(?:me)?|crea(?:me)?|genera(?:me)?|quiero(?: ver)?|necesito|give me|show(?: me)?|make(?: me)?|draw(?: me)?|create|generate|i want|i need|fes(?:-me)?|mostra(?:'m)?|dona'?m)"#
+        let link = #"(?:(?:de la|de los|de las|del|de|sobre|of|for|about|on|showing|the|la|el|los|las)\b|d['’])"#
+        let pattern = "(?i)(?:\\b\(verb)\\s+)?(?:\\b\(small)\\s+)*\\b\(noun)\\b(?:\\s+(?:o|u|y|e|or|and|i)\\s+(?:\(small)\\s+)*\(noun)\\b)?(?:\\s+de (?:barras|l[ií]neas?)\\b)?(?:\\s+(?:con|with)\\b)?(?:\\s+\(link))*"
         guard let range = prompt.range(of: pattern, options: .regularExpression) else { return prompt }
-        let rest = prompt[range.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
-        return rest.count >= 3 ? rest : prompt
+        let edges = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ",.;:?!¿¡"))
+        let before = prompt[..<range.lowerBound].trimmingCharacters(in: edges)
+        let after = prompt[range.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+        let start = hasTopic(before) ? before.replacingOccurrences(of: #"(?i)[\s,]+(?:y|and|i|e|pero|but)$"#, with: "", options: .regularExpression) : ""
+        let rest = [start, plain(after).isEmpty ? "" : after].filter { !$0.isEmpty }.joined(separator: " ")
+        return hasTopic(rest) ? rest : prompt
+    }
+
+    private static let reason = compile(#"\b(why|por que|per que|explain|explica\w*|causas?|causes|reasons?|razon|razones|motivos?|pourquoi|warum)\b"#)
+
+    static func asksReason(_ question: String) -> Bool {
+        has(reason, plain(question))
     }
 
     static func asksStatus(_ question: String) -> Bool {
@@ -211,9 +262,13 @@ nonisolated enum DeepIntent {
     private static func origin(of history: [ChatTurn]) -> String? {
         history.reversed().first { turn in
             guard turn.role == .user else { return false }
-            let words = plain(turn.text).split(separator: " ").map(String.init)
-            return words.contains { !moreFiller.contains($0) }
-        }.map { subject(of: String($0.text.prefix(300))) }
+            return hasTopic(turn.text.replacingOccurrences(of: correction, with: "", options: .regularExpression))
+        }.map { turn in
+            let text = String(turn.text.prefix(300))
+            let topic = has(chartWord, plain(text)) || has(tableWord, plain(text)) || isCorrection(text) ? cleaned(text) : subject(of: text)
+            let asked = history.filter { $0.role == .user }.map(\.text)
+            return isCorrection(text) ? withRange(topic, from: asked) : topic
+        }
     }
 
     static func stories(in answer: String) -> [DeepStory] {

@@ -54,7 +54,14 @@ nonisolated struct DeepWriter: Sendable {
             if request.told.isEmpty, asksList, !stories.stories.isEmpty { return headlines(stories, request) }
         }
         let isNews = !stories.stories.isEmpty
-        let sources = isNews ? await storySources(stories.stories, request) : await briefSources(request)
+        let searching = Task { [stories] in isNews ? await storySources(stories.stories, request) : await briefSources(request) }
+        defer { searching.cancel() }
+        let drawsFirst = request.chart && !DeepIntent.asksReason(request.question)
+        if drawsFirst, let text = await officialChart(request) {
+            yield(text)
+            return text
+        }
+        let sources = await searching.value
         try Task.checkCancellation()
         if request.searches, !isNews { report(sources, about: nil) }
 
@@ -63,7 +70,7 @@ nonisolated struct DeepWriter: Sendable {
         let charts = Task {
             guard request.searches, !isNews else { return }
             var blocks = await research.charts(request.question, request.language, sources)
-            if blocks.isEmpty, request.chart, !Task.isCancelled, let found = await openChart(request) {
+            if blocks.isEmpty, request.chart, !drawsFirst, !Task.isCancelled, let found = await openChart(request) {
                 page.withLock { $0 = found.page }
                 blocks = [found.chart]
             }
@@ -83,11 +90,13 @@ nonisolated struct DeepWriter: Sendable {
         let material = [facts, found.text].filter { !$0.isEmpty }.joined(separator: "\n\n")
         let prompt = isNews
             ? DeepPrompt.briefNews(request.question, material: material, told: request.told, language: request.language)
+            : request.chart
+            ? DeepPrompt.chart(request.question, material: material, hasChart: !facts.isEmpty, language: request.language)
             : explains(request)
             ? DeepPrompt.explain(request.question, material: material, told: request.told, language: request.language)
             : DeepPrompt.brief(request.question, material: material, told: request.told, language: request.language)
         var draft = Draft()
-        let picture = request.chart ? drawn.withLock { $0?.first } : nil
+        let picture = (request.chart ? drawn.withLock { $0?.first } : nil).map { request.table ? DeepCharts.table($0, language: request.language) ?? $0 : $0 }
         if request.chart {
             draft.parts.append(picture ?? DeepLanguage.noChart(request.language))
         }
@@ -115,6 +124,20 @@ nonisolated struct DeepWriter: Sendable {
         var titles = Dictionary(sources.map { ($0.url, $0.title) }, uniquingKeysWith: { first, _ in first })
         if let page = page.withLock({ $0 }) { titles[page.url] = page.title }
         return finished(draft, titles: titles, language: request.language)
+    }
+
+    private func officialChart(_ request: DeepRequest) async -> String? {
+        var block = await research.charts(request.question, request.language, []).first
+        var page = block.flatMap { WorldBank.page(for: $0, question: request.question, language: request.language) }
+        if block == nil, !Task.isCancelled, let found = await openChart(request) { (block, page) = (found.chart, found.page) }
+        guard let block, let page, let summary = DeepSummary.text(block, language: request.language) else { return nil }
+        onStep(ToolActivity(tool: "chart", summary: String(localized: "Added \(1) charts"), ok: true))
+        var draft = Draft()
+        if let missing = WorldBank.missingYear(in: request.question, chart: block) { draft.parts.append(DeepLanguage.noYear(missing.asked, last: missing.last, request.language)) }
+        draft.parts.append(request.table ? DeepCharts.table(block, language: request.language) ?? block : block)
+        draft.parts.append(summary)
+        draft.cite([page.url])
+        return finished(draft, titles: [page.url: page.title], language: request.language)
     }
 
     private func openChart(_ request: DeepRequest) async -> WorldInData.Found? {
@@ -215,7 +238,7 @@ nonisolated struct DeepWriter: Sendable {
                 let text = DeepText.withoutRepeats(part, earlier: &said)
                 return text.isEmpty ? nil : text
             } }
-            let text = DeepText.joined(prose: fresh(prose).map(DeepText.tightBold), points: fresh(points))
+            let text = DeepText.withLocalNumbers(DeepText.joined(prose: fresh(prose).map(DeepText.tightBold), points: fresh(points)), language: request.language)
             guard !TextLanguage.differs(plain, from: request.language) else { continue }
             if DeepText.words(text) > DeepText.words(best) { best = text }
             if DeepText.words(best) >= Self.briefMinimum { break }

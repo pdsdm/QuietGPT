@@ -39,6 +39,17 @@ nonisolated enum DeepPrompt {
         """
     }
 
+    static func chart(_ question: String, material: String, hasChart: Bool, language: String) -> String {
+        block(material) + """
+        Question: \(question)
+
+        Answer in \(DeepLanguage.name(language)) in this form.
+        First, one or two short sentences that answer the question with the newest figure and its year.
+        Then, two or three bullets that start with "- ". Each bullet has a bold label of one to three words, a colon and one short sentence about how this figure changed or why.
+        Write only about the question. Write nothing after the bullets. Write only what the material says.\(hasChart ? " The first lines of the material are the data of the chart that the reader sees. Use those figures first." : "")
+        """
+    }
+
     static func explain(_ question: String, material: String, told: String, language: String) -> String {
         let limits = material.isEmpty
             ? "Write only general knowledge that you are sure of. Never write percentages, statistics, recent years, studies, incidents, or names of companies, institutions, products or courses."

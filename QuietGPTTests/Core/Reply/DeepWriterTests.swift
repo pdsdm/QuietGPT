@@ -110,6 +110,46 @@ struct DeepIntentTests {
         #expect(request?.extended == false)
     }
 
+    @Test(arguments: [
+        ("Cuanta gente vive en Malasya? dame grafico desde el 1900 hasta hoy", "Cuanta gente vive en Malasia desde el 1900 hasta hoy"),
+        ("¿Cuál es la inflación de España? Hazme un gráfico", "Cuál es la inflación de España"),
+        ("población de Francia en un gráfico", "población de Francia"),
+        ("dame un gráfico o una tabla de la población de Italia", "población de Italia"),
+    ])
+    func chartQuestionsKeepTheTopic(prompt: String, question: String) {
+        let request = DeepIntent.request(prompt, history: [], autoSearch: true)
+        #expect(request?.chart == true)
+        #expect(request?.question == question)
+    }
+
+    @Test func malaysiaKeepsItsTopicThroughTheChat() {
+        var history = turns("Cuanta gente vive en Malasya? dame grafico desde el 1900 hasta hoy", "No he encontrado datos.")
+        let second = DeepIntent.request("he dicho habitantes en Malasia pais!", history: history, autoSearch: true)
+        #expect(second?.chart == true)
+        #expect(second?.question == "habitantes en Malasia pais desde el 1900 hasta hoy")
+        history += turns("he dicho habitantes en Malasia pais!", "34 millones")
+        for prompt in ["y el grafico?", "pero dame grafico o una tabla de esto"] {
+            let request = DeepIntent.request(prompt, history: history, autoSearch: true)
+            #expect(request?.question == "habitantes en Malasia pais desde el 1900 hasta hoy")
+            #expect(request?.chart == true)
+            history += turns(prompt, "x")
+        }
+        #expect(DeepIntent.request("dame una tabla de esto", history: history, autoSearch: true)?.table == true)
+        #expect(WorldBank.plan(for: "habitantes en Malasia pais desde el 1900 hasta hoy", earliest: 1000)?.from == 1900)
+        #expect(WorldBank.plan(for: "Cuanta gente vive en Malasya?")?.places.map(\.code) == ["MY"])
+    }
+
+    @Test(arguments: ["precio de la vivienda en Soria", "universidad de Columbia", "vida en Bolonia", "tiempo en Granada"])
+    func otherPlacesAreNotChanged(question: String) {
+        #expect(WorldBank.corrected(question) == question)
+    }
+
+    @Test func numbersFollowTheLanguage() {
+        #expect(DeepText.withLocalNumbers("Son 32,447,385 personas, 26,700 en 2020, 34,4 millones y 1.7 %.", language: "es") == "Son 32.447.385 personas, 26.700 en 2020, 34,4 millones y 1,7 %.")
+        #expect(DeepText.withLocalNumbers("93,759 millones", language: "es") == "93,759 millones")
+        #expect(DeepText.sentences("Hay sequía en EE. UU. y en Europa. Fin.").first?.hasPrefix("Hay sequía en EE. UU.") == true)
+    }
+
     @Test func moreInfoKeepsTheNewsTopic() {
         let history = turns("Give me the news from NYC from last week", "## One\n\nText", "Give me the most recent news from Chicago from yesterday", "**[First story](https://a.com/1)**\n\n**[Second story](https://a.com/2)**")
         let request = DeepIntent.request("pero dame mas info", history: history, autoSearch: true)

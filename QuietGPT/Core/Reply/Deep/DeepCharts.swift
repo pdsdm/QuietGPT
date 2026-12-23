@@ -41,6 +41,19 @@ nonisolated enum DeepCharts {
         }.joined(separator: "\n")
     }
 
+    static func table(_ block: String, language: String) -> String? {
+        guard let chart = ChatChart.parse(block.replacingOccurrences(of: "```chart", with: "").replacingOccurrences(of: "```", with: "")) else { return nil }
+        let step = max(1, Int((Double(chart.labels.count) / 12).rounded(.up)))
+        var places = chart.labels.indices.filter { (chart.labels.count - 1 - $0) % step == 0 || $0 == 0 }
+        if places.count > 2, (places[1] - places[0]) * 2 <= step { places.remove(at: 1) }
+        let first = chart.type == .line ? ["es": "Año", "ca": "Any", "fr": "Année", "de": "Jahr"][language] ?? "Year" : " "
+        let rows = places.map { place in
+            "| " + ([chart.labels[place]] + chart.series.map { $0.values[place].formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: language))) }).joined(separator: " | ") + " |"
+        }
+        let unit = chart.unit.map { " (\($0))" } ?? ""
+        return ["**\(chart.title)\(unit)**", ""].joined(separator: "\n") + "\n" + (["| " + ([first] + chart.series.map(\.name)).joined(separator: " | ") + " |", "|" + String(repeating: "---|", count: chart.series.count + 1)] + rows).joined(separator: "\n") + (chart.note.map { "\n\n*\($0)*" } ?? "")
+    }
+
     static func block(type: String, title: String, unit: String?, labels: [String], series: [(name: String, values: [Double])], note: String?) -> String? {
         struct Item: Encodable {
             let name: String

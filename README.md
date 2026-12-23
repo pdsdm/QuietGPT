@@ -117,7 +117,7 @@ This recording comes from the first chat engine, Apple Foundation Models, which 
 ### Web agent
 
 - **Web pages.** The web agent works on a web page for you. Open it from the Privacy tab. It uses the internet only when you turn it on.
-- **Search from chat.** Tap the globe to search on the next message. Questions about current facts, such as prices, weather or results, also start a search. You can turn that off in Settings. QuietGPT sends the question without an approval step to Exa, with no key and no account, and uses Wikipedia as one more source. It answers on the iPhone from the returned excerpts and links the sources below its answer.
+- **Search from chat.** Tap the globe to search on the next message. Questions about current facts, such as prices, weather or results, also start a search. You can turn that off in Settings. QuietGPT sends the question without an approval step to a search service, with no key and no account. It asks Parallel first. If a service reaches its free limit, the next one answers: Exa, You.com, Firecrawl and then Wikipedia. It answers on the iPhone from the returned excerpts and links the sources below its answer.
 - **Connected tools.** Tap the plug to connect an HTTPS MCP server and call its tools from the chat. See the [CLI bridge setup](docs/cli-connectors.md) for a train-search example and instructions for other CLIs.
 
 ### Protection
@@ -179,7 +179,7 @@ Real replies need iPhone 15 Pro or later. Keyboard rewrites also need Apple Inte
 | Rules, styles and people | The app group on the iPhone, shared with the keyboard. Backups do not include this settings folder |
 | Style packs | On the iPhone, until you send the file. A pack does not include your people |
 | Calendar events | QuietGPT reads them with EventKit on the iPhone. It does not keep a copy |
-| Web agent pages and chat searches | The web agent loads pages when enabled. The chat sends the question to Exa, and key words to Wikipedia, when you select web search or the automatic search starts |
+| Web agent pages and chat searches | The web agent loads pages when enabled. The chat sends the question to Parallel, Exa, You.com or Firecrawl, and key words to Wikipedia, when you select web search or the automatic search starts |
 
 QuietGPT has no account, no analytics and no ads. LFM3 and llama.cpp run on the device. The keyboard does not ask for full access. **Delete all data** in Settings removes chats, rules, people and styles. Read the [privacy policy](PRIVACY.md).
 

@@ -193,7 +193,7 @@ nonisolated enum DeepText {
             if trimmed.count < 3 || trimmed.range(of: #"^(#{1,6}\s|[-*_=]{3,}$|\||```)"#, options: .regularExpression) != nil { continue }
             if trimmed.range(of: #"^\*\*[^*]{1,89}[^*.!]\*\*:?$"#, options: .regularExpression) != nil { continue }
             if let marker = trimmed.range(of: #"^(?:[-*•▪◦]|\d{1,2}[.)])\s+"#, options: .regularExpression) {
-                points.append(String(trimmed[marker.upperBound...]))
+                points.append(tightBold(String(trimmed[marker.upperBound...])).replacingOccurrences(of: #"^(\*\*[^*]+(?:\*\*:|:\*\*))\s*[-–•]\s+"#, with: "$1 ", options: .regularExpression))
             } else {
                 prose.append(trimmed)
             }

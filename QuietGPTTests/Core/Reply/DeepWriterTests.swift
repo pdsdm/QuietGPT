@@ -232,6 +232,7 @@ struct DeepWriterTests {
         let (prose, points) = DeepText.outline("**La respuesta. **\n\n- a **b** c\n- dos\n- tres\n- cuatro\n- cinco", limit: 5)
         #expect(prose == ["**La respuesta.**"])
         #expect(points.count == 5)
+        #expect(DeepText.outline("- **Planos**: - Generar cortes.").points == ["**Planos**: Generar cortes."])
         #expect(ToolRouter.needsTools("que tengo que hacer hoy"))
     }
 

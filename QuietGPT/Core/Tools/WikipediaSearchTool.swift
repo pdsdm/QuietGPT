@@ -117,6 +117,15 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
         return (found?.query?.pages ?? []).sorted { ($0.index ?? .max) < ($1.index ?? .max) }
     }
 
+    static func answers(_ question: String, with sources: [DeepSource]) -> Bool {
+        let words = anyWords(in: question).replacingOccurrences(of: " OR ", with: " ")
+        let wanted = DeepText.stems(words)
+        guard !wanted.isEmpty, let first = sources.first, first.text.count >= 200 else { return false }
+        guard sources.prefix(2).contains(where: { !DeepText.stems($0.title).isDisjoint(with: wanted) }) else { return false }
+        let known = DeepText.stems(sources.prefix(2).map { $0.title + " " + $0.text }.joined(separator: " "))
+        return Double(wanted.intersection(known).count) >= Double(wanted.count) * 0.7
+    }
+
     func sources(_ query: String, language: String) async -> [DeepSource] {
         let any = Self.anyWords(in: query)
         let all = any.replacingOccurrences(of: " OR ", with: " ")
@@ -400,7 +409,7 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
         endpoint.percentEncodedQuery = endpoint.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         guard let url = endpoint.url else { throw LoadError.failed }
         var request = URLRequest(url: url, timeoutInterval: 15)
-        request.setValue("QuietGPT/1.0 (iOS app)", forHTTPHeaderField: "User-Agent")
+        request.setValue("QuietGPT/1.0 (https://github.com/pdsdm/QuietGPT) iOS", forHTTPHeaderField: "User-Agent")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         var (data, response) = try await fetch(request)
         for _ in 0..<Self.waits {

@@ -117,7 +117,7 @@ This recording comes from the first chat engine, Apple Foundation Models, which 
 ### Web agent
 
 - **Web pages.** The web agent works on a web page for you. Open it from the Privacy tab. It uses the internet only when you turn it on.
-- **Search from chat.** Tap the globe to search on the next message. Questions about current facts, such as prices, weather or results, also start a search. You can turn that off in Settings. QuietGPT sends the question without an approval step to a search service, with no key and no account. It asks Parallel first. If a service reaches its free limit, the next one answers: Exa, You.com, Firecrawl and then Wikipedia. It answers on the iPhone from the returned excerpts and links the sources below its answer.
+- **Search from chat.** Tap the globe to search on the next message. Questions about current facts, such as prices, weather or results, also start a search. You can turn that off in Settings. QuietGPT sends the question without an approval step to a search service, with no key and no account. It asks Wikipedia first for facts that do not change often. For other questions it asks Parallel. If a service reaches its free limit, the next one answers: Exa, You.com, Firecrawl and then Wikipedia. It answers on the iPhone from the returned excerpts and links the sources below its answer.
 - **Connected tools.** Tap the plug to connect an HTTPS MCP server and call its tools from the chat. See the [CLI bridge setup](docs/cli-connectors.md) for a train-search example and instructions for other CLIs.
 
 ### Protection

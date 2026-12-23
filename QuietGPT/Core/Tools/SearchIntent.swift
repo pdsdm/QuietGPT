@@ -109,6 +109,19 @@ nonisolated enum SearchIntent {
         return !ToolRouter.needsTools(trimmed) && (matches(current) || matches(figures) || asksInOtherLanguage(trimmed))
     }
 
+    private static let changing = compile([
+        #"\b(20(2[4-9]|[3-9]\d)|next|new|best|top|cheap\w*|buy|price\w*|salar\w*|rent|open|opening|weather|stock|proxim\w*|nuev[oa]s?|mejor\w*|barat\w*|compr\w*|precio\w*|sueldo\w*|alquiler|tiempo|horario\w*|millor\w*|preu\w*|lloguer|prix|smic|salaire|loyer|meilleur\w*|preis\w*|mindestlohn|gehalt|beste\w*|miglior\w*|prezz\w*|stipendi\w*|melhor\w*|preco\w*)\b"#,
+        #"\b(presid\w*|prasid\w*|prezydent\w*|premier\w*|minist\w*|canciller|kanzler\w*|bundeskanzler\w*|mayor|maire|alcald\w*|sindaco|prefeito|burgermeister\w*|burgemeester|king|queen|rey|reina|rei|roi|pope|papa|ceo|entrenador\w*|coach|champion\w*|campeon\w*|lehendakari\w*|statsminister|президент\w*|премьер\w*|мэр)\b"#,
+        #"\b(won|winner|win|gano|ganado|ganador\w*|guanya\w*|gagne|gewonnen|vinto|venceu|ganhou|wygral\w*|победил\w*)\b"#,
+        #"总统|总理|市长|价格|最新|総理|首相|大統領|市長|値段|価格|대통령|총리|시장|가격|رئيس|سعر|राष्ट्रपति|प्रधानमंत्री"#,
+    ])
+
+    static func changesOften(_ question: String) -> Bool {
+        let text = ToolRouter.normalized(question)
+        let range = NSRange(text.startIndex..., in: text)
+        return (changing + current + figures + openingHours).contains { $0.firstMatch(in: text, range: range) != nil } || DeepIntent.asksStatus(question)
+    }
+
     private static let routed: Set<String> = ["es", "en", "ca"]
     private static let asking = compile([
         #"[?？؟]"#,

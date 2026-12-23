@@ -86,6 +86,24 @@ struct SearchServiceTests {
         #expect(DeepWeb.secondsToNextDay(from: Date(timeIntervalSince1970: 86_400 * 3 - 60)) == 60)
     }
 
+    @Test(arguments: ["¿Cuánto mide el Aneto?", "Quand a été construite la tour Eiffel ?", "How does a heat pump work?", "Quina alçada té la Pica d’Estats?", "中国最长的河流是哪条", "Какая самая высокая гора в России?", "¿Quién fue Cleopatra?"])
+    func wikipediaIsFirstForSettledFacts(question: String) {
+        #expect(!SearchIntent.changesOften(question))
+    }
+
+    @Test(arguments: ["¿Cuál es el salario mínimo en España en 2026?", "Qui est le maire de Lyon ?", "Quem é o presidente de Portugal?", "日本の総理大臣は誰ですか", "Kto jest prezydentem Polski?", "precio del iPhone", "¿Quién ganó el Mundial?", "últimas noticias de Girona"])
+    func theWebIsFirstForFactsThatChange(question: String) {
+        #expect(SearchIntent.changesOften(question))
+    }
+
+    @Test func anArticleMustMatchTheQuestion() throws {
+        let link = try #require(URL(string: "https://es.wikipedia.org/wiki/Aneto"))
+        let article = DeepSource(title: "Aneto", url: link, text: Self.long)
+        #expect(WikipediaSearchTool.answers("¿Cuánto mide el Aneto?", with: [article]))
+        #expect(!WikipediaSearchTool.answers("¿Quién fue Cleopatra?", with: [article]))
+        #expect(!WikipediaSearchTool.answers("¿Cuánto mide el Aneto?", with: []))
+    }
+
     @Test func theSameQuestionIsAskedOnce() async throws {
         let server = Server { _, _ in nil }
         let research = Self.research([try Self.service("open-e")], server)
@@ -154,13 +172,14 @@ struct SearchServiceTests {
         let tool = WebLookupTool(research: .live(services: mode == "services" ? SearchService.all : [], cache: SearchCache()))
         var right = 0
         for (question, answer) in facts {
-            if mode == "wikipedia" { try? await Task.sleep(for: .seconds(20)) }
+            if mode == "wikipedia" { try? await Task.sleep(for: .seconds(1)) }
             let start = Date.now
             guard case .proposal(_, let apply) = await tool.step(["query": question], context: ToolContext(now: .now, calendar: .current, data: LivePhoneData.shared)) else { continue }
             let result = await apply()
+            let fromWikipedia = result.sources.allSatisfy { $0.host()?.hasSuffix("wikipedia.org") == true }
             let good = result.text.range(of: answer, options: .regularExpression) != nil
             right += good ? 1 : 0
-            print("POOL \(mode) \(good ? "OK" : "--") \(String(format: "%.1f", Date.now.timeIntervalSince(start))) s | \(question) | \(result.sources.compactMap { $0.host() })\(good ? "" : " | " + result.text.prefix(500).replacingOccurrences(of: "\n", with: " "))")
+            print("POOL \(mode) \(good ? "OK" : "--") \(String(format: "%.1f", Date.now.timeIntervalSince(start))) s | \(fromWikipedia ? "WIKI" : "WEB") | \(question) | \(result.sources.compactMap { $0.host() })\(good ? "" : " | " + result.text.prefix(500).replacingOccurrences(of: "\n", with: " "))")
         }
         print("POOL \(mode) \(right) of \(facts.count) | limited: \(SearchService.all.filter { MCPConnector.isLimited($0.connection.endpoint) }.map { $0.connection.endpoint.host() ?? "" })")
         #expect(right >= (mode == "services" ? facts.count - 2 : facts.count * 2 / 3))

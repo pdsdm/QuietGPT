@@ -16,9 +16,18 @@ nonisolated extension DeepResearch {
         let web = DeepWeb(services: services, limitPause: limitPause, idle: idle, cache: cache, fetch: fetch)
         return DeepResearch(
             search: { query, objective in
+                let wikipedia = WikipediaSearchTool(fetch: fetch)
+                let language = DeepLanguage.code(of: query, history: [])
+                var articles: [DeepSource]?
+                if !SearchIntent.changesOften(query), !Task.isCancelled {
+                    let found = await wikipedia.sources(query, language: language)
+                    if WikipediaSearchTool.answers(query, with: found) { return found }
+                    articles = found
+                }
                 let found = DeepText.sources(in: await web.search(query, objective: objective, count: 6))
                 guard found.isEmpty, !Task.isCancelled else { return await filled(found, fetch: fetch) }
-                return await WikipediaSearchTool(fetch: fetch).sources(query, language: DeepLanguage.code(of: query, history: []))
+                if let articles { return articles }
+                return await wikipedia.sources(query, language: language)
             },
             read: { urls in
                 let direct = await PageReader(fetch: fetch).read(urls)

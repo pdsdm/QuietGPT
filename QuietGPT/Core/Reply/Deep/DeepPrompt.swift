@@ -6,6 +6,8 @@ nonisolated enum DeepPrompt {
     static let openingTokens = 260
     static let outlineTokens = 160
     static let passageLimit = 3600
+    static let briefTokens = 420
+    static let briefPassageLimit = 2600
 
     static func system(language: String, now: Date, calendar: Calendar) -> String {
         """
@@ -15,6 +17,40 @@ nonisolated enum DeepPrompt {
         Start with the facts at once. Never mention the material, the article or yourself.
         \(dateLine(now, calendar: calendar))
         """
+    }
+
+    static func briefSystem(language: String, now: Date, calendar: Calendar) -> String {
+        """
+        You answer questions in \(DeepLanguage.name(language)) for a reader on a phone. You are brief and concrete, with names, dates and figures.
+        Start with the answer at once. Never mention the material, the sources or yourself. Never write headings, tables or links.
+        \(dateLine(now, calendar: calendar))
+        """
+    }
+
+    static func brief(_ question: String, material: String, told: String, language: String) -> String {
+        block(material) + """
+        Question: \(question)\(known(told))
+
+        Answer in \(DeepLanguage.name(language)) in this form.
+        First, two short paragraphs of two or three sentences. The first paragraph answers the question directly. The second paragraph gives the main reason or the context.
+        Then, three bullets that start with "- ". Each bullet has a bold label of one to three words, a colon and one short sentence with a different fact, figure or date.
+        Write nothing after the bullets.\(material.isEmpty ? "" : " Write only what the material says.")
+        """
+    }
+
+    static func briefNews(_ question: String, material: String, told: String, language: String) -> String {
+        block(material) + """
+        Question: \(question)\(known(told))
+
+        Answer in \(DeepLanguage.name(language)) in this form.
+        First, one short paragraph of two or three sentences about the most important story: what happened, who, where and when.
+        Then, one bullet that starts with "- " for each other story. Each bullet has a bold label of one to four words, a colon and one short sentence with what happened.
+        Write nothing after the bullets. Write only what the material says.
+        """
+    }
+
+    private static func known(_ told: String) -> String {
+        told.isEmpty ? "" : "\nThe reader already read this: \(ToolHTTP.untrustedText(told.replacingOccurrences(of: "\n", with: " "), limit: 700))\nGive new facts that are not there."
     }
 
     private static func dateLine(_ now: Date, calendar: Calendar) -> String {

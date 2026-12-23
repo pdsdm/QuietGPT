@@ -28,10 +28,170 @@ nonisolated struct DeepWriter: Sendable {
     static let usualStories = 5
     static let newsWords = 1200
     static let sectionSearches = 2
+    static let briefSourceCount = 3
+    static let briefStories = 4
+    static let briefMinimum = 20
+    static let chartChecks = 15
+    static let recentSeconds = 45.0 * 86_400
 
     func answer(_ request: DeepRequest, yield: @escaping @Sendable (String) -> Void) async throws -> String {
+        guard request.extended else { return try await brief(request, yield: yield) }
         if request.kind == .news, let text = try await news(request, yield: yield) { return text }
         return try await topic(request, yield: yield)
+    }
+
+    private func brief(_ request: DeepRequest, yield: @escaping @Sendable (String) -> Void) async throws -> String {
+        var stories = DeepStories()
+        if request.kind == .news {
+            stories = request.stories.isEmpty ? await research.stories(request.question, request.language, now) : DeepStories(stories: request.stories)
+            try Task.checkCancellation()
+            if !stories.stories.isEmpty {
+                onStep(ToolActivity(tool: NewsFeedTool.toolName, summary: String(localized: "Read \(stories.stories.count) headlines"), ok: true))
+            }
+            let subject = NewsFeedTool.topics(in: NewsWindow.read(request.question, now: now, calendar: calendar).topicText)
+            let asksList = subject.isEmpty || !stories.onTopic || NewsFeedTool.requestedCount(in: request.question) != NewsFeedTool.defaultCount
+            if request.told.isEmpty, asksList, !stories.stories.isEmpty { return headlines(stories, request) }
+        }
+        let isNews = !stories.stories.isEmpty
+        let sources = isNews ? await storySources(stories.stories, request) : await briefSources(request)
+        try Task.checkCancellation()
+        if request.searches, !isNews { report(sources, about: nil) }
+
+        let drawn = OSAllocatedUnfairLock<[String]?>(initialState: request.searches && !isNews ? nil : [])
+        let charts = Task {
+            guard request.searches, !isNews else { return }
+            let blocks = await research.charts(request.question, request.language, sources)
+            drawn.withLock { $0 = blocks }
+        }
+        defer { charts.cancel() }
+        for _ in 0..<Self.chartChecks where drawn.withLock({ $0 == nil }) { try await Task.sleep(for: .milliseconds(100)) }
+
+        var found = DeepText.passages(for: request.question, question: request.question, in: sources, used: [], limit: DeepPrompt.briefPassageLimit)
+        if isNews { found = (ToolHTTP.untrustedText(sources.map(dated).joined(separator: "\n\n"), limit: 3600), [], sources.map(\.url)) }
+        let facts = DeepCharts.facts(in: Array((drawn.withLock { $0 } ?? []).prefix(1)))
+        let material = [facts, found.text].filter { !$0.isEmpty }.joined(separator: "\n\n")
+        let prompt = isNews
+            ? DeepPrompt.briefNews(request.question, material: material, told: request.told, language: request.language)
+            : DeepPrompt.brief(request.question, material: material, told: request.told, language: request.language)
+        guard let text = try await writeBrief(prompt, material: material, request: request, yield: yield) else { throw TextEngineError.failed }
+
+        var draft = Draft()
+        draft.parts.append(text)
+        draft.cite(found.urls)
+        for _ in 0..<Self.chartChecks where drawn.withLock({ $0 == nil }) { try await Task.sleep(for: .milliseconds(100)) }
+        if let picture = drawn.withLock({ $0?.first }) {
+            draft.parts.append(picture)
+            onStep(ToolActivity(tool: "chart", summary: String(localized: "Added \(1) charts"), ok: true))
+        }
+        if sources.isEmpty {
+            draft.parts.append("*\(DeepLanguage.offline(request.language))*")
+        } else if request.searches, research.isLimited() {
+            draft.parts.append("*\(DeepLanguage.limited(request.language))*")
+        }
+        return finished(draft, titles: Dictionary(sources.map { ($0.url, $0.title) }, uniquingKeysWith: { first, _ in first }), language: request.language)
+    }
+
+    private func briefSources(_ request: DeepRequest) async -> [DeepSource] {
+        guard request.searches else { return [] }
+        let isStatus = DeepIntent.asksStatus(request.question)
+        var query = String(request.question.prefix(300)) + (request.told.isEmpty ? "" : ": details and background")
+        if isStatus {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: request.language)
+            formatter.calendar = calendar
+            formatter.timeZone = calendar.timeZone
+            formatter.setLocalizedDateFormatFromTemplate("MMMMyyyy")
+            query += " " + formatter.string(from: now)
+        }
+        var sources = await research.search(query, isStatus ? "The newest news articles about this, from the last weeks. Prefer quality press." : "Pages that answer this directly, with causes, figures, dates and names. Prefer encyclopedias, official sources and quality press.")
+        if research.isLimited() {
+            let wanted = DeepText.stems(request.question)
+            sources.removeAll { DeepText.stems($0.title).isDisjoint(with: wanted) }
+        }
+        if isStatus {
+            let recent = sources.filter { source in source.date.map { now.timeIntervalSince($0) < Self.recentSeconds } ?? false }
+            if !recent.isEmpty { sources = recent.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) } }
+        }
+        if !request.told.isEmpty {
+            let fresh = sources.filter { !request.told.contains(CoreMLTextEngine.linkDestination($0.url)) }
+            if !fresh.isEmpty { sources = fresh }
+        }
+        return Array(sources.prefix(Self.briefSourceCount))
+    }
+
+    private func storySources(_ stories: [DeepStory], _ request: DeepRequest) async -> [DeepSource] {
+        let chosen = Array(stories.prefix(Self.briefStories))
+        let goesDeeper = !request.told.isEmpty
+        let thin = chosen.filter { goesDeeper || $0.detail.count < 120 }.prefix(2).map(\.url)
+        let pages = request.searches && !thin.isEmpty ? await research.read(thin) : []
+        return chosen.compactMap { story in
+            let page = pages.first { $0.url.host() == story.url.host() && $0.url.path() == story.url.path() }
+            let text = page.map { DeepText.passages(for: story.title, question: story.title, in: [$0], used: [], limit: goesDeeper ? 1600 : 700, perSource: 6).text } ?? story.detail
+            return text.isEmpty && goesDeeper ? nil : DeepSource(title: story.title, url: story.url, date: story.date, text: text)
+        }
+    }
+
+    private func dated(_ source: DeepSource) -> String {
+        let style = Date.FormatStyle(date: .long, time: .omitted, locale: Locale(identifier: "en_US"), calendar: calendar, timeZone: calendar.timeZone)
+        return "Story: \(source.title)\(source.date.map { " (published \($0.formatted(style)))" } ?? "")\n\(source.text)"
+    }
+
+    private func headlines(_ stories: DeepStories, _ request: DeepRequest) -> String {
+        let asked = NewsFeedTool.requestedCount(in: request.question)
+        let count = asked == NewsFeedTool.defaultCount ? Self.usualStories : asked
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: request.language)
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.setLocalizedDateFormatFromTemplate("dMMMHHmm")
+        let items = stories.stories.prefix(count).map { story in
+            let host = (story.url.host() ?? "").replacingOccurrences(of: "www.", with: "")
+            let line = [host, story.date.map(formatter.string(from:)) ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+            let detail = NewsFeedTool.plain(NewsFeedTool.shortened(DeepText.sentences(story.detail).first ?? "", limit: 180))
+            return ["**[\(NewsFeedTool.plain(story.title))](\(CoreMLTextEngine.linkDestination(story.url)))**", detail, "*\(line)*"].filter { !$0.isEmpty }.joined(separator: "\n\n")
+        }
+        return ((stories.onTopic ? [] : [DeepLanguage.noNews(request.language)]) + items).joined(separator: "\n\n")
+    }
+
+    private func writeBrief(_ prompt: String, material: String, request: DeepRequest, yield: @escaping @Sendable (String) -> Void) async throws -> String? {
+        let system = DeepPrompt.briefSystem(language: request.language, now: now, calendar: calendar)
+        var best = ""
+        for attempt in 0..<2 {
+            let words = attempt == 0 ? prompt : prompt + "\n\nWrite only in \(DeepLanguage.name(request.language))."
+            let raw = try await steady(DeepPass(system: system, prompt: words, maxTokens: DeepPrompt.briefTokens)) { text in
+                let (prose, points) = DeepText.outline(LFMPrompt.clean(text, thinking: false, final: false))
+                let shown = DeepText.joined(prose: prose, points: points)
+                if !shown.isEmpty { yield(shown) }
+            }
+            let clean = LFMPrompt.clean(raw, thinking: false, final: true)
+            var (prose, points) = DeepText.outline(clean)
+            if points.count > 1, let last = points.last?.last, !".!?…)”\"".contains(last), points.dropLast().allSatisfy({ $0.hasSuffix(".") }) { points.removeLast() }
+            let plain = DeepText.joined(prose: prose, points: points)
+            prose = polished(prose, material: material, request: request, minimum: 5)
+            if points.isEmpty, let last = prose.popLast() { prose.append(DeepText.ended(last)) }
+            points = polished(points, material: material, request: request, minimum: 2)
+            var said: [Set<String>] = []
+            if !request.told.isEmpty { _ = DeepText.withoutRepeats(request.told, earlier: &said) }
+            let fresh = { (parts: [String]) in parts.compactMap { part -> String? in
+                let text = DeepText.withoutRepeats(part, earlier: &said)
+                return text.isEmpty ? nil : text
+            } }
+            let text = DeepText.joined(prose: fresh(prose), points: fresh(points))
+            guard !TextLanguage.differs(plain, from: request.language) else { continue }
+            if DeepText.words(text) > DeepText.words(best) { best = text }
+            if DeepText.words(best) >= Self.briefMinimum { break }
+        }
+        return best.isEmpty ? nil : best
+    }
+
+    private func polished(_ parts: [String], material: String, request: DeepRequest, minimum: Int) -> [String] {
+        let strict = request.kind == .news && !TextLanguage.differs(material, from: request.language)
+        let facts = DeepFacts(material: material, strict: strict, now: now, calendar: calendar)
+        return parts.compactMap { part in
+            var text = DeepText.withoutTalk(part)
+            if !material.isEmpty { text = facts.checked(checked(text, material: material, question: request.question), minimum: minimum) }
+            return text.isEmpty ? nil : text
+        }
     }
 
     private func topic(_ request: DeepRequest, yield: @escaping @Sendable (String) -> Void) async throws -> String {

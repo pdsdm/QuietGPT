@@ -27,6 +27,23 @@ struct DeepIntentTests {
         #expect(DeepIntent.request(prompt, history: [], autoSearch: true) == nil)
     }
 
+    @Test(arguments: ["Investiga a fondo la historia de Barcelona", "Hazme un informe sobre el cambio climático", "Write a report about black holes"])
+    func onlyReportsAreExtended(prompt: String) {
+        #expect(DeepIntent.request(prompt, history: [], autoSearch: true)?.extended == true)
+    }
+
+    @Test(arguments: ["¿Por qué cayó el Imperio romano?", "¿Qué ha pasado con Milei, cómo está la cosa?", "Explain how black holes form", "Dame las noticias de hoy"])
+    func usualQuestionsAreBrief(prompt: String) {
+        #expect(DeepIntent.request(prompt, history: [], autoSearch: true)?.extended == false)
+    }
+
+    @Test func moreInfoCarriesTheEarlierAnswer() {
+        let history = turns("Explain how black holes form", "A star collapses.")
+        let request = DeepIntent.request("tell me more", history: history, autoSearch: true)
+        #expect(request?.told == "A star collapses.")
+        #expect(request?.extended == false)
+    }
+
     @Test func moreInfoKeepsTheNewsTopic() {
         let history = turns("Give me the news from NYC from last week", "## One\n\nText", "Give me the most recent news from Chicago from yesterday", "**[First story](https://a.com/1)**\n\n**[Second story](https://a.com/2)**")
         let request = DeepIntent.request("pero dame mas info", history: history, autoSearch: true)
@@ -65,12 +82,39 @@ struct DeepWriterTests {
             let index = count.withLock { value in defer { value += 1 }; return value }
             return "- " + Self.bodies[index % 3].replacingOccurrences(of: ". ", with: ".\n- ")
         }
-        let text = try await writer.answer(DeepRequest(kind: .topic, question: "Why did Rome fall?", language: "en", searches: true)) { _ in }
+        let text = try await writer.answer(DeepRequest(kind: .topic, question: "Why did Rome fall?", language: "en", searches: true, extended: true)) { _ in }
 
         #expect(DeepIntent.titles(in: text) == ["Military pressure on borders", "Economic trouble and taxes", "Modern debate among scholars"])
         #expect(!text.contains("\n- "))
         #expect(text.contains("```chart"))
         #expect(text.contains("https://example.com/rome"))
+    }
+
+    @Test func aBriefAnswerUsesOnePass() async throws {
+        let count = OSAllocatedUnfairLock(initialState: 0)
+        let writer = writer { _, _ in
+            count.withLock { $0 += 1 }
+            return Self.bodies[0] + "\n\n- **Taxes:** Farmers left the northern provinces.\n- **Power:** Generals fought each other for power."
+        }
+        let text = try await writer.answer(DeepRequest(kind: .topic, question: "Why did Rome fall?", language: "en", searches: true)) { _ in }
+
+        #expect(count.withLock { $0 } == 1)
+        #expect(text.contains("\n- **Power:** Generals"))
+        #expect(!text.contains("## Mil"))
+        #expect(text.contains("```chart"))
+        #expect(text.contains("https://example.com/rome"))
+    }
+
+    @Test func generalNewsAreAListWithoutWriting() async throws {
+        let stories = (1...7).map { DeepStory(title: "Story number \($0)", url: URL(string: "https://example.com/\($0)")!, detail: "Detail \($0) of the story.") }
+        let writer = writer(stories: DeepStories(stories: stories)) { _, _ in
+            Issue.record("No pass is necessary")
+            return ""
+        }
+        let text = try await writer.answer(DeepRequest(kind: .news, question: "Give me the news", language: "en", searches: true)) { _ in }
+
+        #expect(DeepIntent.titles(in: text) == (1...5).map { "Story number \($0)" })
+        #expect(DeepIntent.stories(in: text).count == 5)
     }
 
     @Test func aSearchLimitGivesAShorterHonestAnswer() async throws {
@@ -85,7 +129,7 @@ struct DeepWriterTests {
             let index = count.withLock { value in defer { value += 1 }; return value }
             return Self.bodies[index % 3]
         }, onStep: { _ in })
-        let text = try await writer.answer(DeepRequest(kind: .topic, question: "Why did Rome fall?", language: "en", searches: true)) { _ in }
+        let text = try await writer.answer(DeepRequest(kind: .topic, question: "Why did Rome fall?", language: "en", searches: true, extended: true)) { _ in }
 
         #expect(text.contains("reached its limit for today"))
         #expect(!text.contains("example.org"))
@@ -100,7 +144,7 @@ struct DeepWriterTests {
             if index == 0 { throw DeepError.paused }
             return Self.bodies[0]
         }
-        let text = try await writer.answer(DeepRequest(kind: .news, question: "News", language: "en", searches: true)) { _ in }
+        let text = try await writer.answer(DeepRequest(kind: .news, question: "News", language: "en", searches: true, extended: true)) { _ in }
 
         #expect(text.contains("Emperors borrowed silver"))
         #expect(DeepIntent.titles(in: text) == ["Senate votes on grain taxes"])

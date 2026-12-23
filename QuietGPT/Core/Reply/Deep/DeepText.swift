@@ -182,6 +182,26 @@ nonisolated enum DeepText {
         return paragraphs.joined(separator: "\n\n")
     }
 
+    static func outline(_ text: String) -> (prose: [String], points: [String]) {
+        var prose: [String] = []
+        var points: [String] = []
+        for line in text.components(separatedBy: "\n") {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.count < 3 || trimmed.range(of: #"^(#{1,6}\s|[-*_=]{3,}$|\||```)"#, options: .regularExpression) != nil { continue }
+            if trimmed.range(of: #"^\*\*[^*]{1,90}\*\*:?$"#, options: .regularExpression) != nil { continue }
+            if let marker = trimmed.range(of: #"^(?:[-*•▪◦]|\d{1,2}[.)])\s+"#, options: .regularExpression) {
+                points.append(String(trimmed[marker.upperBound...]))
+            } else {
+                prose.append(trimmed)
+            }
+        }
+        return (Array(prose.prefix(4)), Array(points.prefix(3)))
+    }
+
+    static func joined(prose: [String], points: [String]) -> String {
+        (prose + [points.map { "- " + $0 }.joined(separator: "\n")]).filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+
     static func withoutRepeats(_ text: String, earlier: inout [Set<String>]) -> String {
         text.components(separatedBy: "\n\n").compactMap { paragraph -> String? in
             let kept = sentences(paragraph).filter { sentence in

@@ -48,20 +48,26 @@ nonisolated enum DeepIntent {
         guard !trimmed.isEmpty, trimmed.count <= 400, !has(short, text), !ToolRouter.needsTools(trimmed) else { return nil }
         let language = DeepLanguage.code(of: trimmed, history: history)
         if let follow = followUp(trimmed, text: text, history: history) {
-            let answer = follow.news ? history.last { $0.role == .assistant }?.text ?? "" : ""
-            return DeepRequest(kind: follow.news ? .news : .topic, question: follow.question, language: language, searches: forceSearch || (autoSearch && mayLeave(follow.question)), covered: follow.covered, stories: stories(in: answer), told: answer)
+            let answer = follow.more ? history.last { $0.role == .assistant }?.text ?? "" : ""
+            return DeepRequest(kind: follow.news ? .news : .topic, question: follow.question, language: language, searches: forceSearch || (autoSearch && mayLeave(follow.question)), extended: has(report, text), covered: follow.covered, stories: follow.news ? stories(in: answer) : [], told: answer)
         }
         let previous = history.last { $0.role == .user }?.text
         if let place = NewsFeedTool.followUp(trimmed, previous: previous) {
             return DeepRequest(kind: .news, question: place, language: DeepLanguage.code(of: previous ?? trimmed, history: []), searches: autoSearch || forceSearch)
         }
         if NewsFeedTool.requestsHeadlines(trimmed) {
-            return DeepRequest(kind: .news, question: trimmed, language: language, searches: autoSearch || forceSearch)
+            return DeepRequest(kind: .news, question: trimmed, language: language, searches: autoSearch || forceSearch, extended: has(report, text))
         }
         let asksReport = has(reportRequest, text)
         guard asksReport || (!has(other, text) && !has(secondPerson, text) && !has(quickFact, text) && has(explains, text)) else { return nil }
         guard asksReport || text.split(separator: " ").count >= 3 else { return nil }
         return DeepRequest(kind: .topic, question: subject(of: trimmed), language: language, searches: forceSearch || (autoSearch && mayLeave(trimmed)), extended: has(report, text))
+    }
+
+    private static let status = compile(#"\b(ha pasado|esta pasando|paso con|que tal|como (esta|estan|va|van|sigue|siguen|anda)|ultim[oa]s?|ahora|actual|actualmente|actualidad|reciente|recientes|novedades|hoy|esta semana|este mes|latest|recent|recently|currently|right now|now|today|this (week|month)|happened (to|with)|happening|going on|ha passat|com (esta|va)|darrer\w*|avui|ara|en ce moment|actuellement|aktuell\w*)\b"#)
+
+    static func asksStatus(_ question: String) -> Bool {
+        has(status, plain(question))
     }
 
     static func mayLeave(_ question: String) -> Bool {
@@ -79,7 +85,7 @@ nonisolated enum DeepIntent {
         return rest.count >= 3 ? rest : prompt
     }
 
-    private static func followUp(_ prompt: String, text: String, history: [ChatTurn]) -> (question: String, news: Bool, covered: [String])? {
+    private static func followUp(_ prompt: String, text: String, history: [ChatTurn]) -> (question: String, news: Bool, covered: [String], more: Bool)? {
         guard let answer = history.last(where: { $0.role == .assistant })?.text, !answer.isEmpty else { return nil }
         let words = text.split(separator: " ").map(String.init)
         guard !words.isEmpty, words.count <= 14 else { return nil }
@@ -87,7 +93,7 @@ nonisolated enum DeepIntent {
         if titles.count > 1, words.count <= 12, has(more, text) || words.count <= 4,
            let index = ordinals.first(where: { !$0.1.isDisjoint(with: words) })?.0 {
             let position = index < 0 ? titles.count - 1 : index
-            if titles.indices.contains(position) { return (titles[position], false, []) }
+            if titles.indices.contains(position) { return (titles[position], false, [], false) }
         }
         let extra = words.filter { !moreFiller.contains($0) }
         if has(more, text), !extra.isEmpty, titles.count > 1 {
@@ -95,12 +101,12 @@ nonisolated enum DeepIntent {
                 let stems = DeepText.stems(title)
                 return (title, extra.filter { word in stems.contains(String(word.prefix(6))) }.count)
             }.max { $0.1 < $1.1 }
-            if let match, match.1 > 0, match.1 * 2 >= extra.count { return (match.0, false, []) }
+            if let match, match.1 > 0, match.1 * 2 >= extra.count { return (match.0, false, [], false) }
         }
         guard has(more, text), extra.isEmpty, let origin = origin(of: history) else { return nil }
         let news = NewsFeedTool.requestsHeadlines(origin)
         let why = has(compile(#"\b(why|por que|per que)\b"#), text)
-        return (why && !news ? "\(prompt.trimmingCharacters(in: .punctuationCharacters)): \(origin)" : origin, news, news ? [] : titles)
+        return (why && !news ? "\(prompt.trimmingCharacters(in: .punctuationCharacters)): \(origin)" : origin, news, news ? [] : titles, true)
     }
 
     private static func origin(of history: [ChatTurn]) -> String? {

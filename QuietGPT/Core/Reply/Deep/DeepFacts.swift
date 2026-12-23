@@ -21,11 +21,11 @@ nonisolated struct DeepFacts {
         stems = Self.stems(material)
     }
 
-    func checked(_ text: String) -> String {
+    func checked(_ text: String, minimum: Int = 5) -> String {
         text.components(separatedBy: "\n\n").compactMap { paragraph -> String? in
             let kept = DeepText.sentences(paragraph).map(withRightDay).filter { !accusesWrongly($0) && (!strict || isSupported($0)) }
             let result = kept.joined(separator: " ")
-            return DeepText.words(result) < 5 ? nil : result
+            return DeepText.words(result) < minimum ? nil : result
         }.joined(separator: "\n\n")
     }
 

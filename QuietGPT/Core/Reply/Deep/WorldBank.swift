@@ -235,8 +235,8 @@ nonisolated enum WorldBank {
     }
 
     static func missingYear(in question: String, chart: String) -> (asked: Int, last: Int)? {
-        guard let asked = years(in: DeepIntent.plain(question)).max(), let match = chart.firstMatch(of: /\(([A-Za-z0-9_.]{4,24})\)\.[^"]*?(\d{4})\./),
-              WorldBankIndicator.find(String(match.1)) != nil, let last = Int(match.2), asked > last else { return nil }
+        guard let asked = years(in: DeepIntent.plain(question)).max(), let match = chart.firstMatch(of: /\(([A-Za-z0-9_.-]{4,80})\)\.[^"]*?(\d{4})\./),
+              WorldBankIndicator.find(String(match.1)) != nil || chart.contains(WorldInData.name), let last = Int(match.2), asked > last else { return nil }
         return (asked, last)
     }
 

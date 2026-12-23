@@ -15,7 +15,12 @@ enum DeepBench {
             now: now,
             calendar: .current,
             pass: { pass, yield in
-                try await runner.run(system: pass.system, prompt: pass.prompt, maxTokens: pass.maxTokens, settings: settings, stopsLoops: true, yield: yield).text
+                var settings = settings
+                if pass.exact {
+                    settings.temperature = 0
+                    settings.penalty = 1
+                }
+                return try await runner.run(system: pass.system, prompt: pass.prompt, maxTokens: pass.maxTokens, settings: settings, stopsLoops: true, yield: yield).text
             },
             onStep: { log.add($0) }
         )

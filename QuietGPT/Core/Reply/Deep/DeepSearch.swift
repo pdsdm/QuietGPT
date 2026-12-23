@@ -28,7 +28,8 @@ nonisolated extension DeepResearch {
                 await DeepNews(web: web, calendar: calendar, fetch: fetch).stories(question, language: language, now: now)
             },
             charts: charts,
-            isLimited: { connection.map { MCPConnector.isLimited($0.endpoint) } ?? false }
+            isLimited: { connection.map { MCPConnector.isLimited($0.endpoint) } ?? false },
+            load: fetch
         )
     }
 }

@@ -32,7 +32,7 @@ nonisolated struct DeepWriter: Sendable {
     static let briefStories = 4
     static let briefMinimum = 20
     static let chartChecks = 15
-    static let requestedChartChecks = 60
+    static let requestedChartChecks = 120
     static let recentSeconds = 45.0 * 86_400
 
     func answer(_ request: DeepRequest, yield: @escaping @Sendable (String) -> Void) async throws -> String {
@@ -63,10 +63,14 @@ nonisolated struct DeepWriter: Sendable {
         let charts = Task {
             guard request.searches, !isNews else { return }
             var blocks = await research.charts(request.question, request.language, sources)
+            if blocks.isEmpty, request.chart, !Task.isCancelled, let found = await openChart(request) {
+                page.withLock { $0 = found.page }
+                blocks = [found.chart]
+            }
             if blocks.isEmpty, request.chart, !Task.isCancelled {
                 blocks = await research.charts(request.question, request.language, await research.read(sources.map(\.url)))
             }
-            page.withLock { $0 = blocks.first.flatMap { WorldBank.page(for: $0, question: request.question, language: request.language) } }
+            page.withLock { $0 = $0 ?? blocks.first.flatMap { WorldBank.page(for: $0, question: request.question, language: request.language) } }
             drawn.withLock { [blocks] in $0 = blocks }
         }
         defer { charts.cancel() }
@@ -109,6 +113,16 @@ nonisolated struct DeepWriter: Sendable {
         var titles = Dictionary(sources.map { ($0.url, $0.title) }, uniquingKeysWith: { first, _ in first })
         if let page = page.withLock({ $0 }) { titles[page.url] = page.title }
         return finished(draft, titles: titles, language: request.language)
+    }
+
+    private func openChart(_ request: DeepRequest) async -> WorldInData.Found? {
+        guard let load = research.load else { return nil }
+        let data = WorldInData(fetch: load, ask: { prompt, tokens in
+            let work = DeepPass(system: "You are a precise assistant. You write only what the user asks for.", prompt: prompt, maxTokens: tokens, exact: true)
+            let raw = try? await steady(work) { _ in }
+            return LFMPrompt.clean(raw ?? "", thinking: false, final: true)
+        }, now: now)
+        return await data.chart(for: request.question, language: request.language)
     }
 
     private func briefSources(_ request: DeepRequest) async -> [DeepSource] {

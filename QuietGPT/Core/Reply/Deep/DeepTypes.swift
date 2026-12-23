@@ -30,6 +30,7 @@ nonisolated struct DeepResearch: Sendable {
     var stories: @Sendable (_ question: String, _ language: String, _ now: Date) async -> DeepStories
     var charts: @Sendable (_ question: String, _ language: String, _ sources: [DeepSource]) async -> [String]
     var isLimited: @Sendable () -> Bool = { false }
+    var load: (@Sendable (URLRequest) async throws -> (Data, URLResponse))?
 }
 
 nonisolated enum DeepError: Error {
@@ -40,4 +41,5 @@ nonisolated struct DeepPass: Sendable {
     let system: String
     let prompt: String
     let maxTokens: Int
+    var exact = false
 }

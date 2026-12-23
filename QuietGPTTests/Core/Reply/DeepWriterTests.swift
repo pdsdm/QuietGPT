@@ -20,8 +20,8 @@ struct DeepIntentTests {
     }
 
     @Test(arguments: [
-        "Hola", "What is the capital of France?", "Explain black holes in one sentence", "Translate good morning to Spanish",
-        "Write an email to my boss", "Who are you?", "Remind me to call mum tomorrow", "Is a tomato a fruit? Yes or no", "¿Cuántos años tiene Messi?",
+        "Hola", "Explain black holes in one sentence", "Translate good morning to Spanish",
+        "Write an email to my boss", "Who are you?", "Remind me to call mum tomorrow", "Hazme un plan de 3 días en Roma", "¿Quién es el presidente de Francia?",
     ])
     func otherMessagesStayShort(prompt: String) {
         #expect(DeepIntent.request(prompt, history: [], autoSearch: true) == nil)
@@ -111,7 +111,7 @@ struct DeepIntentTests {
     }
 
     @Test(arguments: [
-        ("Cuanta gente vive en Malasya? dame grafico desde el 1900 hasta hoy", "Cuanta gente vive en Malasia desde el 1900 hasta hoy"),
+        ("Cuanta gente vive en Malasya? dame grafico desde el 1900 hasta hoy", "Cuánta gente vive en Malasia desde el 1900 hasta hoy"),
         ("¿Cuál es la inflación de España? Hazme un gráfico", "Cuál es la inflación de España"),
         ("población de Francia en un gráfico", "población de Francia"),
         ("dame un gráfico o una tabla de la población de Italia", "población de Italia"),
@@ -126,11 +126,11 @@ struct DeepIntentTests {
         var history = turns("Cuanta gente vive en Malasya? dame grafico desde el 1900 hasta hoy", "No he encontrado datos.")
         let second = DeepIntent.request("he dicho habitantes en Malasia pais!", history: history, autoSearch: true)
         #expect(second?.chart == true)
-        #expect(second?.question == "habitantes en Malasia pais desde el 1900 hasta hoy")
+        #expect(second?.question == "habitantes en Malasia país desde el 1900 hasta hoy")
         history += turns("he dicho habitantes en Malasia pais!", "34 millones")
         for prompt in ["y el grafico?", "pero dame grafico o una tabla de esto"] {
             let request = DeepIntent.request(prompt, history: history, autoSearch: true)
-            #expect(request?.question == "habitantes en Malasia pais desde el 1900 hasta hoy")
+            #expect(request?.question == "habitantes en Malasia país desde el 1900 hasta hoy")
             #expect(request?.chart == true)
             history += turns(prompt, "x")
         }
@@ -170,7 +170,7 @@ struct DeepWriterTests {
 
     private func writer(stories: DeepStories = DeepStories(), pass: @escaping DeepWriter.Pass) -> DeepWriter {
         let source = DeepSource(title: "Rome", url: URL(string: "https://example.com/rome")!, text: Self.filler)
-        let research = DeepResearch(search: { _, _ in [source] }, read: { urls in urls.map { DeepSource(title: "Page", url: $0, text: Self.filler + " " + Self.bodies[0]) } }, stories: { _, _, _ in stories }, charts: { _, _, _ in ["```chart\n{}\n```"] })
+        let research = DeepResearch(search: { _, _ in [source] }, read: { urls in urls.map { DeepSource(title: "Page", url: $0, text: Self.filler + " " + Self.bodies.joined(separator: " ")) } }, stories: { _, _, _ in stories }, charts: { _, _, _ in ["```chart\n{}\n```"] })
         return DeepWriter(research: research, now: Date(timeIntervalSince1970: 1_798_000_000), calendar: Calendar(identifier: .gregorian), pass: pass, onStep: { _ in })
     }
 
@@ -231,7 +231,7 @@ struct DeepWriterTests {
     }
 
     @Test func aSearchLimitGivesAShorterHonestAnswer() async throws {
-        let source = DeepSource(title: "Rome", url: URL(string: "https://example.com/rome")!, text: Self.filler)
+        let source = DeepSource(title: "Rome", url: URL(string: "https://example.com/rome")!, text: Self.filler + " " + Self.bodies.joined(separator: " "))
         let other = DeepSource(title: "Biography of a singer", url: URL(string: "https://example.org/singer")!, text: Self.filler)
         let research = DeepResearch(search: { query, _ in query.contains(":") ? [other] : [source] }, read: { _ in [] }, stories: { _, _, _ in DeepStories() }, charts: { _, _, _ in [] }, isLimited: { true })
         let prompts = OSAllocatedUnfairLock(initialState: [String]())

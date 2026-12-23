@@ -16,6 +16,9 @@ nonisolated struct DeepRequest: Equatable, Sendable {
     var told = ""
     var chart = false
     var table = false
+    var quick = false
+    var reference = false
+    var rough = false
 }
 
 nonisolated enum DeepIntent {
@@ -46,12 +49,51 @@ nonisolated enum DeepIntent {
     }
 
     static func request(_ prompt: String, history: [ChatTurn], autoSearch: Bool, forceSearch: Bool = false) -> DeepRequest? {
+        guard var request = route(prompt, history: history, autoSearch: autoSearch, forceSearch: forceSearch) else { return nil }
+        request.rough = request.kind == .topic && request.searches && Spelling.isRough(prompt)
+        if request.kind == .topic, request.searches, !request.chart, !request.extended, !forceSearch { request.reference = isStable(request.question) }
+        return request
+    }
+
+    private static let changing = compile(#"\b(proxim\w*|next|nuevo|nueva|new|mejor|mejores|millor|millors|best|top|compro|comprar|comprarme|buy|recom\w*|barat\w*|cheap\w*|precios?|prices?|preus?|euros?|dolar\w*|dollars?|20(2[4-9]|3\d)|mundial|champions|liga|elecciones|elections?|ranking|que pais(es)?|which countr(y|ies)|bitcoin|alquiler|salari\w*|sueldo\w*)\b"#)
+    private static let advice = compile(#"^\W*(como (puedo|quito|limpio|hago|empiezo|se (hace|hacen|cocina|prepara|limpia|quita|arregla))|how (can|do|should) i|com (puc|es fa|faig)|ideas?|dame (ideas|consejos)|consejos|tips|hazme un (plan|itinerario)|receta)\b"#)
+
+    static func isStable(_ question: String) -> Bool {
+        let text = plain(question)
+        if Encyclopedia.named(in: question, language: DeepLanguage.code(of: question, history: [])) != nil { return true }
+        return !has(changing, text) && !has(advice, text) && !SearchIntent.changesOften(question) && !asksStatus(question) && !SearchIntent.asksFigure(question) && WorldBank.plan(for: question) == nil
+    }
+
+    private static let asking = compile(#"^\W*((y|i|and|oye|hey|dime|sabes|tell me|a|de|en|con|desde|hasta) )*(que|cual|cuales|quien|quienes|cuando|cuant[oa]s?|donde|como|por que|para que|what|which|who|whom|when|where|why|how|quin|quina|quins|quines|qui|quan|quant|quanta|quants|quantes|on|com|per que|resume|resumeme|summari[sz]e|diferencias?|differences?|es|son|is|are|do|does|did|existe|existen|tenemos|tiene|tienen|puede|pueden)\b"#)
+    private static let keepsTools = compile(#"\b(tiempo (hace|hara|va)|el tiempo|weather|temps (fa|fara)|llover|llovera|temperatura (en|hoy)|presidente?|presidenta|primer ministr\w|prime minister|alcalde\w*|mayor|ceo|entrenador\w*|coach|horarios?|abiert[oa]s?|open)\b"#)
+
+    private static func knowledge(_ prompt: String, text: String, language: String, isShort: Bool) -> DeepRequest? {
+        guard has(asking, text), !has(other, text), !has(secondPerson, text), !has(keepsTools, text), !NewsFeedTool.asksNews(prompt), mayLeave(prompt), text.split(separator: " ").count >= 2 else { return nil }
+        let isQuick = isShort || !has(meaning, text) && (has(quickFact, text) || !has(explains, text))
+        return DeepRequest(kind: .topic, question: subject(of: prompt), language: language, searches: true, quick: isQuick)
+    }
+
+    private static let meaning = compile(#"\b(quien(es)? (es|son|fue|fueron|era|eran)|qui (es|era|va ser|fou)|who (is|was|were|are)|de que (trata|va)|quer(ia|er) decir|quiso decir|significa|significado|resume|resumeme|summari[sz]e|about|mean|means|meant|que vol dir|de que tracta)\b"#)
+
+    private static let elliptical = compile(#"^\W*(y|i|and|e|et|und) (a |de |en |con |desde |hasta )?(que|cual|quien|cuando|cuant[oa]s?|donde|como|por que|what|who|when|where|why|how|quan|on|com|per que|qui)\b"#)
+
+    private static func continued(_ prompt: String, text: String, history: [ChatTurn]) -> String? {
+        guard has(elliptical, text), text.split(separator: " ").count <= 7, WikipediaSearchTool.name(in: prompt) == nil, let topic = origin(of: history) else { return nil }
+        return "\(prompt.trimmingCharacters(in: CharacterSet(charactersIn: "¿?¡!. "))): \(topic)"
+    }
+
+    private static func route(_ original: String, history: [ChatTurn], autoSearch: Bool, forceSearch: Bool) -> DeepRequest? {
+        let prompt = WorldBank.corrected(Spelling.corrected(original))
         let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         let text = plain(trimmed)
-        guard !trimmed.isEmpty, trimmed.count <= 400, !has(short, text), !ToolRouter.needsTools(trimmed) else { return nil }
-        let language = DeepLanguage.code(of: trimmed, history: history)
+        guard !trimmed.isEmpty, trimmed.count <= 400, !ToolRouter.needsTools(trimmed) else { return nil }
+        let language = Spelling.isSlang(original) ? "es" : DeepLanguage.code(of: trimmed, history: history)
+        if has(short, text) { return autoSearch ? knowledge(trimmed, text: text, language: language, isShort: true) : nil }
         if let request = chartRequest(trimmed, text: text, history: history, language: language, searches: autoSearch || forceSearch) { return request }
         if let follow = followUp(trimmed, text: text, history: history) {
+            if !follow.more, let story = stories(in: history.last { $0.role == .assistant }?.text ?? "").first(where: { $0.title == follow.question }) {
+                return DeepRequest(kind: .news, question: story.title, language: language, searches: autoSearch || forceSearch, extended: has(long, text), stories: [story], told: story.title)
+            }
             let answer = follow.more ? history.last { $0.role == .assistant }?.text ?? "" : ""
             return DeepRequest(kind: follow.news ? .news : .topic, question: follow.question, language: language, searches: forceSearch || (autoSearch && mayLeave(follow.question)), extended: has(long, text), covered: follow.covered, stories: follow.news ? stories(in: answer) : [], told: answer)
         }
@@ -67,13 +109,18 @@ nonisolated enum DeepIntent {
         if NewsFeedTool.requestsHeadlines(trimmed) {
             return DeepRequest(kind: .news, question: trimmed, language: language, searches: autoSearch || forceSearch, extended: has(long, text))
         }
+        if autoSearch, let whole = continued(trimmed, text: text, history: history), mayLeave(whole) {
+            return DeepRequest(kind: .topic, question: whole, language: language, searches: true, quick: true)
+        }
         let asksReport = has(reportRequest, text) || has(schoolwork, text)
         let asksWeb = forceSearch && !has(quickFact, text) && !NewsFeedTool.asksNews(trimmed)
         let asksFigure = SearchIntent.asksFigure(trimmed) && (autoSearch || forceSearch) && mayLeave(trimmed)
         let isFigure = asksFigure || WorldBank.plan(for: trimmed) != nil
-        guard asksReport || (!has(other, text) && !has(secondPerson, text) && (asksFigure || !has(quickFact, text)) && (isFigure || asksWeb || has(explains, text))) else { return nil }
-        guard asksReport || isFigure || asksWeb || text.split(separator: " ").count >= 3 else { return nil }
-        return DeepRequest(kind: .topic, question: subject(of: trimmed), language: language, searches: forceSearch || (autoSearch && mayLeave(trimmed)), extended: has(long, text))
+        let isAsked = asksReport || (!has(other, text) && !has(secondPerson, text) && (isFigure || !has(quickFact, text)) && (isFigure || asksWeb || has(explains, text)))
+        guard isAsked, asksReport || isFigure || asksWeb || text.split(separator: " ").count >= 3 else {
+            return autoSearch ? knowledge(trimmed, text: text, language: language, isShort: false) : nil
+        }
+        return DeepRequest(kind: .topic, question: subject(of: trimmed), language: language, searches: forceSearch || (autoSearch && mayLeave(trimmed)), extended: has(long, text), quick: isFigure && has(quickFact, text) && !has(long, text))
     }
 
     private static let status = compile(#"\b(ha pasado|esta pasando|paso con|que tal|como (esta|estan|va|van|sigue|siguen|anda)|ultim[oa]s?|ahora|actual|actualmente|actualidad|reciente|recientes|novedades|hoy|esta semana|este mes|latest|recent|recently|currently|right now|now|today|this (week|month)|happened (to|with)|happening|going on|ha passat|com (esta|va)|darrer\w*|avui|ara|en ce moment|actuellement|aktuell\w*)\b"#)
@@ -240,6 +287,11 @@ nonisolated enum DeepIntent {
         let words = text.split(separator: " ").map(String.init)
         guard !words.isEmpty, words.count <= 14 else { return nil }
         let titles = titles(in: answer)
+        let listed = titles.isEmpty ? stories(in: answer).map(\.title) : []
+        if listed.count > 1, words.count <= 12, has(more, text), let index = ordinals.first(where: { !$0.1.isDisjoint(with: words) })?.0 {
+            let position = index < 0 ? listed.count - 1 : index
+            if listed.indices.contains(position) { return (listed[position], false, [], false) }
+        }
         if titles.count > 1, words.count <= 12, has(more, text) || words.count <= 4,
            let index = ordinals.first(where: { !$0.1.isDisjoint(with: words) })?.0 {
             let position = index < 0 ? titles.count - 1 : index
@@ -264,7 +316,7 @@ nonisolated enum DeepIntent {
             guard turn.role == .user else { return false }
             return hasTopic(turn.text.replacingOccurrences(of: correction, with: "", options: .regularExpression))
         }.map { turn in
-            let text = String(turn.text.prefix(300))
+            let text = Spelling.corrected(String(turn.text.prefix(300)))
             let topic = has(chartWord, plain(text)) || has(tableWord, plain(text)) || isCorrection(text) ? cleaned(text) : subject(of: text)
             let asked = history.filter { $0.role == .user }.map(\.text)
             return isCorrection(text) ? withRange(topic, from: asked) : topic
@@ -272,9 +324,14 @@ nonisolated enum DeepIntent {
     }
 
     static func stories(in answer: String) -> [DeepStory] {
-        answer.components(separatedBy: "\n").compactMap { line in
+        let headed = answer.components(separatedBy: "\n").compactMap { line -> DeepStory? in
             guard let match = line.wholeMatch(of: /\s*(?:#{2,3} |\*\*)\[((?:\\.|[^\]])*)\]\((https:[^)\s]+)\)(?:\*\*)?\s*/), let url = URL(string: String(match.2)) else { return nil }
             return DeepStory(title: String(match.1).replacingOccurrences(of: "\\", with: ""), url: url)
+        }
+        if !headed.isEmpty { return headed }
+        return answer.components(separatedBy: "\n").compactMap { line in
+            guard let match = line.wholeMatch(of: /\s*\d+\. \[((?:\\.|[^\]])*)\]\((https:[^)\s]+)\).*/), let url = URL(string: String(match.2)) else { return nil }
+            return DeepStory(title: String(match.1).replacingOccurrences(of: "\\", with: "").trimmingCharacters(in: CharacterSet(charactersIn: "… ")), url: url)
         }
     }
 
@@ -347,6 +404,26 @@ nonisolated enum DeepLanguage {
         case "fr": "La recherche gratuite a atteint sa limite du jour. Cette réponse utilise moins de sources et peut manquer de données récentes."
         case "de": "Die kostenlose Suche hat ihr Tageslimit erreicht. Diese Antwort nutzt weniger Quellen und enthält vielleicht keine aktuellen Daten."
         default: "The free search has reached its limit for today. This answer uses fewer sources and may not have recent data."
+        }
+    }
+
+    static func unsearched(_ code: String) -> String {
+        switch code {
+        case "es": "No he podido buscar esto ahora, y es un dato que cambia. Prueba otra vez en unos minutos."
+        case "ca": "No he pogut buscar això ara, i és una dada que canvia. Torna-ho a provar d'aquí a uns minuts."
+        case "fr": "Je n'ai pas pu chercher cela maintenant, et cette information change. Réessaie dans quelques minutes."
+        case "de": "Ich konnte das gerade nicht suchen, und diese Angabe ändert sich. Versuche es in ein paar Minuten noch einmal."
+        default: "I could not search for this now, and it is a fact that changes. Try again in a few minutes."
+        }
+    }
+
+    static func unread(_ code: String) -> String {
+        switch code {
+        case "es": "No he podido abrir esta noticia. Puedes leerla aquí:"
+        case "ca": "No he pogut obrir aquesta notícia. La pots llegir aquí:"
+        case "fr": "Je n'ai pas pu ouvrir cet article. Tu peux le lire ici :"
+        case "de": "Ich konnte diesen Artikel nicht öffnen. Du kannst ihn hier lesen:"
+        default: "I could not open this story. You can read it here:"
         }
     }
 

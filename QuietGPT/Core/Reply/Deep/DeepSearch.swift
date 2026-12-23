@@ -26,8 +26,9 @@ nonisolated extension DeepResearch {
                 }
                 let found = DeepText.sources(in: await web.search(query, objective: objective, count: 6))
                 guard found.isEmpty, !Task.isCancelled else { return await filled(found, fetch: fetch) }
-                if let articles { return articles }
-                return await wikipedia.sources(query, language: language)
+                let last: [DeepSource]
+                if let articles { last = articles } else { last = await wikipedia.sources(query, language: language) }
+                return WikipediaSearchTool.answers(query, with: last) ? last : last.filter { WikipediaSearchTool.isAbout(query, $0) }
             },
             read: { urls in
                 let direct = await PageReader(fetch: fetch).read(urls)

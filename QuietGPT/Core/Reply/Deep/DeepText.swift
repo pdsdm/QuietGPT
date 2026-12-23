@@ -224,6 +224,10 @@ nonisolated enum DeepText {
         return (Array(prose.prefix(4)), Array(points.prefix(limit)))
     }
 
+    static func evenBold(_ text: String) -> String {
+        (text.components(separatedBy: "**").count - 1).isMultiple(of: 2) ? text : text.replacingOccurrences(of: "**", with: "").trimmingCharacters(in: .whitespaces)
+    }
+
     static func tightBold(_ text: String) -> String {
         guard text.hasPrefix("**"), let end = text.range(of: "**", range: text.index(text.startIndex, offsetBy: 2)..<text.endIndex) else { return text }
         let inner = text[text.index(text.startIndex, offsetBy: 2)..<end.lowerBound].trimmingCharacters(in: .whitespaces)

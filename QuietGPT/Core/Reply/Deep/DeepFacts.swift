@@ -42,6 +42,10 @@ nonisolated struct DeepFacts {
         return Self.names(in: sentence).allSatisfy { name in Self.tokens(name).allSatisfy { words.contains($0) || $0.count < 3 } }
     }
 
+    func strangers(in sentence: String) -> Int {
+        Self.names(in: sentence).count { name in !Self.tokens(name).allSatisfy { words.contains($0) || $0.count < 3 } }
+    }
+
     private func subject(of sentence: String) -> String? {
         guard let word = sentence.split(whereSeparator: \.isWhitespace).first?.trimmingCharacters(in: CharacterSet.alphanumerics.inverted), word.count >= 3, word.first?.isUppercase == true else { return nil }
         let pattern = "[\\p{Ll},] " + NSRegularExpression.escapedPattern(for: word) + "\\b"
@@ -113,7 +117,7 @@ nonisolated struct DeepFacts {
         var found: [String] = []
         for (index, piece) in pieces.enumerated() {
             let word = piece.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
-            guard word.count >= 3, word.first?.isUppercase == true else { continue }
+            guard word.count(where: \.isLetter) >= 3, word.first?.isUppercase == true else { continue }
             if index == 0 {
                 let next = pieces.dropFirst().first?.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
                 guard next?.first?.isUppercase == true, !openers.contains(ToolRouter.normalized(word)) else { continue }

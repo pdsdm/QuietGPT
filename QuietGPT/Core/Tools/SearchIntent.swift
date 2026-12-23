@@ -116,10 +116,25 @@ nonisolated enum SearchIntent {
         #"总统|总理|市长|价格|最新|総理|首相|大統領|市長|値段|価格|대통령|총리|시장|가격|رئيس|سعر|राष्ट्रपति|प्रधानमंत्री"#,
     ])
 
-    static func changesOften(_ question: String) -> Bool {
+    private static let wide = compile([
+        #"\b(mas|menos|mayor|menor|most|largest|biggest|smallest|fastest|tallest|longest|oldest|richest|\w+est)\b.{1,40}\b(del mundo|del planeta|de la historia|in the world|on earth|ever|del mon)\b"#,
+        #"\b(diferencias?|diferencies|differences?|compara\w*|compare\w*|versus|vs)\b"#,
+        #"^\W*(por que|why|per que|pourquoi|warum)\b|: details and background$"#,
+        #"\b(como (puedo|quito|limpio|hago|empiezo|aprendo|se (hace|hacen|cocina|prepara|limpia|quita|arregla))|how (can|do|should|to) i?|com (puc|es fa|faig)|recetas?|recipe|consejos|consells|tips|ideas|ideas for)\b"#,
+        #"\b(invent(o|aron|ed)|descubr(io|ieron)|discovered|va inventar|va descobrir)\b"#,
+        #"\b((que|como) (pasaria|sucederia|ocurriria|seria)|what (would|if|will) (happen)?|que passaria)\b"#,
+    ])
+
+    static func needsToday(_ question: String) -> Bool {
         let text = ToolRouter.normalized(question)
         let range = NSRange(text.startIndex..., in: text)
         return (changing + current + figures + openingHours).contains { $0.firstMatch(in: text, range: range) != nil } || DeepIntent.asksStatus(question)
+    }
+
+    static func changesOften(_ question: String) -> Bool {
+        let text = ToolRouter.normalized(question)
+        let range = NSRange(text.startIndex..., in: text)
+        return needsToday(question) || wide.contains { $0.firstMatch(in: text, range: range) != nil }
     }
 
     private static let routed: Set<String> = ["es", "en", "ca"]

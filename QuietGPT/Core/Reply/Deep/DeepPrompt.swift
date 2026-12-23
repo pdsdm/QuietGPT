@@ -2,6 +2,7 @@ import Foundation
 
 nonisolated enum DeepPrompt {
     static let sectionTokens = 700
+    static let reportTokens = 320
     static let penalty: Float = 1.05
     static let openingTokens = 260
     static let outlineTokens = 160
@@ -9,6 +10,7 @@ nonisolated enum DeepPrompt {
     static let briefTokens = 420
     static let explainTokens = 560
     static let briefPassageLimit = 2600
+    static let factTokens = 260
 
     static func system(language: String, now: Date, calendar: Calendar) -> String {
         """
@@ -36,6 +38,17 @@ nonisolated enum DeepPrompt {
         First, two short paragraphs of two or three sentences. The first paragraph answers the question directly. The second paragraph gives the main reason or the context. Give the newest figure first and say its year.
         Then, three bullets that start with "- ". Each bullet has a bold label of one to three words, a colon and one short sentence with a different fact, figure or date.
         Write nothing after the bullets.\(material.isEmpty ? "" : " Write only what the material says.")
+        """
+    }
+
+    static func fact(_ question: String, material: String, language: String) -> String {
+        block(material) + """
+        Question: \(question)
+
+        Answer in \(DeepLanguage.name(language)) in this form.
+        First, one short sentence in bold with the exact answer.
+        Then, two or three bullets that start with "- ". Each bullet has a bold label of one to three words, a colon and one short sentence with a useful fact about the answer.
+        Write nothing after the bullets. \(material.isEmpty ? "Write only general knowledge that you are sure of." : "Write only what the material says. If the material does not have the answer, say that in one sentence.")
         """
     }
 
@@ -108,7 +121,7 @@ nonisolated enum DeepPrompt {
         Article: \(question)
         Section to write now: \(title)\(rest)
 
-        Write this section in \(DeepLanguage.name(language)): four paragraphs, about 300 words. Stay on the topic of this section. Take every fact, name and figure from the material, and explain the reasons behind each one in full. End with a concrete fact, never with a summary.
+        Write this section in \(DeepLanguage.name(language)): two short paragraphs, about 120 words in total. Stay on the topic of this section. Take every fact, name and figure from the material, and explain the reasons behind each one in full. End with a concrete fact, never with a summary.
         """
     }
 

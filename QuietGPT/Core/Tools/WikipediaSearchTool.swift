@@ -91,6 +91,13 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
         }
     }
 
+    func page(titled title: String, language: String) async -> DeepSource? {
+        async let facts = box(of: title, language: language)
+        guard let page = try? await article(title, language: language), let link = page.fullurl, let extract = page.extract else { return nil }
+        let body = Self.joined(SearchResults.filled(extract), box: await facts ?? "", title: page.title)
+        return DeepText.sources(in: ToolHTTP.untrustedText("# \(page.title)\nURL: \(link)\n\n\(body)", limit: 60_000), limit: 40_000).first
+    }
+
     private static let smallWords: Set<String> = [
         "mide", "miden", "escribio", "cayo", "painted", "born", "dipinto", "lungo", "ecrit", "entwickelt", "napisal", "gano", "won", "tall", "high", "made", "wrote",
         "qui", "est", "le", "la", "des", "quel", "quelle", "quels", "quelles", "combien", "quand", "ou", "comment", "pourquoi", "montant", "ete",
@@ -176,11 +183,28 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
         return (found?.query?.pages ?? []).sorted { ($0.index ?? .max) < ($1.index ?? .max) }
     }
 
+    static func misses(_ question: String, in sources: [DeepSource]) -> Bool {
+        let words = question.split { !$0.isLetter }.dropFirst().filter { $0.count >= 4 && $0.first?.isUppercase == true && !stopWords.contains(ToolRouter.normalized(String($0))) }
+        guard !words.isEmpty, words.count <= 4, language(of: question) != "de" else { return false }
+        let text = ToolRouter.normalized(sources.prefix(2).map { $0.title + " " + $0.text }.joined(separator: " "))
+        let titles = ToolRouter.normalized(sources.prefix(2).map(\.title).joined(separator: " "))
+        return !words.allSatisfy { word in
+            let stem = String(ToolRouter.normalized(String(word)).prefix(6))
+            return titles.contains(stem) || text.components(separatedBy: stem).count > 3
+        }
+    }
+
+    static func isAbout(_ question: String, _ source: DeepSource) -> Bool {
+        let title = DeepText.stems(source.title)
+        return title.intersection(DeepText.stems(question)).count * 2 > title.count && !misses(question, in: [source])
+    }
+
     static func answers(_ question: String, with sources: [DeepSource]) -> Bool {
         let words = anyWords(in: question).replacingOccurrences(of: " OR ", with: " ")
         let wanted = DeepText.stems(words)
         guard !wanted.isEmpty, let first = sources.first, first.text.count >= 200 else { return false }
         guard sources.prefix(2).contains(where: { !DeepText.stems($0.title).isDisjoint(with: wanted) }) else { return false }
+        guard !misses(question, in: sources) else { return false }
         let known = DeepText.stems(sources.prefix(2).map { $0.title + " " + $0.text }.joined(separator: " "))
         return Double(wanted.intersection(known).count) >= Double(wanted.count) * 0.7
     }

@@ -36,6 +36,7 @@ nonisolated struct DeepWriter: Sendable {
     static let recentSeconds = 45.0 * 86_400
 
     func answer(_ request: DeepRequest, yield: @escaping @Sendable (String) -> Void) async throws -> String {
+        let request = await spelled(request)
         guard request.extended else { return try await brief(request, yield: yield) }
         if request.kind == .news, let text = try await news(request, yield: yield) { return text }
         return try await topic(request, yield: yield)
@@ -56,13 +57,20 @@ nonisolated struct DeepWriter: Sendable {
         let isNews = !stories.stories.isEmpty
         let searching = Task { [stories] in isNews ? await storySources(stories.stories, request) : await briefSources(request) }
         defer { searching.cancel() }
-        let drawsFirst = request.chart && !DeepIntent.asksReason(request.question)
-        if drawsFirst, let text = await officialChart(request) {
+        let isStatistic = request.quick && WorldBank.plan(for: request.question, now: now) != nil
+        let drawsFirst = (request.chart || isStatistic) && !DeepIntent.asksReason(request.question)
+        if drawsFirst, let text = await officialChart(request, opens: request.chart) {
             yield(text)
             return text
         }
         let sources = await searching.value
         try Task.checkCancellation()
+        if isNews, sources.isEmpty, request.told == request.question, let story = stories.stories.first {
+            return DeepLanguage.unread(request.language) + "\n\n**[\(NewsFeedTool.plain(story.title))](\(CoreMLTextEngine.linkDestination(story.url)))**"
+        }
+        if request.searches, sources.isEmpty, !isNews, !request.chart, SearchIntent.needsToday(request.question), WorldBank.plan(for: request.question, now: now) == nil {
+            return DeepLanguage.unsearched(request.language)
+        }
         if request.searches, !isNews { report(sources, about: nil) }
 
         let page = OSAllocatedUnfairLock<WorldBank.Page?>(initialState: nil)
@@ -86,12 +94,19 @@ nonisolated struct DeepWriter: Sendable {
 
         var found = DeepText.passages(for: request.question, question: request.question, in: sources, used: [], limit: DeepPrompt.briefPassageLimit, prefersAmounts: SearchIntent.asksFigure(request.question))
         if isNews { found = (ToolHTTP.untrustedText(sources.map(dated).joined(separator: "\n\n"), limit: 3600), [], sources.map(\.url)) }
+        let isArticle = !isNews && !request.chart && !sources.isEmpty && sources.allSatisfy { $0.host.hasSuffix("wikipedia.org") }
+        if isArticle {
+            let article = Encyclopedia.material(sources, question: request.question, limit: request.quick ? DeepPrompt.briefPassageLimit : DeepPrompt.passageLimit)
+            found = (article.text, [], article.urls)
+        }
         let facts = DeepCharts.facts(in: Array((drawn.withLock { $0 } ?? []).prefix(1)))
         let material = [facts, found.text].filter { !$0.isEmpty }.joined(separator: "\n\n")
         let prompt = isNews
             ? DeepPrompt.briefNews(request.question, material: material, told: request.told, language: request.language)
             : request.chart
             ? DeepPrompt.chart(request.question, material: material, hasChart: !facts.isEmpty, language: request.language)
+            : request.quick
+            ? DeepPrompt.fact(request.question, material: material, language: request.language)
             : explains(request)
             ? DeepPrompt.explain(request.question, material: material, told: request.told, language: request.language)
             : DeepPrompt.brief(request.question, material: material, told: request.told, language: request.language)
@@ -126,10 +141,10 @@ nonisolated struct DeepWriter: Sendable {
         return finished(draft, titles: titles, language: request.language)
     }
 
-    private func officialChart(_ request: DeepRequest) async -> String? {
+    private func officialChart(_ request: DeepRequest, opens: Bool) async -> String? {
         var block = await research.charts(request.question, request.language, []).first
         var page = block.flatMap { WorldBank.page(for: $0, question: request.question, language: request.language) }
-        if block == nil, !Task.isCancelled, let found = await openChart(request) { (block, page) = (found.chart, found.page) }
+        if block == nil, opens || DeepIntent.plain(request.question).contains("viv"), !Task.isCancelled, let found = await openChart(request) { (block, page) = (found.chart, found.page) }
         guard let block, let page, let summary = DeepSummary.text(block, language: request.language) else { return nil }
         onStep(ToolActivity(tool: "chart", summary: String(localized: "Added \(1) charts"), ok: true))
         var draft = Draft()
@@ -150,8 +165,23 @@ nonisolated struct DeepWriter: Sendable {
         return await data.chart(for: request.question, language: request.language)
     }
 
+    private func spelled(_ request: DeepRequest) async -> DeepRequest {
+        guard request.rough else { return request }
+        var fixed = request
+        fixed.question = await Spelling.checked(request.question, language: request.language)
+        return fixed
+    }
+
     private func briefSources(_ request: DeepRequest) async -> [DeepSource] {
         guard request.searches else { return [] }
+        let told = request.told
+        func new(_ found: [DeepSource]) -> [DeepSource] { told.isEmpty ? found : found.filter { !told.contains(CoreMLTextEngine.linkDestination($0.url)) } }
+        if request.reference || (research.isLimited() && !request.chart) {
+            let articles = await articles(request)
+            let fresh = new(articles)
+            if !articles.isEmpty, !fresh.isEmpty || research.isLimited() { return fresh.isEmpty ? articles : fresh }
+            if Task.isCancelled { return [] }
+        }
         let isStatus = DeepIntent.asksStatus(request.question)
         var query = String(request.question.prefix(300)) + (request.told.isEmpty ? "" : ": details and background")
         let isFigure = request.chart || SearchIntent.asksFigure(request.question) || WorldBank.plan(for: request.question, now: now) != nil
@@ -178,6 +208,15 @@ nonisolated struct DeepWriter: Sendable {
             if !fresh.isEmpty { sources = fresh }
         }
         return Array(sources.prefix(Self.briefSourceCount))
+    }
+
+    private func articles(_ request: DeepRequest) async -> [DeepSource] {
+        guard request.searches, let load = research.load else { return [] }
+        let book = Encyclopedia(fetch: load, ask: { system, prompt, tokens in
+            let raw = try? await steady(DeepPass(system: system, prompt: prompt, maxTokens: tokens, exact: true)) { _ in }
+            return raw ?? ""
+        })
+        return await book.sources(for: request.question, language: request.language)
     }
 
     private func storySources(_ stories: [DeepStory], _ request: DeepRequest) async -> [DeepSource] {
@@ -219,8 +258,8 @@ nonisolated struct DeepWriter: Sendable {
         let limit = explains(request) ? 5 : 3
         var best = ""
         for attempt in 0..<2 {
-            let words = attempt == 0 ? prompt : prompt + "\n\nWrite only in \(DeepLanguage.name(request.language))."
-            let raw = try await steady(DeepPass(system: system, prompt: words, maxTokens: explains(request) ? DeepPrompt.explainTokens : DeepPrompt.briefTokens)) { text in
+            let words = attempt == 0 ? prompt : prompt + "\n\nWrite only in \(DeepLanguage.name(request.language))." + (request.quick ? " Start with the sentence in bold." : "")
+            let raw = try await steady(DeepPass(system: system, prompt: words, maxTokens: request.quick ? DeepPrompt.factTokens : explains(request) ? DeepPrompt.explainTokens : DeepPrompt.briefTokens)) { text in
                 let (prose, points) = DeepText.outline(LFMPrompt.clean(text, thinking: false, final: false), limit: limit)
                 let shown = DeepText.joined(prose: prose, points: points)
                 if !shown.isEmpty { yield(shown) }
@@ -238,34 +277,44 @@ nonisolated struct DeepWriter: Sendable {
                 let text = DeepText.withoutRepeats(part, earlier: &said)
                 return text.isEmpty ? nil : text
             } }
-            let text = DeepText.withLocalNumbers(DeepText.joined(prose: fresh(prose).map(DeepText.tightBold), points: fresh(points)), language: request.language)
+            let text = DeepText.withLocalNumbers(DeepText.joined(prose: fresh(prose).map(DeepText.evenBold).filter { DeepText.words($0) > 1 }.map(DeepText.tightBold), points: fresh(points).map(DeepText.evenBold)), language: request.language)
             guard !TextLanguage.differs(plain, from: request.language) else { continue }
             if DeepText.words(text) > DeepText.words(best) { best = text }
-            if DeepText.words(best) >= Self.briefMinimum { break }
+            if request.quick ? !prose.isEmpty : DeepText.words(best) >= Self.briefMinimum { break }
         }
         return best.isEmpty ? nil : best
     }
 
     private func explains(_ request: DeepRequest) -> Bool {
-        request.kind == .topic && !request.chart && !SearchIntent.asksFigure(request.question) && WorldBank.plan(for: request.question, now: now) == nil
+        request.kind == .topic && !request.chart && !request.quick && !SearchIntent.asksFigure(request.question) && WorldBank.plan(for: request.question, now: now) == nil
     }
 
     private func polished(_ parts: [String], material: String, request: DeepRequest, minimum: Int) -> [String] {
-        let strict = request.kind == .news && !TextLanguage.differs(material, from: request.language)
-        let facts = DeepFacts(material: material, strict: strict, now: now, calendar: calendar)
-        return parts.compactMap { part in
+        let strict = (request.kind == .news || request.reference) && !TextLanguage.differs(material, from: request.language)
+        let facts = DeepFacts(material: material + (request.reference ? "\n" + request.question : ""), strict: strict, now: now, calendar: calendar)
+        let open = DeepFacts(material: material, strict: false, now: now, calendar: calendar)
+        return parts.enumerated().compactMap { index, part in
             var text = DeepText.withoutTalk(part)
             if material.isEmpty { text = DeepFacts.withoutGuesses(text) }
-            if !material.isEmpty { text = facts.checked(checked(text, material: material, question: request.question), minimum: minimum) }
+            let isLead = index == 0 && part.hasPrefix("**") && request.kind == .topic
+            let isKnown = isLead && !SearchIntent.needsToday(request.question) && facts.strangers(in: part) == 0
+            let leads = strict && request.reference && isLead && facts.strangers(in: part) <= 1
+            if !material.isEmpty { text = (leads ? open : facts).checked(checked(text, material: material, question: request.question, claims: !isKnown), minimum: minimum) }
             return text.isEmpty ? nil : text
         }
     }
 
     private func topic(_ request: DeepRequest, yield: @escaping @Sendable (String) -> Void) async throws -> String {
         var draft = Draft()
-        var sources = request.searches ? await research.search(request.question, "Pages that explain this in depth, with causes, figures, dates and names. Prefer encyclopedias, official sources and quality press.") : []
+        let startsLimited = request.searches && research.isLimited()
+        var sources = startsLimited ? await articles(request) : []
+        if request.searches, sources.isEmpty { sources = await research.search(request.question, "Pages that explain this in depth, with causes, figures, dates and names. Prefer encyclopedias, official sources and quality press.") }
         try Task.checkCancellation()
-        if research.isLimited() {
+        if !startsLimited, research.isLimited() {
+            let articles = await articles(request)
+            if !articles.isEmpty { sources = articles }
+        }
+        if research.isLimited(), sources.contains(where: { !$0.host.hasSuffix("wikipedia.org") }) {
             let wanted = DeepText.stems(request.question)
             sources.removeAll { DeepText.stems($0.title).isDisjoint(with: wanted) }
             if let best = sources.map({ DeepText.stems($0.title).intersection(wanted).count }).max() {
@@ -275,7 +324,7 @@ nonisolated struct DeepWriter: Sendable {
         if request.searches { report(sources, about: nil) }
         let drawn = OSAllocatedUnfairLock(initialState: [String]())
         let facts = OSAllocatedUnfairLock<String?>(initialState: nil)
-        let reading = Task { [sources] in request.searches ? await research.read(sources.prefix(4).map(\.url)) : [] }
+        let reading = Task { [sources] in request.searches && !research.isLimited() ? await research.read(sources.prefix(4).map(\.url)) : [] }
         defer { reading.cancel() }
         let charts = Task { [sources] in
             defer { facts.withLock { $0 = $0 ?? "" } }
@@ -303,7 +352,7 @@ nonisolated struct DeepWriter: Sendable {
         place(drawn, in: &draft, yield: yield)
 
         let isThin = !sources.isEmpty && Set(sources.map(\.host)).count == 1
-        let count = isThin ? 3 : request.extended ? 7 : sources.isEmpty ? 4 : 5
+        let count = isThin ? 3 : sources.isEmpty ? 4 : 5
         let titles = try await outline(request, sources: sources, count: count)
         let pages = await reading.value
         sources = pages + sources.filter { source in !pages.contains { $0.url == source.url } }
@@ -326,7 +375,7 @@ nonisolated struct DeepWriter: Sendable {
             sources += fresh.filter { !known.contains($0.url) }
             let others = titles.enumerated().filter { $0.offset != index }.map(\.element)
             let prompt = DeepPrompt.section(title, question: request.question, others: others, material: found.text, language: request.language)
-            guard let body = try await write(prompt, tokens: DeepPrompt.sectionTokens, minimum: Self.minimumWords, material: found.text, title: title, heading: "## \(title)", request: request, draft: &draft, yield: yield) else {
+            guard let body = try await write(prompt, tokens: DeepPrompt.reportTokens, minimum: Self.minimumWords, material: found.text, title: title, heading: "## \(title)", request: request, draft: &draft, yield: yield) else {
                 yield(draft.text)
                 continue
             }
@@ -453,7 +502,7 @@ nonisolated struct DeepWriter: Sendable {
             text = DeepText.withoutTalk(DeepText.ended(text))
             if !material.isEmpty {
                 text = checked(text, material: material, question: request.question)
-                let strict = request.kind == .news && !TextLanguage.differs(material, from: request.language)
+                let strict = !TextLanguage.differs(material, from: request.language)
                 text = DeepFacts(material: material, strict: strict, now: now, calendar: calendar).checked(text)
             }
             text = DeepText.withoutOrphans(DeepText.withoutRepeats(text, earlier: &said), original: original)
@@ -466,8 +515,9 @@ nonisolated struct DeepWriter: Sendable {
         return best.text
     }
 
-    private func checked(_ text: String, material: String, question: String) -> String {
-        let check = SourceCheck(sources: material, question: question, now: now, calendar: calendar)
+    private func checked(_ text: String, material: String, question: String, claims: Bool = true) -> String {
+        let whole = SourceCheck(sources: material, question: question, now: now, calendar: calendar)
+        let check = claims ? whole : whole.withoutClaims()
         return text.components(separatedBy: "\n\n").compactMap { paragraph in
             let result = check.checked(paragraph)
             return result.count > paragraph.count ? nil : result
@@ -488,7 +538,7 @@ nonisolated struct DeepWriter: Sendable {
 
     private func extra(_ title: String, _ request: DeepRequest, joined: Bool = true) -> Task<[DeepSource], Never> {
         Task {
-            guard request.searches else { return [] }
+            guard request.searches, !research.isLimited() else { return [] }
             let query = joined ? "\(request.question.prefix(240)): \(title)" : title
             return await research.search(query, "Pages with facts, figures, reasons and background about exactly this. Prefer quality press, encyclopedias and official sources.")
         }

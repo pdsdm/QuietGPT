@@ -28,8 +28,8 @@ nonisolated struct SearchService: Sendable {
                 ToolParameter(name: "search_queries", type: "array", description: "Key words."),
                 ToolParameter(name: "session_id", type: "string", description: "Session."),
             ],
-            retries: 0,
-            rest: 600,
+            retries: 1,
+            rest: 120,
             arguments: { query, objective, _ in
                 let words = WikipediaSearchTool.keywords(in: query)
                 return ["objective": "\(query)\n\(objective)", "search_queries": list(words == query || words.isEmpty ? [query] : [query, words]), "session_id": session]

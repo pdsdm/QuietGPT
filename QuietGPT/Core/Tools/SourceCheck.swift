@@ -1,6 +1,7 @@
 import Foundation
 
 nonisolated struct SourceCheck {
+    private var checksClaims = true
     private let sourceNumbers: Set<String>
     private let sourceValues: [Double]
     private let sourceAmounts: [Double]
@@ -28,6 +29,12 @@ nonisolated struct SourceCheck {
         sourceAmounts = Set(found.flatMap(\.amounts)).sorted()
         sourceCoefficients = Set(found.flatMap(\.coefficients))
         sourceSentences = Self.sentences(in: sources.replacingOccurrences(of: "\n", with: ". ")).map { ($0, Self.words(in: $0)) }
+    }
+
+    func withoutClaims() -> SourceCheck {
+        var copy = self
+        copy.checksClaims = false
+        return copy
     }
 
     func checked(_ answer: String) -> String {
@@ -106,7 +113,7 @@ nonisolated struct SourceCheck {
         guard numbers.allSatisfy({ supports($0, loose: table) }) else { return false }
         let normal = ToolRouter.normalized(text).replacingOccurrences(of: #"[,;:]\s|[()]|\s(?:y|i|and|et|und)\s"#, with: "\u{0}", options: .regularExpression)
         let clauses = normal.components(separatedBy: "\u{0}")
-        for claim in Self.claims {
+        for claim in checksClaims ? Self.claims : [] {
             guard let clause = clauses.first(where: { $0.range(of: claim, options: .regularExpression) != nil }) else { continue }
             let words = Self.words(in: clause)
             let needed = Int((Double(words.count) * 0.7).rounded(.up))

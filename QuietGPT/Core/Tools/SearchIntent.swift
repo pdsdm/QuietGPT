@@ -106,6 +106,25 @@ nonisolated enum SearchIntent {
         if matches(requests) { return true }
         guard !matches(excluded) else { return false }
         if matches(openingHours) { return true }
-        return !ToolRouter.needsTools(trimmed) && (matches(current) || matches(figures))
+        return !ToolRouter.needsTools(trimmed) && (matches(current) || matches(figures) || asksInOtherLanguage(trimmed))
+    }
+
+    private static let routed: Set<String> = ["es", "en", "ca"]
+    private static let asking = compile([
+        #"[?？؟]"#,
+        #"^\W*(qui|que|quel|quels|quelle|quelles|quand|ou|comment|combien|pourquoi|quoi|est ce|wer|was|wann|wo|wie|warum|welche[rsn]?|wieviel|chi|che|cosa|quando|dove|come|quanto|quanti|quanta|quante|perche|quale|quali|quem|qual|quais|onde|quantos|quantas|wie|wat|wanneer|waar|hoeveel|waarom|kto|co|kiedy|gdzie|jak|ile|dlaczego|vem|vad|nar|hur|varfor|кто|что|когда|где|как|сколько|почему|какая|какой|какие|من|ما|متى|أين|كيف|كم|لماذا)\b"#,
+        #"谁|什么|哪|多少|几|怎么|为什么|誰|何|どこ|いつ|なぜ|どう|いくら|누구|무엇|뭐|어디|언제|왜|몇|얼마"#,
+    ])
+    private static let chatty = compile([
+        #"\b(tu|toi|vous|moi|mon|ma|mes|du|dir|dich|dein\w*|mir|mich|ti|tuo|tua|mio|mia|voce|meu|minha|jij|jou|jouw|mijn|ty|ciebie|moj|moja|ты|тебя|вы|мой|моя|мне)\b"#,
+        #"你|您|我的|あなた|元気|私の|당신|너는|내 "#,
+    ])
+
+    static func asksInOtherLanguage(_ prompt: String) -> Bool {
+        guard maySearch(prompt), DeepIntent.mayLeave(prompt), let code = TextLanguage.code(of: prompt), !routed.contains(String(code.prefix(2))) else { return false }
+        let normal = ToolRouter.normalized(prompt)
+        let text = code == "fr" ? normal.replacingOccurrences(of: #"\bdu\b"#, with: "de", options: .regularExpression) : normal
+        let range = NSRange(text.startIndex..., in: text)
+        return asking.contains { $0.firstMatch(in: text, range: range) != nil } && !chatty.contains { $0.firstMatch(in: text, range: range) != nil }
     }
 }

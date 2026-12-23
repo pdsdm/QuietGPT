@@ -56,7 +56,7 @@ nonisolated struct ToolCredential {
 }
 
 nonisolated enum WebSearchTool {
-    static let searchNames = [NewsFeedTool.toolName, "mcp_web_search_exa", "mcp_web_search", WikipediaSearchTool.toolName]
+    static let searchNames = [NewsFeedTool.toolName, WebLookupTool.toolName, "mcp_web_search_exa", "mcp_web_search", WikipediaSearchTool.toolName]
     private static let sourceLimit = 5
     private static let currentWords = try? NSRegularExpression(pattern: #"\b(now|current|currently|today|latest|this year|ahora|actual|actualmente|hoy|hoy en dia|este ano|ultimo|ultima|ara|actualment|avui|aquest any)\b"#)
     private static let yearWords = try? NSRegularExpression(pattern: #"\b\d{4}\b"#)
@@ -97,6 +97,45 @@ nonisolated enum WebSearchTool {
         guard !years.contains(year) else { return prompt }
         let suffixed = prompt + " " + year
         return suffixed.count <= 400 ? suffixed : prompt
+    }
+}
+
+nonisolated struct WebLookupTool: AssistantTool {
+    static let toolName = "web_search"
+    let name = Self.toolName
+    let description = "Search the web for public facts."
+    let parameters = [
+        ToolParameter(name: "query", type: "string", description: "Public question or key words."),
+        ToolParameter(name: "objective", type: "string", description: "What to find.", required: false),
+    ]
+    let tier = ToolTier.internet
+
+    private static let textLimit = 3200
+    private let research: DeepResearch
+
+    init(research: DeepResearch = .live()) {
+        self.research = research
+    }
+
+    func step(_ arguments: [String: String], context: ToolContext) async -> ToolStep {
+        let query = arguments["query"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !query.isEmpty, query.count <= 400 else {
+            return .result(ToolResult(text: "Use a public search query of 1–400 characters.", summary: String(localized: "Invalid search query"), ok: false))
+        }
+        let objective = arguments["objective"] ?? "Find the facts and figures that answer this question. Prefer recent figures, official sources and quality press."
+        return .proposal(ToolProposal(tool: name, title: String(localized: "Search the web"), lines: [query])) {
+            await search(query, objective: objective)
+        }
+    }
+
+    private func search(_ query: String, objective: String) async -> ToolResult {
+        let sources = Array(await research.search(query, objective).prefix(5))
+        let found = DeepText.passages(for: query, question: query, in: sources, used: [], limit: Self.textLimit, prefersAmounts: SearchIntent.asksFigure(query))
+        guard !found.text.isEmpty else {
+            let summary = research.isLimited() ? String(localized: "Search limit reached") : String(localized: "No sources found")
+            return ToolResult(text: "The web search found no sources. Tell the user that you could not check this now.", summary: summary, ok: false)
+        }
+        return ToolResult(text: found.text, summary: String(localized: "Searched the web"), sources: Array(found.urls.prefix(3)))
     }
 }
 

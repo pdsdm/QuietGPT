@@ -2,7 +2,14 @@ import Foundation
 
 nonisolated enum DeepText {
     static func stems(_ text: String) -> Set<String> {
-        Set(ToolRouter.normalized(text).split { !$0.isLetter && !$0.isNumber }.filter { $0.count >= 4 }.map { String($0.prefix(6)) })
+        Set(ToolRouter.normalized(text).split { !$0.isLetter && !$0.isNumber }.flatMap { word -> [String] in
+            guard word.unicodeScalars.contains(where: isDense) else { return word.count >= 4 ? [String(word.prefix(6))] : [] }
+            return zip(word, word.dropFirst()).map { String([$0, $1]) }
+        })
+    }
+
+    private static func isDense(_ scalar: Unicode.Scalar) -> Bool {
+        (0x3040...0x30FF).contains(scalar.value) || (0x3400...0x9FFF).contains(scalar.value) || (0xAC00...0xD7AF).contains(scalar.value)
     }
 
     static func words(_ text: String) -> Int {

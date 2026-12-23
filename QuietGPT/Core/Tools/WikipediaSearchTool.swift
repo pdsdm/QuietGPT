@@ -57,7 +57,20 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
         return words.first.flatMap { isName($0) ? $0 : nil }
     }
 
+    private static let otherLanguages: Set<String> = ["nl", "sv", "da", "nb", "fi", "pl", "tr", "ru", "uk", "el", "ar", "he", "hi", "ja", "ko", "zh", "vi", "th", "ro", "cs", "hu"]
+    private static let otherConfidence = 0.97
+
+    private static func otherLanguage(of prompt: String) -> String? {
+        guard prompt.count(where: \.isLetter) >= 8 else { return nil }
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(prompt)
+        guard let (language, confidence) = recognizer.languageHypotheses(withMaximum: 1).first, confidence >= otherConfidence else { return nil }
+        let code = String(language.rawValue.prefix(2))
+        return otherLanguages.contains(code) ? code : nil
+    }
+
     static func language(of prompt: String) -> String {
+        if let other = otherLanguage(of: prompt) { return other }
         let recognizer = NLLanguageRecognizer()
         recognizer.languageConstraints = languages.map { NLLanguage($0) }
         recognizer.processString(prompt)
@@ -77,23 +90,47 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
         }
     }
 
-    func sources(_ query: String, language: String) async -> [DeepSource] {
+    private static let smallWords: Set<String> = [
+        "mide", "miden", "gano", "won", "tall", "high", "made", "wrote",
+        "qui", "est", "le", "la", "des", "quel", "quelle", "quels", "quelles", "combien", "quand", "ou", "comment", "pourquoi", "montant", "ete",
+        "wer", "ist", "der", "die", "das", "wie", "hoch", "wann", "wo", "warum", "was", "viele", "hat", "den",
+        "chi", "ha", "quanti", "quanto", "quante", "dove", "come", "vinto", "della", "quem", "quantos", "onde", "qual",
+        "kto", "jest", "jaka", "jaki", "gdzie", "kiedy", "wat", "de", "van", "het", "een", "hoeveel", "vem", "ar", "vad", "kac", "kim", "nedir",
+        "кто", "какая", "какой", "какие", "самая", "самый", "где", "когда", "сколько", "в", "ما", "هي", "هو", "من", "كم", "متى", "أين",
+    ]
+    private static let denseTail = #"((は|が)?\s*(誰|何|どこ|いつ|いくら|なぜ|どう)|是?(谁|什么|哪|多少|几|怎么|为什么)|(은|는|이|가)?\s*(누구|무엇|뭐|어디|언제|얼마|몇|왜)).*$"#
+
+    static func anyWords(in question: String) -> String {
+        let dense = question.replacingOccurrences(of: denseTail, with: "", options: .regularExpression)
+        if dense != question, dense.count >= 2 { return dense }
+        let words = keywords(in: question, limit: 10).split(separator: " ").map(String.init)
+        let kept = words.filter { !smallWords.contains(ToolRouter.normalized($0)) }
+        return (kept.isEmpty ? words : kept).prefix(7).joined(separator: " OR ")
+    }
+
+    private func intros(_ words: String, language: String) async -> [Response.Page] {
         let found: Response? = try? await load(host: "\(language).wikipedia.org", items: [
             "action": "query", "format": "json", "formatversion": "2",
-            "generator": "search", "gsrsearch": Self.keywords(in: query), "gsrlimit": "4",
-            "prop": "info", "inprop": "url",
+            "generator": "search", "gsrsearch": words, "gsrlimit": "4",
+            "prop": "extracts|info", "inprop": "url", "exintro": "1", "explaintext": "1", "exlimit": "4",
         ])
-        let titles = (found?.query?.pages ?? []).sorted { ($0.index ?? .max) < ($1.index ?? .max) }.map(\.title)
-        return await withTaskGroup(of: (Int, DeepSource?).self) { group in
-            for (index, title) in titles.enumerated() {
-                group.addTask {
-                    guard let page = try? await article(title, language: language), let link = page.fullurl, let extract = page.extract else { return (index, nil) }
-                    return (index, DeepText.sources(in: ToolHTTP.untrustedText("# \(page.title)\nURL: \(link)\n\n\(extract)", limit: 40_000), limit: 10_000).first)
-                }
-            }
-            var pages: [(Int, DeepSource?)] = []
-            for await page in group { pages.append(page) }
-            return pages.sorted { $0.0 < $1.0 }.compactMap(\.1)
+        return (found?.query?.pages ?? []).sorted { ($0.index ?? .max) < ($1.index ?? .max) }
+    }
+
+    func sources(_ query: String, language: String) async -> [DeepSource] {
+        let any = Self.anyWords(in: query)
+        let all = any.replacingOccurrences(of: " OR ", with: " ")
+        var pages = await intros(all, language: language)
+        if pages.count < 2, any != all, !Task.isCancelled {
+            let known = Set(pages.map(\.title))
+            pages += await intros(any, language: language).filter { !known.contains($0.title) }
+        }
+        for index in pages.indices.prefix(2) where !Task.isCancelled {
+            if let full = try? await article(pages[index].title, language: language) { pages[index] = full }
+        }
+        return pages.compactMap { page in
+            guard let link = page.fullurl, let extract = page.extract, !extract.isEmpty else { return nil }
+            return DeepText.sources(in: ToolHTTP.untrustedText("# \(page.title)\nURL: \(link)\n\n\(SearchResults.filled(extract))", limit: 40_000), limit: 20_000).first
         }
     }
 
@@ -365,12 +402,22 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
         var request = URLRequest(url: url, timeoutInterval: 15)
         request.setValue("QuietGPT/1.0 (iOS app)", forHTTPHeaderField: "User-Agent")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        let (data, response) = try await fetch(request)
+        var (data, response) = try await fetch(request)
+        for _ in 0..<Self.waits {
+            guard let http = response as? HTTPURLResponse, http.statusCode == 429 else { break }
+            let pause = http.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init) ?? 0
+            guard pause > 0, pause <= Self.longestWait else { break }
+            try await Task.sleep(for: .seconds(pause))
+            (data, response) = try await fetch(request)
+        }
         let status = (response as? HTTPURLResponse)?.statusCode
         if status == 429 { throw LoadError.limited }
         guard status == 200 else { throw LoadError.failed }
         return try JSONDecoder().decode(Value.self, from: data)
     }
+
+    private static let waits = 4
+    private static let longestWait = 8.0
 
     private enum LoadError: Error {
         case limited, failed

@@ -309,7 +309,7 @@ nonisolated enum DeepLanguage {
     }
 
     static func name(_ code: String) -> String {
-        ["en": "English", "es": "Spanish", "ca": "Catalan", "fr": "French", "de": "German", "it": "Italian", "pt": "Portuguese"][code] ?? "English"
+        ["en": "English", "es": "Spanish", "ca": "Catalan", "fr": "French", "de": "German", "it": "Italian", "pt": "Portuguese"][code] ?? TextLanguage.name(of: code) ?? "English"
     }
 
     static func isSourcesTitle(_ title: String) -> Bool {

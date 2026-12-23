@@ -5,18 +5,19 @@ nonisolated extension DeepResearch {
     typealias Charts = @Sendable (_ question: String, _ language: String, _ sources: [DeepSource]) async -> [String]
 
     static func live(
-        connection: MCPConnection? = Integration.exa.connection,
+        services: [SearchService] = SearchService.all,
         calendar: Calendar = .current,
         limitPause: Duration = .milliseconds(1200),
         idle: Duration = .seconds(15),
         charts: @escaping Charts = { await DeepCharts.charts(for: $0, language: $1, sources: $2) },
+        cache: SearchCache = .shared,
         fetch: @escaping Fetch = { try await ToolHTTP.load($0) }
     ) -> DeepResearch {
-        let web = DeepWeb(connection: connection, limitPause: limitPause, idle: idle, fetch: fetch)
+        let web = DeepWeb(services: services, limitPause: limitPause, idle: idle, cache: cache, fetch: fetch)
         return DeepResearch(
             search: { query, objective in
                 let found = DeepText.sources(in: await web.search(query, objective: objective, count: 6))
-                guard found.isEmpty, !Task.isCancelled else { return found }
+                guard found.isEmpty, !Task.isCancelled else { return await filled(found, fetch: fetch) }
                 return await WikipediaSearchTool(fetch: fetch).sources(query, language: DeepLanguage.code(of: query, history: []))
             },
             read: { urls in
@@ -28,44 +29,71 @@ nonisolated extension DeepResearch {
                 await DeepNews(web: web, calendar: calendar, fetch: fetch).stories(question, language: language, now: now)
             },
             charts: charts,
-            isLimited: { connection.map { MCPConnector.isLimited($0.endpoint) } ?? false },
+            isLimited: { !services.isEmpty && services.allSatisfy { MCPConnector.isLimited($0.connection.endpoint) } },
             load: fetch
         )
+    }
+
+    private static let fullText = 1500
+    private static let shortText = 600
+
+    static func filled(_ sources: [DeepSource], fetch: @escaping Fetch) async -> [DeepSource] {
+        guard sources.prefix(3).map(\.text.count).reduce(0, +) < fullText else { return sources }
+        let short = sources.prefix(4).filter { $0.text.count < shortText }.map(\.url)
+        guard !short.isEmpty, !Task.isCancelled else { return sources }
+        let pages = await PageReader(fetch: fetch, timeout: 4).read(short)
+        return sources.map { source in
+            guard let page = pages.first(where: { $0.url == source.url }) else { return source }
+            return DeepSource(title: source.title, url: source.url, date: source.date ?? page.date, text: source.text + "\n" + page.text, tables: source.tables.isEmpty ? page.tables : source.tables)
+        }
     }
 }
 
 actor DeepWeb {
-    private static let pageTool = "web_fetch_exa"
-    private static let pageParameters = [
-        ToolParameter(name: "urls", type: "array", description: "Pages to read."),
-        ToolParameter(name: "maxCharacters", type: "number", description: "Characters for each page.", required: false),
-    ]
     private static let pagesPerCall = 5
     private static let pageLimit = 8000
+    private static let replyLimit = 1_500_000
     private static let blockedTitle = #"(?i)^(just a moment|access denied|attention required|are you a robot|robot check|security check|page not found|404|403|error\b|verify you|un momento|acceso denegado|before you continue)"#
     private static let wall = #"(?i)(subscribers? only|for subscribers|already a subscriber|to continue reading|create a free account|members only|solo para suscriptores|para suscriptores|ya eres suscriptor|para seguir leyendo|contenido exclusivo|nom[eé]s per a subscriptors|per continuar llegint|we value your privacy|valoramos tu privacidad|our partners|nuestros socios|consentimiento|your consent|verify you are human|enable cookies|r[eé]serv[eé] aux abonn[eé]s|nur f[uü]r abonnenten)"#
 
-    private let connection: MCPConnection?
+    private struct Lane {
+        let connector: MCPConnector
+        let ready: Task<Bool, Never>
+    }
+
+    private let services: [SearchService]
     private let limitPause: Duration
     private let idle: Duration
+    private let cache: SearchCache
     private let fetch: DeepResearch.Fetch
-    private var connector: MCPConnector?
-    private var setup: Task<MCPTool?, Never>?
+    private var lanes: [URL: Lane] = [:]
     private var active = 0
     private var uses = 0
 
-    init(connection: MCPConnection?, limitPause: Duration, idle: Duration, fetch: @escaping DeepResearch.Fetch) {
-        self.connection = connection
+    init(services: [SearchService] = SearchService.all, limitPause: Duration = .milliseconds(1200), idle: Duration = .seconds(15), cache: SearchCache = .shared, fetch: @escaping DeepResearch.Fetch = { try await ToolHTTP.load($0) }) {
+        self.services = services
         self.limitPause = limitPause
         self.idle = idle
+        self.cache = cache
         self.fetch = fetch
     }
 
     func search(_ query: String, objective: String, count: Int) async -> String {
-        await use { connector, tool in
-            let arguments = ["query": Self.cut(query, bytes: 400), "objective": Self.cut(objective, bytes: 1100), "numResults": String(count)]
-            return try await connector.call(tool.remoteName, arguments: arguments, parameters: tool.parameters, limit: 60_000)
+        let question = Self.cut(query, bytes: 400)
+        let goal = Self.cut(objective, bytes: 1100)
+        guard !question.isEmpty, !Task.isCancelled else { return "" }
+        let key = [question, goal, String(count)].joined(separator: "\n")
+        if let saved = await cache.text(for: key) { return saved }
+        for service in services {
+            guard !Task.isCancelled else { return "" }
+            let raw = await use(service, tool: service.tool, arguments: service.arguments(question, goal, count), parameters: service.parameters)
+            let text = service.text(raw)
+            guard text.contains("URL: ") else { continue }
+            let entries = text.components(separatedBy: "\n\n---\n\n").prefix(count).joined(separator: "\n\n---\n\n")
+            await cache.save(entries, for: key)
+            return entries
         }
+        return ""
     }
 
     func read(_ urls: [URL]) async -> [DeepSource] {
@@ -84,10 +112,13 @@ actor DeepWeb {
 
     private func page(_ urls: [URL]) async -> [DeepSource] {
         guard let list = try? JSONEncoder().encode(urls.map(\.absoluteString)) else { return [] }
-        let text = await use { connector, _ in
-            try await connector.call(Self.pageTool, arguments: ["urls": String(decoding: list, as: UTF8.self), "maxCharacters": String(Self.pageLimit)], parameters: Self.pageParameters, limit: 60_000)
+        for service in services {
+            guard let pages = service.pages, !Task.isCancelled else { continue }
+            let raw = await use(service, tool: pages.tool, arguments: pages.arguments(String(decoding: list, as: UTF8.self), Self.pageLimit), parameters: pages.parameters)
+            let found = DeepText.sources(in: service.text(raw), limit: Self.pageLimit)
+            if !found.isEmpty { return found }
         }
-        return DeepText.sources(in: text, limit: Self.pageLimit)
+        return []
     }
 
     static func isReadable(_ source: DeepSource) -> Bool {
@@ -107,21 +138,39 @@ actor DeepWeb {
         return value
     }
 
-    private func use(_ body: @Sendable (MCPConnector, MCPTool) async throws -> (text: String, ok: Bool)) async -> String {
-        guard let connection, !Task.isCancelled else { return "" }
+    private func use(_ service: SearchService, tool: String, arguments: [String: String], parameters: [ToolParameter]) async -> String {
+        let endpoint = service.connection.endpoint
+        guard !Task.isCancelled, !MCPConnector.isLimited(endpoint) else { return "" }
         active += 1
         uses += 1
         defer { release() }
-        let current = connector ?? MCPConnector(connection: connection, limitPause: limitPause, fetch: fetch)
-        connector = current
-        let ready = setup ?? Task { try? await current.tools().first }
-        setup = ready
-        guard let tool = await ready.value else {
-            if setup == ready { setup = nil }
+        let lane = lanes[endpoint] ?? lane(for: service)
+        lanes[endpoint] = lane
+        guard await lane.ready.value else {
+            if lanes[endpoint]?.ready == lane.ready { lanes[endpoint] = nil }
             return ""
         }
-        guard !Task.isCancelled, let result = try? await body(current, tool), result.ok else { return "" }
-        return result.text
+        for attempt in 0...service.retries {
+            guard !Task.isCancelled, let result = try? await lane.connector.call(tool, arguments: arguments, parameters: parameters, limit: Self.replyLimit) else { return "" }
+            if result.ok { return result.text }
+            if result.text.localizedCaseInsensitiveContains("daily limit") {
+                MCPConnector.limit(endpoint, for: Self.secondsToNextDay())
+                return ""
+            }
+            guard result.text.range(of: "rate.?limit", options: [.regularExpression, .caseInsensitive]) != nil else { return "" }
+            if attempt < service.retries { try? await Task.sleep(for: limitPause) }
+        }
+        if !Task.isCancelled { MCPConnector.limit(endpoint, for: service.rest) }
+        return ""
+    }
+
+    static func secondsToNextDay(from now: Date = .now) -> TimeInterval {
+        86_400 - now.timeIntervalSince1970.truncatingRemainder(dividingBy: 86_400)
+    }
+
+    private func lane(for service: SearchService) -> Lane {
+        let connector = MCPConnector(connection: service.connection, limitPause: limitPause, retries: service.retries, rest: service.rest, fetch: fetch)
+        return Lane(connector: connector, ready: Task { (try? await connector.open()) != nil })
     }
 
     private func release() {
@@ -135,10 +184,10 @@ actor DeepWeb {
     }
 
     private func closeIfIdle(_ mark: Int) async {
-        guard active == 0, uses == mark, let current = connector else { return }
-        connector = nil
-        setup = nil
-        await current.close()
+        guard active == 0, uses == mark else { return }
+        let open = lanes.values.map(\.connector)
+        lanes = [:]
+        for connector in open { await connector.close() }
     }
 }
 

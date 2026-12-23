@@ -309,13 +309,13 @@
         }
       }
     },
-    "Questions about current facts are sent to Exa, a search service." : {
+    "Questions about current facts are sent to web search services." : {
       "extractionState" : "manual",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las preguntas sobre datos actuales se envían a Exa, un buscador."
+            "value" : "Las preguntas sobre datos actuales se envían a buscadores web."
           }
         }
       }
@@ -5710,13 +5710,13 @@
         }
       }
     },
-    "Exa, Wikipedia and news sites" : {
+    "Web search services, Wikipedia and news sites" : {
       "extractionState" : "manual",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exa, Wikipedia y webs de noticias"
+            "value" : "Buscadores web, Wikipedia y webs de noticias"
           }
         }
       }
@@ -6557,13 +6557,13 @@
         }
       }
     },
-    "The app reads public news feeds. It can send the topic to Exa." : {
+    "The app reads public news feeds. It can send the topic to web search services." : {
       "extractionState" : "manual",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La app lee fuentes públicas de noticias. Puede enviar el tema a Exa."
+            "value" : "La app lee fuentes públicas de noticias. Puede enviar el tema a buscadores web."
           }
         }
       }

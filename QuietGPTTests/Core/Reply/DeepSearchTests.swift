@@ -84,7 +84,7 @@ struct DeepSearchTests {
     }
 
     private static func research(_ server: Server, idle: Duration = .milliseconds(5)) -> DeepResearch {
-        .live(connection: exa, calendar: calendar, limitPause: .milliseconds(1), idle: idle) { try await server.load($0) }
+        .live(services: [SearchService.exa].compactMap { $0 }, calendar: calendar, limitPause: .milliseconds(1), idle: idle, cache: SearchCache()) { try await server.load($0) }
     }
 
     @Test func yesterdayInChicagoGivesOnlyStoriesFromYesterday() async {

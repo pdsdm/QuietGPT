@@ -15,15 +15,8 @@ nonisolated enum NewsSearch {
     }
 
     static let live: Search = { query in
-        guard let connection = Integration.exa.connection else { return Found() }
-        let connector = MCPConnector(connection: connection)
-        var found = Found()
-        if let tool = try? await connector.tools().first,
-           let result = try? await connector.call(tool.remoteName, arguments: ["query": query, "numResults": "15"], parameters: tool.parameters, limit: 60_000), result.ok {
-            found = Found(headlines: headlines(in: result.text), text: String(result.text.prefix(2800)))
-        }
-        await connector.close()
-        return found
+        let text = await DeepWeb().search(query, objective: "Rank first individual news articles about one event, with their date. Exclude home pages, section pages and lists of headlines.", count: 15)
+        return Found(headlines: headlines(in: text), text: String(text.prefix(2800)))
     }
 
     static func query(topics: [String], language: String, now: Date) -> String {

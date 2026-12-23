@@ -141,7 +141,7 @@ final class ChatController {
         let choosesWeb = integration?.id == Integration.exa.id
         let deep = engine.supportsTools && (integration == nil || choosesWeb) && !readLibrary && !usesFiles ? Self.deepRequest(prompt, history: turns, searchWeb: searchWeb || choosesWeb) : nil
         let choice = integration ?? (searches ? .exa : nil)
-        let connector = engine.supportsTools && deep == nil ? choice?.connection.map { MCPConnector(connection: $0) } : nil
+        let connector = engine.supportsTools && deep == nil && choice?.id != Integration.exa.id ? choice?.connection.map { MCPConnector(connection: $0) } : nil
         var options = TextOptions(thinking: thinks && canThink)
         options.localDocuments = library.context(for: prompt, previous: previous)
         let followUp = usesFiles ? nil : NewsFeedTool.followUp(prompt, previous: previous)
@@ -162,7 +162,7 @@ final class ChatController {
             }
             if choice?.id == Integration.exa.id {
                 options.directSearch = query
-                options.tools.append(NewsFeedTool.asksNews(query) ? NewsFeedTool(search: NewsSearch.live) : WikipediaSearchTool())
+                options.tools += NewsFeedTool.asksNews(query) ? [NewsFeedTool(search: NewsSearch.live), WebLookupTool()] : [WebLookupTool(), WikipediaSearchTool()]
             }
             if !library.files.isEmpty, readLibrary || !mentionedFiles.isEmpty {
                 options.tools.append(LibraryReadTool(files: library.files))

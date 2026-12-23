@@ -306,7 +306,7 @@ struct PrivacyScreen: View {
     }
 
     private static var searchProviders: String {
-        String(localized: "Exa, Wikipedia and news sites")
+        String(localized: "Web search services, Wikipedia and news sites")
     }
 
     private func onOff(_ on: Bool) -> String {

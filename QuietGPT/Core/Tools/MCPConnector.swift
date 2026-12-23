@@ -58,11 +58,19 @@ actor MCPConnector {
     private var signInLoaded = false
     private(set) var challenge: String?
     private let limitPause: Duration
+    private let retries: Int
+    private let rest: TimeInterval?
 
-    init(connection: MCPConnection, limitPause: Duration = .seconds(1), fetch: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse) = { try await ToolHTTP.load($0) }) {
+    init(connection: MCPConnection, limitPause: Duration = .seconds(1), retries: Int = 3, rest: TimeInterval? = nil, fetch: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse) = { try await ToolHTTP.load($0) }) {
         self.connection = connection
         self.limitPause = limitPause
+        self.retries = retries
+        self.rest = rest
         self.fetch = fetch
+    }
+
+    func open() async throws {
+        try await initialize()
     }
 
     func tools() async throws -> [MCPTool] {
@@ -161,7 +169,12 @@ actor MCPConnector {
         limits.withLock { $0[endpoint.host() ?? ""] ?? .distantPast } > now
     }
 
-    private func post(_ message: [String: Any], retry: Bool = true, waits: Int = 3) async throws -> (Data, HTTPURLResponse) {
+    nonisolated static func limit(_ endpoint: URL, for seconds: TimeInterval) {
+        limits.withLock { $0[endpoint.host() ?? ""] = Date.now.addingTimeInterval(min(seconds, 86_400)) }
+    }
+
+    private func post(_ message: [String: Any], retry: Bool = true, waits: Int? = nil) async throws -> (Data, HTTPURLResponse) {
+        let waits = waits ?? retries
         if connection.token == nil, Self.isLimited(connection.endpoint) { throw MCPConnectorError.invalidResponse }
         var request = await makeRequest(method: "POST")
         request.httpBody = try JSONSerialization.data(withJSONObject: message)
@@ -174,12 +187,16 @@ actor MCPConnector {
         }
         guard let http = response as? HTTPURLResponse else { throw MCPConnectorError.invalidResponse }
         if http.statusCode == 429, connection.token == nil, let wait = http.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init), wait > 10 {
-            Self.limits.withLock { $0[connection.endpoint.host() ?? ""] = Date.now.addingTimeInterval(min(wait, 86_400)) }
+            Self.limit(connection.endpoint, for: wait)
             throw MCPConnectorError.invalidResponse
         }
         if waits > 0, http.statusCode == 429 || data.range(of: Data(#""ai.exa/rateLimited":true"#.utf8)) != nil {
             try await Task.sleep(for: limitPause)
             return try await post(message, retry: retry, waits: waits - 1)
+        }
+        if http.statusCode == 429, let rest {
+            Self.limit(connection.endpoint, for: rest)
+            throw MCPConnectorError.invalidResponse
         }
         if http.statusCode == 401 || http.statusCode == 403 {
             challenge = http.value(forHTTPHeaderField: "WWW-Authenticate")

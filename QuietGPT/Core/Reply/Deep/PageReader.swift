@@ -3,6 +3,7 @@ import Foundation
 nonisolated struct PageReader: Sendable {
     let fetch: DeepResearch.Fetch
     var limit = 8000
+    var timeout: TimeInterval = 8
 
     func read(_ urls: [URL]) async -> [DeepSource] {
         await withTaskGroup(of: (Int, DeepSource?).self) { group in
@@ -17,7 +18,7 @@ nonisolated struct PageReader: Sendable {
         var address = url
         for _ in 0..<4 {
             guard Self.isPublic(address), !Task.isCancelled else { return nil }
-            var request = URLRequest(url: address, timeoutInterval: 8)
+            var request = URLRequest(url: address, timeoutInterval: timeout)
             request.setValue("text/html", forHTTPHeaderField: "Accept")
             guard let (data, response) = try? await fetch(request), let http = response as? HTTPURLResponse else { return nil }
             if (300..<400).contains(http.statusCode), let place = http.value(forHTTPHeaderField: "Location"), let next = URL(string: place, relativeTo: address)?.absoluteURL {

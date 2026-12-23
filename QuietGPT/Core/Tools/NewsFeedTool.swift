@@ -95,7 +95,7 @@ nonisolated struct NewsFeedTool: AssistantTool {
 
     func step(_ arguments: [String: String], context: ToolContext) async -> ToolStep {
         let query = arguments["query"] ?? ""
-        let proposal = ToolProposal(tool: name, title: String(localized: "Read news headlines"), lines: [search == nil ? String(localized: "Your question is not sent. The app reads public news feeds.") : String(localized: "The app reads public news feeds. It can send the topic to Exa.")])
+        let proposal = ToolProposal(tool: name, title: String(localized: "Read news headlines"), lines: [search == nil ? String(localized: "Your question is not sent. The app reads public news feeds.") : String(localized: "The app reads public news feeds. It can send the topic to web search services.")])
         return .proposal(proposal) {
             await read(query, now: context.now)
         }

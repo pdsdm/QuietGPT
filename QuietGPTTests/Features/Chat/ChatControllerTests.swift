@@ -163,4 +163,20 @@ extension ChatControllerTests {
         #expect(engine.options.map { $0.directSearch != nil || $0.deep?.searches == true } == [false, true])
         #expect(controller.conversation?.orderedMessages.map(\.role) == [.user, .assistant])
     }
+
+    @Test func theInternetButtonGivesAShortAnswerWithAChart() async throws {
+        let container = try ModelContainer(for: Conversation.self, Message.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let engine = FakeTextEngine([.success("Quedan unos 26.700.")])
+        engine.supportsTools = true
+        let controller = ChatController(engine: ReplyEngine(engine: engine))
+        controller.attach(ModelContext(container))
+
+        controller.send("Dame el grafico del numero de rinocerontes en el mundo", integration: .exa)
+        await waitUntilIdle(controller)
+
+        #expect(engine.options.count == 1)
+        #expect(engine.options.first?.deep?.searches == true)
+        #expect(engine.options.first?.deep?.chart == true)
+        #expect(engine.options.first?.deep?.language == "es")
+    }
 }

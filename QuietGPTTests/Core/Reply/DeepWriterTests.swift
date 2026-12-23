@@ -48,6 +48,13 @@ struct DeepIntentTests {
         #expect(request?.searches == true)
     }
 
+    @Test(arguments: ["¿Cuánto cuesta un iPhone 18 Pro?", "¿Cuál es el salario medio en España?", "How much does a Tesla Model 3 cost?"])
+    func figuresAreSearchedAtOnce(prompt: String) {
+        let request = DeepIntent.request(prompt, history: [], autoSearch: true)
+        #expect(request?.searches == true)
+        #expect(request?.extended == false)
+    }
+
     @Test func ownNumbersAreNotSearched() {
         #expect(DeepIntent.request("Haz un gráfico con ventas de enero 10, febrero 20 y marzo 35", history: [], autoSearch: true) == nil)
         #expect(DeepIntent.request("Write python code for a chart of unemployment", history: [], autoSearch: true) == nil)
@@ -177,6 +184,14 @@ struct DeepWriterTests {
 
         #expect(text.contains("Emperors borrowed silver"))
         #expect(DeepIntent.titles(in: text) == ["Senate votes on grain taxes"])
+    }
+
+    @Test func priceQuestionsPreferAmounts() {
+        let text = "The iPhone has a new camera and a better screen than the iPhone from last year.\nPreorders start on Friday and the phone costs from 1.319 € in every store of the country."
+        let source = DeepSource(title: "iPhone", url: URL(string: "https://example.com/iphone")!, text: text)
+        let found = DeepText.passages(for: "iPhone cost", question: "iPhone cost", in: [source], used: [], limit: 95, prefersAmounts: true)
+        #expect(found.text.contains("1.319 €"))
+        #expect(!found.text.contains("camera"))
     }
 
     @Test func repeatedSentencesAndTalkGoAway() {

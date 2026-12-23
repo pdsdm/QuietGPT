@@ -73,7 +73,9 @@ nonisolated enum DeepText {
         }.joined(separator: "\n")
     }
 
-    static func passages(for topic: String, question: String, in sources: [DeepSource], used: Set<String>, limit: Int, perSource: Int = 4) -> (text: String, keys: [String], urls: [URL]) {
+    private static let amount = #"(?i)\d[\d.,\u{00A0}]*\s?(€|\$|£|euros?|d[oó]lar(es)?|usd|eur)(?!\p{L})|[€$£]\s?\d"#
+
+    static func passages(for topic: String, question: String, in sources: [DeepSource], used: Set<String>, limit: Int, perSource: Int = 4, prefersAmounts: Bool = false) -> (text: String, keys: [String], urls: [URL]) {
         let wanted = stems(topic)
         let general = stems(question)
         var pieces: [(source: Int, order: Int, text: String, stems: Set<String>)] = []
@@ -89,6 +91,7 @@ nonisolated enum DeepText {
         let scored = pieces.map { piece -> (piece: (source: Int, order: Int, text: String, stems: Set<String>), score: Double) in
             var score = piece.stems.intersection(wanted).map(weight).reduce(0, +) * 2 + piece.stems.intersection(general).map(weight).reduce(0, +)
             score += piece.order == 0 ? 1 : 0
+            if prefersAmounts, piece.text.range(of: amount, options: .regularExpression) != nil { score += 8 }
             score -= Double(piece.source) * 0.25
             if used.contains(piece.text) { score = score * 0.3 - 2 }
             return (piece, score)

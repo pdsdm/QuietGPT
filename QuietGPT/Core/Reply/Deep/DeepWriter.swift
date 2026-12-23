@@ -73,7 +73,7 @@ nonisolated struct DeepWriter: Sendable {
         let checks = request.chart ? Self.requestedChartChecks : Self.chartChecks
         for _ in 0..<checks where drawn.withLock({ $0 == nil }) { try await Task.sleep(for: .milliseconds(100)) }
 
-        var found = DeepText.passages(for: request.question, question: request.question, in: sources, used: [], limit: DeepPrompt.briefPassageLimit)
+        var found = DeepText.passages(for: request.question, question: request.question, in: sources, used: [], limit: DeepPrompt.briefPassageLimit, prefersAmounts: SearchIntent.asksFigure(request.question))
         if isNews { found = (ToolHTTP.untrustedText(sources.map(dated).joined(separator: "\n\n"), limit: 3600), [], sources.map(\.url)) }
         let facts = DeepCharts.facts(in: Array((drawn.withLock { $0 } ?? []).prefix(1)))
         let material = [facts, found.text].filter { !$0.isEmpty }.joined(separator: "\n\n")
@@ -112,7 +112,7 @@ nonisolated struct DeepWriter: Sendable {
         guard request.searches else { return [] }
         let isStatus = DeepIntent.asksStatus(request.question)
         var query = String(request.question.prefix(300)) + (request.told.isEmpty ? "" : ": details and background")
-        let isFigure = request.chart || WorldBank.plan(for: request.question, now: now) != nil
+        let isFigure = request.chart || SearchIntent.asksFigure(request.question) || WorldBank.plan(for: request.question, now: now) != nil
         if isFigure, !isStatus { query += " \(calendar.component(.year, from: now))" }
         if isStatus {
             let formatter = DateFormatter()

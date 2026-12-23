@@ -61,8 +61,9 @@ nonisolated enum DeepIntent {
             return DeepRequest(kind: .news, question: trimmed, language: language, searches: autoSearch || forceSearch, extended: has(report, text))
         }
         let asksReport = has(reportRequest, text)
-        let isFigure = WorldBank.plan(for: trimmed) != nil
-        guard asksReport || (!has(other, text) && !has(secondPerson, text) && !has(quickFact, text) && (isFigure || has(explains, text))) else { return nil }
+        let asksFigure = SearchIntent.asksFigure(trimmed) && (autoSearch || forceSearch) && mayLeave(trimmed)
+        let isFigure = asksFigure || WorldBank.plan(for: trimmed) != nil
+        guard asksReport || (!has(other, text) && !has(secondPerson, text) && (asksFigure || !has(quickFact, text)) && (isFigure || has(explains, text))) else { return nil }
         guard asksReport || isFigure || text.split(separator: " ").count >= 3 else { return nil }
         return DeepRequest(kind: .topic, question: subject(of: trimmed), language: language, searches: forceSearch || (autoSearch && mayLeave(trimmed)), extended: has(report, text))
     }

@@ -59,9 +59,18 @@ nonisolated enum SearchIntent {
         #"\b(currently|right now|actualmente|ahora mismo|actualment|ara mateix|en este momento)\b"#,
         #"\bresultados? del? (el |la )?(fc )?(barca|barcelona|real madrid|madrid|atletico|betis|sevilla|valencia|villarreal|girona|athletic|real sociedad|espanyol|f1|formula 1|motogp)\b"#,
         #"\bque (paso|ha pasado) (hoy|ayer|anoche) en\b"#,
-        #"\b((average|median|minimum) (salary|wage|rent|price)|(salario|sueldo|alquiler|precio|salari|sou|lloguer|preu) (medio|mediano|minimo|promedio|mitja|minim)|(cuanto|quant) (cuesta|cuestan|vale|valen|cobra|gana|costa|guanya)|how much (does|do|is) .{1,40}\b(cost|earn|worth)|(price|precio|preu) (of|del?|d)|statistics (on|of|about)|estadisticas (de|sobre)|estadistiques (de|sobre))\b"#,
         #"\b(what happened|que ha pasado|que ha passat)\b.*\b(today|hoy|avui)\b"#,
     ])
+
+    private static let figures = compile([
+        #"\b((average|median|minimum) (salary|wage|rent|price)|(salario|sueldo|alquiler|precio|salari|sou|lloguer|preu) (medio|mediano|minimo|promedio|mitja|minim)|(cuanto|quant) (cuesta|cuestan|vale|valen|cobra|gana|costa|guanya)|how much (does|do|is) .{1,40}\b(cost|earn|worth)|(price|precio|preu) (of|del?|d)|statistics (on|of|about)|estadisticas (de|sobre)|estadistiques (de|sobre))\b"#,
+    ])
+
+    static func asksFigure(_ prompt: String) -> Bool {
+        let text = ToolRouter.normalized(prompt)
+        let range = NSRange(text.startIndex..., in: text)
+        return figures.contains { $0.firstMatch(in: text, range: range) != nil }
+    }
 
     private static let noAccess = compile([
         #"\bi (don t|do not|can t|cannot|can not|am unable|am not able|m unable|m not able|lack)\b.{0,60}\b(real.time|internet|the web|online|browse|brows\w+|up.to.date|breaking|(live|current|latest|recent|today s) (news|data|information|info|events|headlines|updates|prices|access|feeds?|results|scores|weather|conditions))\b"#,
@@ -97,6 +106,6 @@ nonisolated enum SearchIntent {
         if matches(requests) { return true }
         guard !matches(excluded) else { return false }
         if matches(openingHours) { return true }
-        return !ToolRouter.needsTools(trimmed) && matches(current)
+        return !ToolRouter.needsTools(trimmed) && (matches(current) || matches(figures))
     }
 }

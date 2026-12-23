@@ -366,7 +366,9 @@ final class CoreMLTextEngine: TextEngine {
                     guard result.ok else { continue }
                     if result.answer == nil { ready = nil }
                     found = true
-                    sources = result.sources.isEmpty ? WebSearchTool.links(in: result.text) : result.sources
+                    sources = result.sources
+                    if sources.isEmpty { sources = Array(DeepText.sources(in: result.text).map(\.url).prefix(3)) }
+                    if sources.isEmpty { sources = Array(WebSearchTool.links(in: result.text).prefix(3)) }
                     break
                 }
                 if let ready {

@@ -84,8 +84,11 @@ nonisolated struct DeepWriter: Sendable {
         let picture = request.chart ? drawn.withLock { $0?.first } : nil
         if request.chart {
             draft.parts.append(picture ?? DeepLanguage.noChart(request.language))
-            yield(draft.text)
         }
+        if let missing = drawn.withLock({ $0?.first }).flatMap({ WorldBank.missingYear(in: request.question, chart: $0) }) {
+            draft.parts.append(DeepLanguage.noYear(missing.asked, last: missing.last, request.language))
+        }
+        if !draft.parts.isEmpty { yield(draft.text) }
         let head = draft.text
         let written = try await writeBrief(prompt, material: material, request: request) { yield(head.isEmpty ? $0 : head + "\n\n" + $0) }
         guard written != nil || picture != nil else { throw TextEngineError.failed }

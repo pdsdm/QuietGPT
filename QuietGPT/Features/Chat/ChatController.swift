@@ -118,6 +118,7 @@ final class ChatController {
         let question = PDFRequest.question(in: prompt)
         let turns = conversation.orderedMessages.map { ChatTurn(role: $0.role, text: $0.text) }
         let history = turns.map { ChatTurn(role: $0.role, text: $0.role == .assistant ? DeepText.digest($0.text) : $0.text) }
+        let query = DeepIntent.contextual(question, history: turns)
         let message = Message(role: .user, text: prompt)
         sendOptions[message.id] = SendOptions(searchWeb: searchWeb, integration: integration, readLibrary: readLibrary)
         append(message, to: conversation)
@@ -136,7 +137,7 @@ final class ChatController {
         let mentionedFiles = library.mentions(in: prompt)
         let previous = history.last(where: { $0.role == .user })?.text
         let usesFiles = !mentionedFiles.isEmpty || !library.mentions(in: previous ?? "").isEmpty
-        let searches = searchWeb || (engine.supportsTools && Self.searchesAutomatically(prompt, integration: integration, readLibrary: readLibrary, usesFiles: usesFiles))
+        let searches = searchWeb || (engine.supportsTools && Self.searchesAutomatically(query, integration: integration, readLibrary: readLibrary, usesFiles: usesFiles))
         let deep = engine.supportsTools && integration == nil && !readLibrary && !usesFiles ? Self.deepRequest(prompt, history: turns, searchWeb: searchWeb) : nil
         let choice = integration ?? (searches ? .exa : nil)
         let connector = engine.supportsTools && deep == nil ? choice?.connection.map { MCPConnector(connection: $0) } : nil
@@ -159,8 +160,8 @@ final class ChatController {
                 refusal = AccessSwitches.refused(wanted).map(AccessSwitches.refusal)
             }
             if choice?.id == Integration.exa.id {
-                options.directSearch = question
-                options.tools.append(NewsFeedTool.asksNews(prompt) ? NewsFeedTool(search: NewsSearch.live) : WikipediaSearchTool())
+                options.directSearch = query
+                options.tools.append(NewsFeedTool.asksNews(query) ? NewsFeedTool(search: NewsSearch.live) : WikipediaSearchTool())
             }
             if !library.files.isEmpty, readLibrary || !mentionedFiles.isEmpty {
                 options.tools.append(LibraryReadTool(files: library.files))

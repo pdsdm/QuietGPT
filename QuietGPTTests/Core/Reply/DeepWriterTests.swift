@@ -55,6 +55,42 @@ struct DeepIntentTests {
         #expect(request?.extended == false)
     }
 
+    @Test(arguments: [
+        ("2026?", "salario medio españa 2026"), ("¿y en 2024?", "salario medio españa 2024"), ("¿Y en Francia?", "salario medio Francia"),
+        ("Alemania?", "salario medio Alemania"), ("y las mujeres?", "salario medio españa mujeres"),
+    ])
+    func shortFollowUpsKeepTheTopic(prompt: String, question: String) {
+        let history = turns("Dame el grafico de salario medio españa", "El salario medio es de 35.125 €.")
+        let request = DeepIntent.request(prompt, history: history, autoSearch: true)
+        #expect(request?.question == question)
+        #expect(request?.chart == true)
+        #expect(request?.language == "es")
+    }
+
+    @Test func aNewCityReplacesTheOldOne() {
+        let history = turns("precio medio del alquiler en Barcelona", "1.140 €.")
+        #expect(DeepIntent.request("¿y en Madrid?", history: history, autoSearch: true)?.question == "precio medio del alquiler en Madrid")
+    }
+
+    @Test func followUpsAddUp() {
+        let history = turns("Dame el grafico de salario medio españa", "35.125 €.", "2024?", "33.508 €.")
+        #expect(DeepIntent.request("¿y en Italia?", history: history, autoSearch: true)?.question == "salario medio Italia 2024")
+        #expect(DeepIntent.contextual("¿y el Madrid?", history: turns("¿Quién ganó el partido del Barça ayer?", "Ganó 2-1.")) == "Quién ganó el partido del Barça ayer Madrid")
+    }
+
+    @Test(arguments: ["gracias", "y tú?", "vale", "ok perfecto", "¿y por qué?", "escribe un correo"])
+    func otherShortMessagesAreNotFollowUps(prompt: String) {
+        #expect(!DeepIntent.isFragment(prompt))
+        #expect(DeepIntent.request("2026?", history: [], autoSearch: true) == nil)
+        #expect(DeepIntent.request("y más corto", history: turns("Escribe un poema sobre el mar", "El mar."), autoSearch: true) == nil)
+    }
+
+    @Test func aMissingYearIsFound() {
+        let chart = "```chart\n{\"note\":\"Fuente: Eurostat (nama_10_fte). Último dato: 2025.\"}\n```"
+        #expect(WorldBank.missingYear(in: "salario medio españa 2026", chart: chart)?.last == 2025)
+        #expect(WorldBank.missingYear(in: "salario medio españa 2024", chart: chart) == nil)
+    }
+
     @Test func ownNumbersAreNotSearched() {
         #expect(DeepIntent.request("Haz un gráfico con ventas de enero 10, febrero 20 y marzo 35", history: [], autoSearch: true) == nil)
         #expect(DeepIntent.request("Write python code for a chart of unemployment", history: [], autoSearch: true) == nil)

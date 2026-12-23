@@ -221,6 +221,25 @@ nonisolated enum WorldBank {
         return found
     }
 
+    static func isPlace(_ text: String) -> Bool { names[DeepIntent.plain(text)] != nil }
+
+    static func placeRange(in text: String) -> Range<String.Index>? {
+        let words = text.matches(of: /[\p{L}.'’-]+/).map(\.range)
+        for length in stride(from: min(5, words.count), through: 1, by: -1) {
+            for start in 0...(words.count - length) {
+                let range = words[start].lowerBound..<words[start + length - 1].upperBound
+                if isPlace(String(text[range])) { return range }
+            }
+        }
+        return nil
+    }
+
+    static func missingYear(in question: String, chart: String) -> (asked: Int, last: Int)? {
+        guard let asked = years(in: DeepIntent.plain(question)).max(), let match = chart.firstMatch(of: /\(([A-Za-z0-9_.]{4,24})\)\.[^"]*?(\d{4})\./),
+              WorldBankIndicator.find(String(match.1)) != nil, let last = Int(match.2), asked > last else { return nil }
+        return (asked, last)
+    }
+
     static func places(in text: String) -> [Place] { mark(DeepIntent.plain(expand(text)), original: expand(text)).places }
 
     private static func expand(_ question: String) -> String {

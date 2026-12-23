@@ -57,6 +57,11 @@ nonisolated enum DeepIntent {
         if let place = NewsFeedTool.followUp(trimmed, previous: previous) {
             return DeepRequest(kind: .news, question: place, language: DeepLanguage.code(of: previous ?? trimmed, history: []), searches: autoSearch || forceSearch)
         }
+        if let merged = merged(trimmed, history: history), let base = merged.base, var request = request(base, history: [], autoSearch: autoSearch, forceSearch: forceSearch), request.kind == .topic, request.searches, !request.extended {
+            request.question = request.chart ? withoutChartWords(merged.question) : merged.question
+            request.language = language
+            return request
+        }
         if NewsFeedTool.requestsHeadlines(trimmed) {
             return DeepRequest(kind: .news, question: trimmed, language: language, searches: autoSearch || forceSearch, extended: has(report, text))
         }
@@ -95,6 +100,71 @@ nonisolated enum DeepIntent {
 
     static func asksStatus(_ question: String) -> Bool {
         has(status, plain(question))
+    }
+
+    private static let fragmentStart = #"^((y|e|and|i|et|und|pero|but|vale|ok|what about|how about|que tal|que hay de|en|in|para|for|solo|only|a|del?|of|desde|since) )+"#
+    private static let notFragment = compile(#"\b(why|how|what is|what are|who|when|where|which|por que|como|que es|que son|quien|cuando|donde|cual|cuales|cuant[oa]s?|per que|com|qui|quan|on|quin|quina|explica\w*|explain|gracias|thanks|thank|gracies|merci|tu|tus|usted|you|your|yo|me|mi|my|adios|bye|hola|hello|hi|bien|mal|genial|perfecto|great|good|claro|luego|despues|then|entonces|es|son|is|are|tiene|has|puedes|can|quiero|dame|give|haz|make|escribe|write|traduce|translate)\b"#)
+    private static let leading: Set<String> = ["el", "la", "los", "las", "the", "les", "els"]
+
+    static func isFragment(_ prompt: String) -> Bool {
+        let text = plain(prompt)
+        let words = text.split(separator: " ").map(String.init)
+        guard !words.isEmpty, words.count <= 6, prompt.count <= 60, !has(notFragment, text), !has(other, text), !ToolRouter.needsTools(prompt) else { return false }
+        let rest = fragmentBody(text)
+        guard !rest.isEmpty, rest.contains(where: { !moreFiller.contains($0) }) else { return false }
+        if rest.allSatisfy({ year($0) != nil }) { return true }
+        if rest.count < words.count { return true }
+        return words.count <= 3 && WorldBank.isPlace(rest.joined(separator: " "))
+    }
+
+    private static func year(_ word: String) -> Int? {
+        word.count == 4 ? Int(word).flatMap { (1900...2100).contains($0) ? $0 : nil } : nil
+    }
+
+    private static func fragmentBody(_ text: String) -> [String] {
+        let rest = (text + " ").replacingOccurrences(of: fragmentStart, with: "", options: .regularExpression)
+        return Array(rest.split(separator: " ").map(String.init).drop { leading.contains($0) })
+    }
+
+    private static func merged(_ prompt: String, history: [ChatTurn]) -> (question: String, base: String?)? {
+        guard isFragment(prompt) else { return nil }
+        var fragments = [prompt]
+        for turn in history.reversed() where turn.role == .user {
+            if isFragment(turn.text) {
+                fragments.insert(turn.text, at: 0)
+                continue
+            }
+            let base = String(turn.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
+            guard plain(base).split(separator: " ").contains(where: { !moreFiller.contains(String($0)) }) else { continue }
+            return (fragments.reduce(base) { join($0, $1) }, base)
+        }
+        return nil
+    }
+
+    static func contextual(_ prompt: String, history: [ChatTurn]) -> String {
+        merged(prompt, history: history)?.question ?? prompt
+    }
+
+    private static func join(_ base: String, _ fragment: String) -> String {
+        let body = fragmentBody(plain(fragment))
+        var question = base.trimmingCharacters(in: CharacterSet(charactersIn: "¿?¡!. "))
+        let years = body.filter { year($0) != nil }
+        if !years.isEmpty {
+            question = question.replacingOccurrences(of: #"\s*(?:\b(?:en|in|de|of|del|for|para|desde|since)\s+)?\b(?:19|20)\d{2}\b"#, with: "", options: [.regularExpression, .caseInsensitive])
+        }
+        let shown = fragment.trimmingCharacters(in: CharacterSet(charactersIn: "¿?¡!., ")).split(whereSeparator: \.isWhitespace).map(String.init)
+        let tail = shown.suffix(body.count).joined(separator: " ")
+        let place = body.filter { year($0) == nil }.joined(separator: " ")
+        if WorldBank.isPlace(place), let range = WorldBank.placeRange(in: question) {
+            question.replaceSubrange(range, with: tail)
+            return question
+        }
+        let placeEnd = #"\b(?:en|in)\s+(?:(?:la|el|los|las|the)\s+)?\p{Lu}[\p{L}'’-]+(?:\s+(?:(?:de|del|la|of)\s+)?\p{Lu}[\p{L}'’-]+)*$"#
+        if !place.isEmpty, plain(fragment).range(of: #"\b(en|in)\b"#, options: .regularExpression) != nil, let range = question.range(of: placeEnd, options: .regularExpression) {
+            question.replaceSubrange(range, with: "\(question[range].prefix(2)) \(tail)")
+            return question
+        }
+        return question + " " + tail
     }
 
     static func mayLeave(_ question: String) -> Bool {
@@ -230,6 +300,16 @@ nonisolated enum DeepLanguage {
         case "fr": "Je n'ai pas trouvé de données fiables pour tracer ce graphique."
         case "de": "Ich habe keine verlässlichen Daten für dieses Diagramm gefunden."
         default: "I found no reliable data to draw this chart."
+        }
+    }
+
+    static func noYear(_ year: Int, last: Int, _ code: String) -> String {
+        switch code {
+        case "es": "Todavía no hay un dato oficial de \(year) en esta serie. El último es de \(last)."
+        case "ca": "Encara no hi ha una dada oficial de \(year) en aquesta sèrie. L'última és de \(last)."
+        case "fr": "Il n'y a pas encore de donnée officielle pour \(year) dans cette série. La dernière est de \(last)."
+        case "de": "Für \(year) gibt es in dieser Reihe noch keinen offiziellen Wert. Der letzte ist von \(last)."
+        default: "There is no official figure for \(year) in this series yet. The latest is from \(last)."
         }
     }
 

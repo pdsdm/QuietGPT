@@ -44,13 +44,27 @@ nonisolated struct WorldInData: Sendable {
         let words = await topic(question, language: language)
         guard !words.isEmpty, !Task.isCancelled else { return nil }
         let entities = places.map { Self.entity($0) }
-        let all = await search(words).filter { candidate in
+        let hits = await search(words)
+        let all = hits.filter { candidate in
             entities.isEmpty || entities.allSatisfy { Self.match($0, in: candidate.availableEntities) != nil }
         }
-        guard let main = choose(all, question: question, words: words), !Task.isCancelled else { return nil }
+        var left = all
+        for _ in 0..<Self.tries {
+            guard let main = choose(left, question: question, words: words), !Task.isCancelled else { return nil }
+            if let found = await chart(main, all: all, question: question, words: words, places: places, entities: entities, from: from, language: language) { return found }
+            left.removeAll { $0 == main }
+        }
+        return nil
+    }
+
+    private static let tries = 3
+
+    private func chart(_ main: Candidate, all: [Candidate], question: String, words: String, places: [WorldBank.Place], entities: [String], from: Int, language: String) async -> Found? {
         let family = entities.count > 1 ? [main] : Self.family(of: main, in: all, words: words)
-        let chosen = entities.isEmpty ? ["World"] : entities.compactMap { Self.match($0, in: main.availableEntities) }
-        if entities.isEmpty, !main.availableEntities.contains("World") { return await ranking(main, language: language) }
+        let continent = main.availableEntities.filter { Self.continents.contains($0.lowercased()) }
+        let whole = main.availableEntities.contains("World") || continent.count != 1 ? "World" : continent[0]
+        let chosen = entities.isEmpty ? [whole] : entities.compactMap { Self.match($0, in: main.availableEntities) }
+        if entities.isEmpty, !main.availableEntities.contains(whole) { return await ranking(main, language: language) }
         let tables = await withTaskGroup(of: (Int, Table?).self) { group in
             for (index, item) in family.enumerated() { group.addTask { (index, await table(item, entities: chosen, from: from)) } }
             var found: [Int: Table] = [:]
@@ -67,7 +81,7 @@ nonisolated struct WorldInData: Sendable {
         let isFamily = tables.count > 1 && series.count > 1
         let shown = tables.first { $0.0.title == series.first?.name }?.0 ?? main
         if tables.count > 1, !isFamily { series = series.map { ("World", $0.values) } }
-        return await draw(shown, question: question, series: series, isFamily: isFamily, places: places, language: language)
+        return await draw(shown, question: question, series: series, isFamily: isFamily, places: places, language: language, whole: whole)
     }
 
     private func population(_ question: String, places: [WorldBank.Place], from: Int, language: String) async -> Found? {
@@ -85,12 +99,21 @@ nonisolated struct WorldInData: Sendable {
         return Self.subject(line)
     }
 
+    private static let regions: [String: [String: String]] = [
+        "africa": ["es": "África", "ca": "Àfrica", "fr": "Afrique", "de": "Afrika"],
+        "asia": ["es": "Asia", "ca": "Àsia", "fr": "Asie", "de": "Asien"],
+        "europe": ["es": "Europa", "ca": "Europa", "fr": "Europe", "de": "Europa"],
+    ]
+    private static let continents: Set<String> = ["africa", "asia", "europe", "north america", "south america", "oceania"]
+
     static func subject(_ line: String) -> String {
         var words = DeepIntent.plain(line.components(separatedBy: "=").last ?? line).split(separator: " ").map(String.init)
         if let index = words.lastIndex(of: "in"), index > 0 {
             let tail = words[(index + 1)...].joined(separator: " ")
-            if tail.hasSuffix("world") || !WorldBank.places(in: tail).isEmpty { words = Array(words[..<index]) }
+            if tail.hasSuffix("world") || continents.contains(tail) || !WorldBank.places(in: tail).isEmpty { words = Array(words[..<index]) }
         }
+        let kept = words.filter { !["worldwide", "globally", "global", "africa", "asia", "europe", "oceania"].contains($0) }
+        if !kept.isEmpty { words = kept }
         let text = words.prefix(6).joined(separator: " ")
         return text.count >= 3 ? text : ""
     }
@@ -116,9 +139,10 @@ nonisolated struct WorldInData: Sendable {
 
     static func best(of list: [Candidate], wanted: Set<String>, question: String) -> Candidate? {
         let asksShare = DeepIntent.plain(question).range(of: #"\b(share|percent\w*|porcentaje|percentatge|proporcion|parte|per|por|tasa|rate)\b"#, options: .regularExpression) != nil
+        let asked = Set(DeepIntent.plain(question).split(separator: " ").filter { $0.count >= 5 }.map { String($0.prefix(5)) })
         func cost(_ item: Candidate) -> Int {
             let isShare = item.title.range(of: #"(?i)\b(share|percentage|per [\d,]+|per person|per capita|ratio|vs\.?)\b"#, options: .regularExpression) != nil
-            return keys(item.title).subtracting(wanted).count + (isShare && !asksShare ? 4 : 0)
+            return keys(item.title).subtracting(wanted).filter { !asked.contains(String($0.prefix(5))) }.count + (isShare && !asksShare ? 4 : 0)
         }
         return list.enumerated().min { (cost($0.element), $0.offset) < (cost($1.element), $1.offset) }?.element
     }
@@ -183,13 +207,13 @@ nonisolated struct WorldInData: Sendable {
         return finish(item, title: "\(title), \(year)", type: "bar", labels: rows.map(\.0), series: [(title, rows.map(\.1))], unit: nil, year: year, language: language)
     }
 
-    private func draw(_ item: Candidate, question: String, series: [(name: String, values: [Int: Double])], isFamily: Bool, places: [WorldBank.Place], language: String, title: String? = nil, measure: String? = nil) async -> Found? {
+    private func draw(_ item: Candidate, question: String, series: [(name: String, values: [Int: Double])], isFamily: Bool, places: [WorldBank.Place], language: String, title: String? = nil, measure: String? = nil, whole: String = "World") async -> Found? {
         guard let first = series.first else { return nil }
         let all = series.dropFirst().reduce(Set(first.values.keys)) { $0.intersection($1.values.keys) }.sorted()
         let years = Self.spread(all)
         guard years.count >= 4, let start = years.first, let last = years.last, last >= currentYear - Self.oldest else { return nil }
         let words = title != nil && !isFamily ? [title ?? ""] : await translated(isFamily ? series.map { $0.name.split(separator: " ").dropLast().joined(separator: " ") } : [item.title], language: language)
-        let names = isFamily ? words : places.isEmpty ? [WorldBank.Place(code: "1W").name(language)] : places.map { $0.name(language) }
+        let names = isFamily ? words : places.isEmpty ? [Self.regions[whole.lowercased()]?[language] ?? (whole == "World" ? WorldBank.Place(code: "1W").name(language) : whole)] : places.map { $0.name(language) }
         guard names.count == series.count, Set(names).count == names.count else { return nil }
         let shown = isFamily ? question.prefix(1).uppercased() + question.dropFirst() : "\(words[0]): \(names.joined(separator: ", "))"
         var measured = measure

@@ -21,12 +21,30 @@ nonisolated enum DeepSummary {
         }
     }
 
+    static func large(_ value: Double, language: String) -> String? {
+        let scales: (thousands: String, million: String, trillion: String)
+        switch language {
+        case "es": scales = ("", "millones", "billones")
+        case "ca": scales = ("", "milions", "bilions")
+        case "fr": scales = ("milliards", "", "billions")
+        case "de": scales = ("Milliarden", "", "Billionen")
+        case "en": scales = ("billion", "", "trillion")
+        default: return nil
+        }
+        let locale = Locale(identifier: language)
+        if abs(value) >= 1e12 { return (value / 1e12).formatted(.number.precision(.fractionLength(0...2)).locale(locale)) + " " + scales.trillion }
+        return scales.thousands.isEmpty
+            ? (value / 1e6).formatted(.number.grouping(.automatic).precision(.fractionLength(0)).locale(locale)) + " " + scales.million
+            : (value / 1e9).formatted(.number.precision(.fractionLength(0...2)).locale(locale)) + " " + scales.thousands
+    }
+
     static func text(_ block: String, language: String) -> String? {
         guard let chart = ChatChart.parse(block.replacingOccurrences(of: "```chart", with: "").replacingOccurrences(of: "```", with: "")), let first = chart.series.first, !first.values.isEmpty else { return nil }
         let words = words(language)
-        let unit = chart.unit ?? ""
-        let isRate = unit.contains("%")
+        let unit = ["índice", "index", "índex"].contains(chart.unit?.lowercased() ?? "") ? "" : chart.unit ?? ""
+        let isRate = unit.contains("%") || unit.contains("°")
         func number(_ value: Double) -> String {
+            if abs(value) >= 1_000_000_000, let short = large(value, language: language) { return short }
             let digits = abs(value) >= 1000 ? 0 : 2
             return value.formatted(.number.grouping(.automatic).precision(.fractionLength(0...digits)).locale(Locale(identifier: language)))
         }
@@ -36,6 +54,7 @@ nonisolated enum DeepSummary {
         func change(_ old: Double, _ new: Double) -> String {
             guard !isRate, old > 0, new > 0 else { return "" }
             let ratio = new / old
+            guard ratio < 100 else { return "" }
             if ratio >= 2.5 { return " (×\(ratio.formatted(.number.precision(.fractionLength(0...1)).locale(Locale(identifier: language)))))" }
             let percent = ((ratio - 1) * 100).rounded()
             return percent == 0 ? "" : " (\(percent > 0 ? "+" : "−")\(Int(abs(percent))) %)"

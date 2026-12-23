@@ -361,7 +361,7 @@ nonisolated enum WorldBank {
         parts.path = "/v2/country/\(plan.places.map(\.code).joined(separator: ";"))/indicator/\(indicator.code)"
         parts.queryItems = [URLQueryItem(name: "format", value: "json"), URLQueryItem(name: "date", value: "\(plan.from):\(plan.to)"), URLQueryItem(name: "per_page", value: "1000")]
         guard let url = parts.url else { return nil }
-        var request = URLRequest(url: url, timeoutInterval: 12)
+        var request = URLRequest(url: url, timeoutInterval: 6)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         return request
     }
@@ -395,7 +395,7 @@ nonisolated enum WorldBank {
             + (indicator.filters ?? [:]).sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
             + plan.places.map { URLQueryItem(name: "geo", value: eurostatCodes[$0.code] ?? $0.code) }
         guard let url = parts.url else { return nil }
-        var request = URLRequest(url: url, timeoutInterval: 12)
+        var request = URLRequest(url: url, timeoutInterval: 6)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         return request
     }

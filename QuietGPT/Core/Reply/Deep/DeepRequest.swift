@@ -25,7 +25,8 @@ nonisolated enum DeepIntent {
     private static let short = compile(#"\b(brief|briefly|in short|short answer|quick answer|in (one|a|two|three|\d+) (word|words|sentence|sentences|line|lines|bullet|bullets|points)|one word|yes or no|tl ?dr|breve|brevemente|en corto|respuesta corta|en (una|dos|tres|pocas|\d+) (palabra|palabras|frase|frases|linea|lineas|puntos)|si o no|rapidamente|breument|en (una|dues|tres|poques) (paraula|paraules|frase|frases|linia|linies)|en bref|en une phrase|kurz|in einem satz)\b"#)
     private static let quickFact = compile(#"^\W*((and|y|i|oye|hey|please|tell me|dime|sabes|do you know) )*((what|which) (is|was|s) the (capital|population|currency|height|area|distance|boiling point|melting point|age|phone|address|year|date|time|word|plural|name|symbol|flag|price|weather)|how (many|much|old|tall|far|big|long|deep|high|heavy)|when (was|is|did|does|were|will)|where (is|was|are|were)|who (is|was|s|wrote|painted|invented|discovered|won|directed|founded|sang|made)|(cual|quin|quina) (es|era) (la|el|l) ?(capital|poblacion|poblacio|moneda|altura|distancia|edad|edat|fecha|data|nombre|nom|simbolo|precio|preu|hora)|cuant[oa]s?|quant[a]?s?|cuando|quan|donde|on (es|esta)|quien (es|fue|era|escribio|pinto|invento|descubrio|gano|dirigio|fundo)|qui (es|va|era)|en que (ano|pais|ciudad)|a que hora|combien|quand|wann|wo ist|wer (ist|war))\b"#)
     private static let explains = compile(#"\b(why|how (do|does|did|can|could|to|is|are|was|were|come|should|would)|explain|what (is|are|was|were|does|do|did|causes|caused|happened|happens|if)|what s|tell me (more )?(about|everything)|teach me|learn|understand|overview|history of|difference|differences|compare|comparison|versus|vs|pros and cons|advantages|disadvantages|causes|consequences|impact|effects|role of|analy[sz]e|analysis|research|investigate|in depth|in detail|detailed|deep dive|best way|ways to|tips|guide|recommend|advice|ideas for|por que|como (funciona|funcionan|se|puedo|hacer|afecta|es|son|fue|era|surgio|empezo|llego|mejorar|aprender)|explica\w*|que (es|son|era|eran|fue|fueron|significa|paso|pasa|pasaria|causa|causo|opinas|diferencia|ventajas|sabes)|ha pasado|hablame|cuentame|ensename|quiero (saber|aprender|entender)|aprender|entender|historia de|diferencias?|compara\w*|ventajas|desventajas|causas|consecuencias|impacto|efectos|analiza\w*|analisis|investiga\w*|a fondo|en detalle|detalladamente|profundiza\w*|consejos|guia|mejor manera|formas de|recomienda\w*|per que|com (funciona|funcionen|es|puc|fer|va)|parla m|explica m|que es|vull (saber|aprendre|entendre)|historia (de|del)|avantatges|causes|consequencies|analitza|pourquoi|comment|explique\w*|qu est ce|warum|wie funktioniert|erklar\w*|was ist)\b"#)
-    private static let report = compile(#"\b(pdf|report|article|essay|dossier|paper|white paper|informe|articulo|ensayo|reportaje|trabajo|documento|article|assaig|rapport|dossier|bericht|aufsatz|research|investiga\w*|investigate|in depth|deep dive|a fondo|a fons|exhaustiv\w*|en profundidad|full guide|guia completa)\b"#)
+    private static let long = compile(#"\b(in depth|deep dive|a fondo|a fons|exhaustiv\w*|en profundidad|full guide|guia completa|en detalle completo)\b|\b(write|make|create|generate|prepare|do|give|want|haz|hazme|hacer|hagas|crea|creame|genera|generame|prepara|preparame|escribe|escribeme|redacta|redactame|quiero|necesito|dame|fes|fes me|escriu|fais|ecris|mach|schreib)( (?!(para|for|to|como|how|que|sobre|about)\b)\w+){0,4} (pdf|report|article|essay|dossier|white paper|informe|articulo|ensayo|reportaje|assaig|rapport|bericht|aufsatz)\b|\b(haz|hazme|hacer|escribe|escribeme|redacta|redactame|prepara|preparame|fes me)( (un|el|mi|me))* trabajo (sobre|de|acerca)\b"#)
+    private static let schoolwork = compile(#"^(\w+ ){0,3}(haz|hazme|hacer|escribe|escribeme|redacta|redactame|prepara|preparame)( (un|el|mi|me))* trabajo (sobre|acerca)\b"#)
     private static let reportRequest = compile(#"\b(write|make|create|generate|prepare|do|give|haz|hazme|hacer|hagas|crea|creame|genera|generame|prepara|preparame|escribe|escribeme|redacta|redactame|quiero|dame|fes|fes me|escriu|redacta|fais|ecris|mach|schreib)\b.*\b(pdf|report|article|essay|dossier|informe|articulo|ensayo|reportaje|documento|assaig|rapport|bericht)\b.*\b(about|on|of|sobre|acerca|de|del|que|with|con|sur|uber|zu)\b"#)
     private static let other = compile(#"\b(rewrite|draft|compose|translate|summari[sz]e (this|the following)|shorten|polish|proofread|rephrase|correct|make (this|it)|poem|story|email|mail|letter|message|caption|tweet|joke|recipe|code|function|script|regex|swift|python|javascript|sql|how do you say|escribeme|escribele|reescribe|traduce|traducir|traduccion|acorta|corrige|poema|cuento|correo|carta|mensaje|chiste|receta|codigo|funcion|como se dice|reescriu|tradueix|traduir|corregeix|conte|missatge|com es diu|acudit|recepta|codi|traduis|corrige|ubersetz\w*|you|your|ask me|one question at a time|eres|tu nombre|preguntame|quien te|i will paste|voy a pegar)\b"#)
     private static let secondPerson = compile(#"\b(who|what) are you\b|\b(are|can|do|did|will|would) you\b|\byour (name|privacy|model)\b"#)
@@ -51,7 +52,7 @@ nonisolated enum DeepIntent {
         if let request = chartRequest(trimmed, text: text, history: history, language: language, searches: autoSearch || forceSearch) { return request }
         if let follow = followUp(trimmed, text: text, history: history) {
             let answer = follow.more ? history.last { $0.role == .assistant }?.text ?? "" : ""
-            return DeepRequest(kind: follow.news ? .news : .topic, question: follow.question, language: language, searches: forceSearch || (autoSearch && mayLeave(follow.question)), extended: has(report, text), covered: follow.covered, stories: follow.news ? stories(in: answer) : [], told: answer)
+            return DeepRequest(kind: follow.news ? .news : .topic, question: follow.question, language: language, searches: forceSearch || (autoSearch && mayLeave(follow.question)), extended: has(long, text), covered: follow.covered, stories: follow.news ? stories(in: answer) : [], told: answer)
         }
         let previous = history.last { $0.role == .user }?.text
         if let place = NewsFeedTool.followUp(trimmed, previous: previous) {
@@ -63,15 +64,15 @@ nonisolated enum DeepIntent {
             return request
         }
         if NewsFeedTool.requestsHeadlines(trimmed) {
-            return DeepRequest(kind: .news, question: trimmed, language: language, searches: autoSearch || forceSearch, extended: has(report, text))
+            return DeepRequest(kind: .news, question: trimmed, language: language, searches: autoSearch || forceSearch, extended: has(long, text))
         }
-        let asksReport = has(reportRequest, text)
+        let asksReport = has(reportRequest, text) || has(schoolwork, text)
         let asksWeb = forceSearch && !has(quickFact, text) && !NewsFeedTool.asksNews(trimmed)
         let asksFigure = SearchIntent.asksFigure(trimmed) && (autoSearch || forceSearch) && mayLeave(trimmed)
         let isFigure = asksFigure || WorldBank.plan(for: trimmed) != nil
         guard asksReport || (!has(other, text) && !has(secondPerson, text) && (asksFigure || !has(quickFact, text)) && (isFigure || asksWeb || has(explains, text))) else { return nil }
         guard asksReport || isFigure || asksWeb || text.split(separator: " ").count >= 3 else { return nil }
-        return DeepRequest(kind: .topic, question: subject(of: trimmed), language: language, searches: forceSearch || (autoSearch && mayLeave(trimmed)), extended: has(report, text))
+        return DeepRequest(kind: .topic, question: subject(of: trimmed), language: language, searches: forceSearch || (autoSearch && mayLeave(trimmed)), extended: has(long, text))
     }
 
     private static let status = compile(#"\b(ha pasado|esta pasando|paso con|que tal|como (esta|estan|va|van|sigue|siguen|anda)|ultim[oa]s?|ahora|actual|actualmente|actualidad|reciente|recientes|novedades|hoy|esta semana|este mes|latest|recent|recently|currently|right now|now|today|this (week|month)|happened (to|with)|happening|going on|ha passat|com (esta|va)|darrer\w*|avui|ara|en ce moment|actuellement|aktuell\w*)\b"#)
@@ -81,7 +82,7 @@ nonisolated enum DeepIntent {
     private static let chartFiller: Set<String> = ["haz", "hazme", "hazlo", "make", "create", "crea", "creame", "draw", "dibuja", "dibujame", "show", "muestra", "muestrame", "ensename", "pon", "ponme", "pinta", "fes", "mostra", "genera", "generame", "for", "para", "linea", "lineas", "barras", "line", "bar", "datos", "data", "an", "unos", "unas", "les", "els", "ver", "see"]
 
     private static func chartRequest(_ prompt: String, text: String, history: [ChatTurn], language: String, searches: Bool) -> DeepRequest? {
-        guard searches, has(chartWord, text), !has(other, text), !has(report, text), !has(explains, text) || WorldBank.plan(for: prompt) != nil else { return nil }
+        guard searches, has(chartWord, text), !has(other, text), !has(long, text), !has(explains, text) || WorldBank.plan(for: prompt) != nil else { return nil }
         let values = text.split(separator: " ").compactMap { Int($0) }.filter { !(1900...2100).contains($0) }
         guard values.isEmpty else { return nil }
         let words = text.split(separator: " ").map(String.init).filter { word in

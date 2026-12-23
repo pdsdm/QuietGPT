@@ -29,6 +29,13 @@ nonisolated struct DeepFacts {
         }.joined(separator: "\n\n")
     }
 
+    private static let guess = #"\d\s*(%|por ciento|percent|per cent)|\b20[2-9]\d\b|(?i)\b(según|segons|according to|selon|laut) (un|una|el|la|los|las|the|a|an|le|une|els|les)?\s*(estudio|informe|encuesta|datos|estudi|enquesta|study|report|survey|data|étude|rapport|studie|bericht)"#
+
+    static func withoutGuesses(_ text: String) -> String {
+        guard text.range(of: guess, options: .regularExpression) != nil else { return text }
+        return DeepText.sentences(text).filter { $0.range(of: guess, options: .regularExpression) == nil }.joined(separator: " ")
+    }
+
     func isSupported(_ sentence: String) -> Bool {
         let own = Self.stems(sentence)
         if own.count >= 3, Double(own.intersection(stems).count) / Double(own.count) < Self.support { return false }

@@ -83,6 +83,8 @@ nonisolated struct DeepWriter: Sendable {
         let material = [facts, found.text].filter { !$0.isEmpty }.joined(separator: "\n\n")
         let prompt = isNews
             ? DeepPrompt.briefNews(request.question, material: material, told: request.told, language: request.language)
+            : explains(request)
+            ? DeepPrompt.explain(request.question, material: material, told: request.told, language: request.language)
             : DeepPrompt.brief(request.question, material: material, told: request.told, language: request.language)
         var draft = Draft()
         let picture = request.chart ? drawn.withLock { $0?.first } : nil
@@ -191,16 +193,17 @@ nonisolated struct DeepWriter: Sendable {
 
     private func writeBrief(_ prompt: String, material: String, request: DeepRequest, yield: @escaping @Sendable (String) -> Void) async throws -> String? {
         let system = DeepPrompt.briefSystem(language: request.language, now: now, calendar: calendar)
+        let limit = explains(request) ? 5 : 3
         var best = ""
         for attempt in 0..<2 {
             let words = attempt == 0 ? prompt : prompt + "\n\nWrite only in \(DeepLanguage.name(request.language))."
-            let raw = try await steady(DeepPass(system: system, prompt: words, maxTokens: DeepPrompt.briefTokens)) { text in
-                let (prose, points) = DeepText.outline(LFMPrompt.clean(text, thinking: false, final: false))
+            let raw = try await steady(DeepPass(system: system, prompt: words, maxTokens: explains(request) ? DeepPrompt.explainTokens : DeepPrompt.briefTokens)) { text in
+                let (prose, points) = DeepText.outline(LFMPrompt.clean(text, thinking: false, final: false), limit: limit)
                 let shown = DeepText.joined(prose: prose, points: points)
                 if !shown.isEmpty { yield(shown) }
             }
             let clean = LFMPrompt.clean(raw, thinking: false, final: true)
-            var (prose, points) = DeepText.outline(clean)
+            var (prose, points) = DeepText.outline(clean, limit: limit)
             if points.count > 1, let last = points.last?.last, !".!?…)”\"".contains(last), points.dropLast().allSatisfy({ $0.hasSuffix(".") }) { points.removeLast() }
             let plain = DeepText.joined(prose: prose, points: points)
             prose = polished(prose, material: material, request: request, minimum: 5)
@@ -212,7 +215,7 @@ nonisolated struct DeepWriter: Sendable {
                 let text = DeepText.withoutRepeats(part, earlier: &said)
                 return text.isEmpty ? nil : text
             } }
-            let text = DeepText.joined(prose: fresh(prose), points: fresh(points))
+            let text = DeepText.joined(prose: fresh(prose).map(DeepText.tightBold), points: fresh(points))
             guard !TextLanguage.differs(plain, from: request.language) else { continue }
             if DeepText.words(text) > DeepText.words(best) { best = text }
             if DeepText.words(best) >= Self.briefMinimum { break }
@@ -220,11 +223,16 @@ nonisolated struct DeepWriter: Sendable {
         return best.isEmpty ? nil : best
     }
 
+    private func explains(_ request: DeepRequest) -> Bool {
+        request.kind == .topic && !request.chart && !SearchIntent.asksFigure(request.question) && WorldBank.plan(for: request.question, now: now) == nil
+    }
+
     private func polished(_ parts: [String], material: String, request: DeepRequest, minimum: Int) -> [String] {
         let strict = request.kind == .news && !TextLanguage.differs(material, from: request.language)
         let facts = DeepFacts(material: material, strict: strict, now: now, calendar: calendar)
         return parts.compactMap { part in
             var text = DeepText.withoutTalk(part)
+            if material.isEmpty { text = DeepFacts.withoutGuesses(text) }
             if !material.isEmpty { text = facts.checked(checked(text, material: material, question: request.question), minimum: minimum) }
             return text.isEmpty ? nil : text
         }

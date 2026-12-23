@@ -185,20 +185,26 @@ nonisolated enum DeepText {
         return paragraphs.joined(separator: "\n\n")
     }
 
-    static func outline(_ text: String) -> (prose: [String], points: [String]) {
+    static func outline(_ text: String, limit: Int = 3) -> (prose: [String], points: [String]) {
         var prose: [String] = []
         var points: [String] = []
         for line in text.components(separatedBy: "\n") {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            let trimmed = tightBold(line.trimmingCharacters(in: .whitespaces))
             if trimmed.count < 3 || trimmed.range(of: #"^(#{1,6}\s|[-*_=]{3,}$|\||```)"#, options: .regularExpression) != nil { continue }
-            if trimmed.range(of: #"^\*\*[^*]{1,90}\*\*:?$"#, options: .regularExpression) != nil { continue }
+            if trimmed.range(of: #"^\*\*[^*]{1,89}[^*.!]\*\*:?$"#, options: .regularExpression) != nil { continue }
             if let marker = trimmed.range(of: #"^(?:[-*•▪◦]|\d{1,2}[.)])\s+"#, options: .regularExpression) {
                 points.append(String(trimmed[marker.upperBound...]))
             } else {
                 prose.append(trimmed)
             }
         }
-        return (Array(prose.prefix(4)), Array(points.prefix(3)))
+        return (Array(prose.prefix(4)), Array(points.prefix(limit)))
+    }
+
+    static func tightBold(_ text: String) -> String {
+        guard text.hasPrefix("**"), let end = text.range(of: "**", range: text.index(text.startIndex, offsetBy: 2)..<text.endIndex) else { return text }
+        let inner = text[text.index(text.startIndex, offsetBy: 2)..<end.lowerBound].trimmingCharacters(in: .whitespaces)
+        return inner.isEmpty ? text : "**\(inner)**\(text[end.upperBound...])"
     }
 
     static func joined(prose: [String], points: [String]) -> String {

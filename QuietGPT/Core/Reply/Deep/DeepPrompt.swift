@@ -7,6 +7,7 @@ nonisolated enum DeepPrompt {
     static let outlineTokens = 160
     static let passageLimit = 3600
     static let briefTokens = 420
+    static let explainTokens = 560
     static let briefPassageLimit = 2600
 
     static func system(language: String, now: Date, calendar: Calendar) -> String {
@@ -35,6 +36,21 @@ nonisolated enum DeepPrompt {
         First, two short paragraphs of two or three sentences. The first paragraph answers the question directly. The second paragraph gives the main reason or the context. Give the newest figure first and say its year.
         Then, three bullets that start with "- ". Each bullet has a bold label of one to three words, a colon and one short sentence with a different fact, figure or date.
         Write nothing after the bullets.\(material.isEmpty ? "" : " Write only what the material says.")
+        """
+    }
+
+    static func explain(_ question: String, material: String, told: String, language: String) -> String {
+        let limits = material.isEmpty
+            ? "Write only general knowledge that you are sure of. Never write percentages, statistics, recent years, studies, incidents, or names of companies, institutions, products or courses."
+            : "Write only what the material says."
+        return block(material) + """
+        Question: \(question)\(known(told))
+
+        Answer in \(DeepLanguage.name(language)) in this form.
+        First, one sentence in bold with the direct answer.
+        Then, one short paragraph of two or three sentences with the reason, in plain words.
+        Then, four or five bullets that start with "- ". Each bullet has a bold label of one to four words, a colon and one or two short sentences with something useful and different for this reader.
+        Write nothing after the bullets. \(limits)
         """
     }
 

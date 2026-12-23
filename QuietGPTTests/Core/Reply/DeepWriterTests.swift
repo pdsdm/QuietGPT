@@ -27,12 +27,12 @@ struct DeepIntentTests {
         #expect(DeepIntent.request(prompt, history: [], autoSearch: true) == nil)
     }
 
-    @Test(arguments: ["Investiga a fondo la historia de Barcelona", "Hazme un informe sobre el cambio climático", "Write a report about black holes"])
+    @Test(arguments: ["Investiga a fondo la historia de Barcelona", "Hazme un informe sobre el cambio climático", "Write a report about black holes", "hazme un trabajo sobre la guerra civil", "Escribe un artículo largo sobre Roma"])
     func onlyReportsAreExtended(prompt: String) {
         #expect(DeepIntent.request(prompt, history: [], autoSearch: true)?.extended == true)
     }
 
-    @Test(arguments: ["¿Por qué cayó el Imperio romano?", "¿Qué ha pasado con Milei, cómo está la cosa?", "Explain how black holes form", "Dame las noticias de hoy"])
+    @Test(arguments: ["¿Por qué cayó el Imperio romano?", "¿Qué ha pasado con Milei, cómo está la cosa?", "Explain how black holes form", "Dame las noticias de hoy", "Que es lo mas importante que tengo que saber sobre la IA en mi trabajo de albañil", "¿Qué es un documento notarial?", "¿Cómo se hace un informe?", "Explain what a research paper is"])
     func usualQuestionsAreBrief(prompt: String) {
         #expect(DeepIntent.request(prompt, history: [], autoSearch: true)?.extended == false)
     }
@@ -221,6 +221,18 @@ struct DeepWriterTests {
 
         #expect(text.contains("Emperors borrowed silver"))
         #expect(DeepIntent.titles(in: text) == ["Senate votes on grain taxes"])
+    }
+
+    @Test func guessesWithoutSourcesAreRemoved() {
+        #expect(DeepFacts.withoutGuesses("La IA ayuda a medir. La demanda creció un 38 % en un año. En 2026 cambió la ley.") == "La IA ayuda a medir.")
+        #expect(DeepFacts.withoutGuesses("Roma cayó en 476.") == "Roma cayó en 476.")
+    }
+
+    @Test func theBoldAnswerStays() {
+        let (prose, points) = DeepText.outline("**La respuesta. **\n\n- a **b** c\n- dos\n- tres\n- cuatro\n- cinco", limit: 5)
+        #expect(prose == ["**La respuesta.**"])
+        #expect(points.count == 5)
+        #expect(ToolRouter.needsTools("que tengo que hacer hoy"))
     }
 
     @Test func priceQuestionsPreferAmounts() {

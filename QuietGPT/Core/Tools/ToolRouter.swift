@@ -61,7 +61,10 @@ nonisolated enum ToolRouter {
     private static let personalNumber = group(#"\b(my|mi|mis|meu|meva|contact|contacts|contacto|contactos|agenda|phone|telefono|telefon|mobile|movil|call|llama|llamar|text)\b"#)
     private static let amount = group(#"\b(charts?|graphs?|grafic[oa]?s?|estadisticas?|statistics|evolucion|world|worldwide|mundo|mundial|mon|total|average|medio|promedio|per|por|poblacion|population|especies|species|hay|exist\w*|are there|cada|every|each)\b|\b(numero de|number of) \w+s (en|in|que|per|por)\b"#)
 
-    private static func withoutAmounts(_ text: String) -> String {
+    private static let need = #"\b(que tengo que|que tinc que|que he de|what do i have to|what i have to) (saber|aprender|conocer|entender|estudiar|coneixer|entendre|know|learn|understand|study)\b"#
+
+    private static func withoutAmounts(_ prompt: String) -> String {
+        let text = prompt.replacingOccurrences(of: need, with: "que debo $2", options: .regularExpression)
         let range = NSRange(text.startIndex..., in: text)
         guard personalNumber?.firstMatch(in: text, range: range) == nil, amount?.firstMatch(in: text, range: range) != nil else { return text }
         return text.replacingOccurrences(of: #"\b(numero de|number of|number for)\b"#, with: "amount", options: .regularExpression)

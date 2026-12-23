@@ -138,7 +138,8 @@ final class ChatController {
         let previous = history.last(where: { $0.role == .user })?.text
         let usesFiles = !mentionedFiles.isEmpty || !library.mentions(in: previous ?? "").isEmpty
         let searches = searchWeb || (engine.supportsTools && Self.searchesAutomatically(query, integration: integration, readLibrary: readLibrary, usesFiles: usesFiles))
-        let deep = engine.supportsTools && integration == nil && !readLibrary && !usesFiles ? Self.deepRequest(prompt, history: turns, searchWeb: searchWeb) : nil
+        let choosesWeb = integration?.id == Integration.exa.id
+        let deep = engine.supportsTools && (integration == nil || choosesWeb) && !readLibrary && !usesFiles ? Self.deepRequest(prompt, history: turns, searchWeb: searchWeb || choosesWeb) : nil
         let choice = integration ?? (searches ? .exa : nil)
         let connector = engine.supportsTools && deep == nil ? choice?.connection.map { MCPConnector(connection: $0) } : nil
         var options = TextOptions(thinking: thinks && canThink)

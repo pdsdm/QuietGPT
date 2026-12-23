@@ -58,8 +58,17 @@ nonisolated enum ToolRouter {
         return folded.replacingOccurrences(of: "[’'`]", with: " ", options: .regularExpression).replacingOccurrences(of: "°", with: " ")
     }
 
+    private static let personalNumber = group(#"\b(my|mi|mis|meu|meva|contact|contacts|contacto|contactos|agenda|phone|telefono|telefon|mobile|movil|call|llama|llamar|text)\b"#)
+    private static let amount = group(#"\b(charts?|graphs?|grafic[oa]?s?|estadisticas?|statistics|evolucion|world|worldwide|mundo|mundial|mon|total|average|medio|promedio|per|por|poblacion|population|especies|species|hay|exist\w*|are there|cada|every|each)\b|\b(numero de|number of) \w+s (en|in|que|per|por)\b"#)
+
+    private static func withoutAmounts(_ text: String) -> String {
+        let range = NSRange(text.startIndex..., in: text)
+        guard personalNumber?.firstMatch(in: text, range: range) == nil, amount?.firstMatch(in: text, range: range) != nil else { return text }
+        return text.replacingOccurrences(of: #"\b(numero de|number of|number for)\b"#, with: "amount", options: .regularExpression)
+    }
+
     static func needsTools(_ prompt: String) -> Bool {
-        let text = normalized(prompt)
+        let text = withoutAmounts(normalized(prompt))
         let range = NSRange(text.startIndex..., in: text)
         guard writing?.firstMatch(in: text, range: range) == nil else { return false }
         return (patterns + actions + phone).contains { $0.firstMatch(in: text, range: range) != nil }
@@ -67,7 +76,7 @@ nonisolated enum ToolRouter {
 
     static func tools(for prompt: String) -> [any AssistantTool] {
         guard needsTools(prompt) else { return [] }
-        let text = normalized(prompt)
+        let text = withoutAmounts(normalized(prompt))
         let range = NSRange(text.startIndex..., in: text)
         func has(_ regex: NSRegularExpression?) -> Bool { regex?.firstMatch(in: text, range: range) != nil }
         var phone: [any AssistantTool] = []

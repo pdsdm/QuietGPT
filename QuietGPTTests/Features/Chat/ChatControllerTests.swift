@@ -160,7 +160,7 @@ extension ChatControllerTests {
         controller.send("Tell me the mood in New York")
         await waitUntilIdle(controller)
 
-        #expect(engine.options.map { $0.directSearch != nil } == [false, true])
+        #expect(engine.options.map { $0.directSearch != nil || $0.deep?.searches == true } == [false, true])
         #expect(controller.conversation?.orderedMessages.map(\.role) == [.user, .assistant])
     }
 }

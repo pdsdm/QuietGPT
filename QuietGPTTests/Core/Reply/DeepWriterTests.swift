@@ -39,6 +39,7 @@ struct DeepIntentTests {
 
     @Test(arguments: [
         ("Dame el grafico de salario medio españa", "salario medio españa"), ("Dame gráficos de salario medio en España", "salario medio en España"),
+        ("Dame el grafico del numero de rinocerontes en el mundo", "numero de rinocerontes en el mundo"),
         ("Show me a chart of unemployment in Spain", "unemployment in Spain"), ("Hazme una gráfica de la inflación en Francia", "inflación en Francia"),
     ])
     func chartsStartWithASearch(prompt: String, question: String) {

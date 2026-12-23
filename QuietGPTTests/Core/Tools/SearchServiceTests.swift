@@ -96,6 +96,17 @@ struct SearchServiceTests {
         #expect(SearchIntent.changesOften(question))
     }
 
+    @Test func readsTheFactBox() {
+        let html = #"<p>Texto</p><table class="infobox vcard"><style>.a{}</style><tr><th colspan="2">Presidente</th></tr><tr><th>Titular</th><td><a href="/x">António José Seguro</a><sup>[1]</sup></td></tr><tr><td>Desde</td><td>9 de março de 2026</td></tr></table>"#
+        #expect(WikipediaSearchTool.box(in: html) == "Presidente · Titular: António José Seguro · Desde: 9 de março de 2026")
+        #expect(WikipediaSearchTool.box(in: "<p>Texto</p>").isEmpty)
+    }
+
+    @Test func theExactArticleIsFirst() {
+        let titles = ["Candidatura norteamericana para la Copa Mundial de Fútbol 2026", "Copa Mundial de Fútbol de 2026"]
+        #expect(WikipediaSearchTool.ranked(titles, title: { $0 }, for: "Mundial fútbol 2026").first == titles[1])
+    }
+
     @Test func anArticleMustMatchTheQuestion() throws {
         let link = try #require(URL(string: "https://es.wikipedia.org/wiki/Aneto"))
         let article = DeepSource(title: "Aneto", url: link, text: Self.long)
@@ -152,12 +163,12 @@ struct SearchServiceTests {
         let tool = WikipediaSearchTool { request in
             let attempt = count.withLock { $0 += 1; return $0 }
             let page = #"{"query":{"pages":[{"title":"Aneto","index":1,"fullurl":"https://es.wikipedia.org/wiki/Aneto","extract":"\#(Self.long)"}]}}"#
-            return (Data(attempt == 1 ? "".utf8 : page.utf8), HTTPURLResponse(url: request.url!, statusCode: attempt == 1 ? 429 : 200, httpVersion: nil, headerFields: ["Retry-After": "0.01"])!)
+            return (Data(attempt == 1 ? "".utf8 : attempt == 2 ? #"{"error":{"code":"cirrussearch-too-busy-error"}}"#.utf8 : page.utf8), HTTPURLResponse(url: request.url!, statusCode: attempt == 1 ? 429 : 200, httpVersion: nil, headerFields: ["Retry-After": "0.01"])!)
         }
         #expect(await tool.sources("¿Cuánto mide el Aneto?", language: "es").map(\.title) == ["Aneto"])
     }
 
-    @Test(arguments: [("¿Cuánto mide el Aneto?", "Aneto"), ("Qui est le maire de Lyon ?", "maire OR Lyon"), ("日本の総理大臣は誰ですか", "日本の総理大臣"), ("대한민국 대통령은 누구입니까", "대한민국 대통령")])
+    @Test(arguments: [("¿Cuánto mide el Aneto?", "Aneto"), ("Quanto è lungo il Po?", "Po"), ("Türkiye'nin başkenti neresidir?", "Türkiye OR başkenti"), ("Qui est le maire de Lyon ?", "maire OR Lyon"), ("日本の総理大臣は誰ですか", "日本の総理大臣"), ("대한민국 대통령은 누구입니까", "대한민국 대통령")])
     func wikipediaGetsOnlyTheImportantWords(question: String, words: String) {
         #expect(WikipediaSearchTool.anyWords(in: question) == words)
     }
@@ -168,6 +179,11 @@ struct SearchServiceTests {
             ("¿Quién ganó el Mundial de fútbol 2026?", "España|Spain"), ("¿Cuánto mide el Aneto?", #"3\.?404"#), ("¿Cuál es el salario mínimo en España en 2026?", #"1\.?221|1\.?184"#), ("Who won the 2026 Nobel Prize in Literature?", "Carson"), ("Qui est le maire de Lyon ?", "Doucet"),
             ("Wie hoch ist der Mindestlohn 2026 in Deutschland?", "13[,.]90"), ("Quanti abitanti ha Bologna?", "39"), ("Quem é o presidente de Portugal?", "Seguro"), ("Quina alçada té la Pica d’Estats?", #"3\.?14"#), ("日本の総理大臣は誰ですか", "高市|Takaichi"),
             ("대한민국 대통령은 누구입니까", "이재명|Lee Jae"), ("ما هي عاصمة أستراليا؟", "كانب|Canberra"), ("Какая самая высокая гора в России?", "Эльбрус|Elbrus"), ("Kto jest prezydentem Polski?", "Nawrock"), ("Wie is de premier van Nederland?", "Jetten"),
+            ("¿Quién es el alcalde de Olot?", "Arbós|Berga"), ("¿Quién escribió Cien años de soledad?", "Márquez"), ("¿Cuándo cayó el Muro de Berlín?", "1989"), ("¿Cuántos habitantes tiene Girona?", #"10\d[.\s ]?\d{3}"#), ("¿Cuál es la capital de Kazajistán?", "Astan"),
+            ("How tall is the Burj Khalifa?", "82[89]"), ("When was Marie Curie born?", "1867"), ("What is the boiling point of ethanol?", "78"), ("Who painted Guernica?", "Picasso"), ("Who is the CEO of Apple?", "Ternus|Cook"),
+            ("Quand a été construite la tour Eiffel ?", "1889"), ("Qui a écrit Les Misérables ?", "Hugo"), ("Quelle est la capitale du Canada ?", "Ottawa"), ("Quelle est la population de Marseille ?", "8[6789]\\d"), ("Wer hat die Relativitätstheorie entwickelt?", "Einstein"),
+            ("Wie hoch ist die Zugspitze?", "2962"), ("Chi ha dipinto la Gioconda?", "Leonardo"), ("Quanto è lungo il Po?", "652"), ("Qual é a capital da Austrália?", "Camberra|Canberra"), ("中国最长的河流是哪条", "长江|長江"),
+            ("富士山の高さはいくらですか", "3,?776"), ("Kto napisał Pana Tadeusza?", "Mickiewicz"), ("Türkiye'nin başkenti neresidir?", "Ankara"), ("Vilken är Sveriges huvudstad?", "Stockholm"), ("Qui és el president de la Generalitat?", "Illa"),
         ]
         let tool = WebLookupTool(research: .live(services: mode == "services" ? SearchService.all : [], cache: SearchCache()))
         var right = 0

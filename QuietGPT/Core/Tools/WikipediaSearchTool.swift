@@ -23,11 +23,12 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
 
     static func keywords(in prompt: String, limit: Int = 6) -> String {
         let words = prompt.split(whereSeparator: { !$0.isLetter && !$0.isNumber && $0 != "-" }).map(String.init)
-        let kept = words.filter { word in
+        let kept = words.enumerated().filter { index, word in
+            if word.count == 2, index > 0, word.first?.isUppercase == true { return !stopWords.contains(ToolRouter.normalized(word)) }
             if word.allSatisfy(\.isNumber) { return word.count == 4 }
             guard word.count > 2 else { return false }
             return !stopWords.contains(ToolRouter.normalized(word))
-        }
+        }.map(\.element)
         let text = (kept.isEmpty ? words : kept).prefix(limit).joined(separator: " ")
         return String(text.prefix(200))
     }
@@ -91,21 +92,79 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
     }
 
     private static let smallWords: Set<String> = [
-        "mide", "miden", "gano", "won", "tall", "high", "made", "wrote",
+        "mide", "miden", "escribio", "cayo", "painted", "born", "dipinto", "lungo", "ecrit", "entwickelt", "napisal", "gano", "won", "tall", "high", "made", "wrote",
         "qui", "est", "le", "la", "des", "quel", "quelle", "quels", "quelles", "combien", "quand", "ou", "comment", "pourquoi", "montant", "ete",
         "wer", "ist", "der", "die", "das", "wie", "hoch", "wann", "wo", "warum", "was", "viele", "hat", "den",
         "chi", "ha", "quanti", "quanto", "quante", "dove", "come", "vinto", "della", "quem", "quantos", "onde", "qual",
-        "kto", "jest", "jaka", "jaki", "gdzie", "kiedy", "wat", "de", "van", "het", "een", "hoeveel", "vem", "ar", "vad", "kac", "kim", "nedir",
+        "kto", "jest", "jaka", "jaki", "gdzie", "kiedy", "wat", "de", "van", "het", "een", "hoeveel", "vem", "ar", "vad", "kac", "kim", "nedir", "neresidir", "nerede",
         "кто", "какая", "какой", "какие", "самая", "самый", "где", "когда", "сколько", "в", "ما", "هي", "هو", "من", "كم", "متى", "أين",
     ]
     private static let denseTail = #"((は|が)?\s*(誰|何|どこ|いつ|いくら|なぜ|どう)|是?(谁|什么|哪|多少|几|怎么|为什么)|(은|는|이|가)?\s*(누구|무엇|뭐|어디|언제|얼마|몇|왜)).*$"#
 
     static func anyWords(in question: String) -> String {
+        let question = question.replacingOccurrences(of: #"(?<=\p{L}{4})['’]\p{Ll}{1,4}\b"#, with: "", options: .regularExpression)
         let dense = question.replacingOccurrences(of: denseTail, with: "", options: .regularExpression)
         if dense != question, dense.count >= 2 { return dense }
         let words = keywords(in: question, limit: 10).split(separator: " ").map(String.init)
         let kept = words.filter { !smallWords.contains(ToolRouter.normalized($0)) }
         return (kept.isEmpty ? words : kept).prefix(7).joined(separator: " OR ")
+    }
+
+    static func ranked<Item>(_ items: [Item], title: (Item) -> String, for words: String) -> [Item] {
+        let wanted = DeepText.stems(words)
+        func score(_ item: Item) -> Double {
+            let stems = DeepText.stems(title(item))
+            let shared = Double(stems.intersection(wanted).count)
+            return stems.isEmpty || wanted.isEmpty ? 0 : shared / Double(stems.count) + shared / Double(wanted.count)
+        }
+        return items.enumerated().sorted { left, right in
+            let (first, second) = (score(left.element) - Double(left.offset) * 0.15, score(right.element) - Double(right.offset) * 0.15)
+            return first == second ? left.offset < right.offset : first > second
+        }.map(\.element)
+    }
+
+    private static let boxLimit = 1800
+    private static let boxLine = 420
+
+    static func joined(_ text: String, box: String, title: String) -> String {
+        guard !box.isEmpty else { return text }
+        var lines: [String] = []
+        for fact in box.components(separatedBy: " · ") {
+            if let last = lines.last, last.count + fact.count < boxLine { lines[lines.count - 1] = last + " · " + fact } else { lines.append("\(title): \(fact)") }
+        }
+        var parts = text.components(separatedBy: "\n")
+        parts.insert(contentsOf: lines, at: min(1, parts.count))
+        return parts.joined(separator: "\n")
+    }
+
+    static func box(in html: String) -> String {
+        let page = html.replacingOccurrences(of: #"<(style|script|sup)\b[^>]*>[\s\S]*?</\1>"#, with: "", options: .regularExpression)
+        guard let start = page.range(of: #"class="[^"]*(infobox|sinottico|infocaja|infoboks|bilgi)"#, options: [.regularExpression, .caseInsensitive]),
+              let rows = try? NSRegularExpression(pattern: #"<tr\b[^>]*>([\s\S]*?)</tr>"#),
+              let cells = try? NSRegularExpression(pattern: #"<t[hd]\b[^>]*>([\s\S]*?)</t[hd]>"#) else { return "" }
+        let part = String(page[start.lowerBound...])
+        var facts: [String] = []
+        var size = 0
+        for row in rows.matches(in: part, range: NSRange(part.startIndex..., in: part)) {
+            guard let range = Range(row.range(at: 1), in: part) else { continue }
+            let text = String(part[range])
+            let values = cells.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { Range($0.range(at: 1), in: text).map { PageReader.plain(String(text[$0]).replacingOccurrences(of: "</li>", with: ", ")) } }.filter { !$0.isEmpty }
+            guard !values.isEmpty, values.count <= 3 else { continue }
+            let fact = String(values.joined(separator: ": ").prefix(120))
+            guard fact.contains(where: \.isLetter), !facts.contains(fact) else { continue }
+            guard size + fact.count <= boxLimit else { break }
+            facts.append(fact)
+            size += fact.count + 3
+        }
+        return facts.joined(separator: " · ")
+    }
+
+    private func box(of title: String, language: String) async -> String? {
+        let found: Parsed? = try? await load(host: "\(language).wikipedia.org", items: [
+            "action": "parse", "format": "json", "formatversion": "2", "page": title, "redirects": "1", "prop": "text", "section": "0", "disablelimitreport": "1",
+        ])
+        let text = found.map { Self.box(in: $0.parse.text) } ?? ""
+        return text.isEmpty ? nil : text
     }
 
     private func intros(_ words: String, language: String) async -> [Response.Page] {
@@ -134,12 +193,18 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
             let known = Set(pages.map(\.title))
             pages += await intros(any, language: language).filter { !known.contains($0.title) }
         }
+        pages = Self.ranked(pages, title: \.title, for: all)
+        var boxes: [String: String] = [:]
         for index in pages.indices.prefix(2) where !Task.isCancelled {
-            if let full = try? await article(pages[index].title, language: language) { pages[index] = full }
+            let title = pages[index].title
+            async let full = try? article(title, language: language)
+            async let box = box(of: title, language: language)
+            if let full = await full { pages[index] = full }
+            boxes[pages[index].title] = await box
         }
         return pages.compactMap { page in
             guard let link = page.fullurl, let extract = page.extract, !extract.isEmpty else { return nil }
-            return DeepText.sources(in: ToolHTTP.untrustedText("# \(page.title)\nURL: \(link)\n\n\(SearchResults.filled(extract))", limit: 40_000), limit: 20_000).first
+            return DeepText.sources(in: ToolHTTP.untrustedText("# \(page.title)\nURL: \(link)\n\n\(Self.joined(SearchResults.filled(extract), box: boxes[page.title] ?? "", title: page.title))", limit: 40_000), limit: 20_000).first
         }
     }
 
@@ -413,8 +478,8 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         var (data, response) = try await fetch(request)
         for _ in 0..<Self.waits {
-            guard let http = response as? HTTPURLResponse, http.statusCode == 429 else { break }
-            let pause = http.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init) ?? 0
+            guard let http = response as? HTTPURLResponse, http.statusCode == 429 || http.statusCode == 503 || Self.isBusy(data) else { break }
+            let pause = http.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init) ?? Self.busyWait
             guard pause > 0, pause <= Self.longestWait else { break }
             try await Task.sleep(for: .seconds(pause))
             (data, response) = try await fetch(request)
@@ -427,6 +492,11 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
 
     private static let waits = 4
     private static let longestWait = 8.0
+    private static let busyWait = 1.5
+
+    private static func isBusy(_ data: Data) -> Bool {
+        data.count < 2000 && data.range(of: Data("too-busy".utf8)) != nil
+    }
 
     private enum LoadError: Error {
         case limited, failed
@@ -434,6 +504,13 @@ nonisolated struct WikipediaSearchTool: AssistantTool {
 
     private static var failed: ToolResult {
         ToolResult(text: "Wikipedia search failed. Tell the user you could not verify the information.", summary: String(localized: "Wikipedia search failed"), ok: false)
+    }
+
+    private struct Parsed: Decodable {
+        struct Page: Decodable {
+            let text: String
+        }
+        let parse: Page
     }
 
     private struct Response: Decodable {

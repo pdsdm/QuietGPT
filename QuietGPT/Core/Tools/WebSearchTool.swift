@@ -130,7 +130,7 @@ nonisolated struct WebLookupTool: AssistantTool {
 
     private func search(_ query: String, objective: String) async -> ToolResult {
         let sources = Array(await research.search(query, objective).prefix(5))
-        let found = DeepText.passages(for: query, question: query, in: sources, used: [], limit: Self.textLimit, prefersAmounts: SearchIntent.asksFigure(query))
+        let found = DeepText.passages(for: query, question: query, in: sources, used: [], limit: Self.textLimit, perSource: 6, prefersAmounts: SearchIntent.asksFigure(query))
         guard !found.text.isEmpty else {
             let summary = research.isLimited() ? String(localized: "Search limit reached") : String(localized: "No sources found")
             return ToolResult(text: "The web search found no sources. Tell the user that you could not check this now.", summary: summary, ok: false)

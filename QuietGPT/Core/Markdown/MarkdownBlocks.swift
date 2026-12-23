@@ -209,6 +209,22 @@ nonisolated enum MarkdownBlocks {
 extension AttributedString {
     static func inlineMarkdown(_ text: String) -> AttributedString {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
+        return linked((try? AttributedString(markdown: text, options: options)) ?? AttributedString(text))
+    }
+
+    private static func linked(_ source: AttributedString) -> AttributedString {
+        let plain = String(source.characters)
+        guard plain.contains("https://") else { return source }
+        var result = source
+        for match in plain.matches(of: /https:\/\/[^\s<>"“”»]+/) {
+            var address = String(match.0)
+            while let last = address.last, ".,;:!?)]}'*_".contains(last), last != ")" || !address.contains("(") { address.removeLast() }
+            guard let url = URL(string: address), url.host() != nil else { continue }
+            let start = result.characters.index(result.startIndex, offsetBy: plain.distance(from: plain.startIndex, to: match.range.lowerBound))
+            let range = start..<result.characters.index(start, offsetBy: address.count)
+            guard result[range].runs.allSatisfy({ $0.link == nil && $0.inlinePresentationIntent?.contains(.code) != true }) else { continue }
+            result[range].link = url
+        }
+        return result
     }
 }

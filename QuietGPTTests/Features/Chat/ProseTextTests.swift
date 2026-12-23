@@ -55,6 +55,15 @@ struct ProseTextTests {
         #expect(links.map(\.absoluteString) == ["https://www.ine.es"])
     }
 
+    @Test func bareAddressesAreBlueLinks() {
+        let string = string("Mira https://www.ine.es/dyngs/Prensa/EAES2024.htm.")
+        var range = NSRange()
+        let link = string.attribute(.link, at: 8, effectiveRange: &range) as? URL
+        #expect(link?.absoluteString == "https://www.ine.es/dyngs/Prensa/EAES2024.htm")
+        #expect(string.attribute(.foregroundColor, at: 8, effectiveRange: nil) as? UIColor == .link)
+        #expect(string.attribute(.link, at: 0, effectiveRange: nil) == nil)
+    }
+
     @Test func aNewsBylineIsFound() {
         let blocks = MarkdownBlocks.parse("## Título\n\n*sport.es · 16 de diciembre*\n\nTexto normal · con punto.\n\n*Solo énfasis*")
         #expect(blocks.map(\.isByline) == [false, true, false, false])

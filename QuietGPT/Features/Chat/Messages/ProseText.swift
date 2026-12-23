@@ -48,6 +48,7 @@ enum ProseInk {
             }
             if opensLinks, let link = run.link, link.scheme == "https", link.host() != nil {
                 attributes[.link] = link
+                attributes[.foregroundColor] = UIColor.link
             }
             result.append(NSAttributedString(string: String(source.characters[run.range]), attributes: attributes))
         }

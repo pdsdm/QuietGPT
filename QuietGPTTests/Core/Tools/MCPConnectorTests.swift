@@ -195,6 +195,29 @@ struct MCPConnectorTests {
         #expect(outcome.results.first?.contains("result is unknown") == (status != 200))
     }
 
+    @Test func readsAnOlderProtocolAndTextOrListArguments() async throws {
+        let endpoint = URL(string: "https://older.example.test/mcp")!
+        let query: [String: Any] = ["anyOf": [["type": "string"], ["type": "array", "items": ["type": "string"]]]]
+        let connector = MCPConnector(connection: MCPConnection(endpoint: endpoint, token: nil, allowedTools: [])) { request in
+            let body = try #require(try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: Any])
+            let result: [String: Any] = body["method"] as? String == "tools/list"
+                ? ["tools": [Self.entry("search", properties: ["query": query], required: ["query"])]]
+                : ["protocolVersion": "2024-11-05"]
+            let data = try JSONSerialization.data(withJSONObject: ["jsonrpc": "2.0", "id": body["id"] as? String ?? "", "result": result])
+            return (data, HTTPURLResponse(url: endpoint, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!)
+        }
+        let tool = try #require(try await connector.tools().first)
+        #expect(tool.parameters.map(\.type) == ["string"])
+    }
+
+    @Test func featuredKeysBecomeOneBearerHeader() {
+        let keyed = Integration.featured.filter { $0.keyHeader != nil }
+        #expect(Set(keyed.map(\.id)) == ["github-account", "supabase", "stripe", "perplexity", "firecrawl", "browser-use"])
+        for item in keyed {
+            #expect(item.connection(key: "fixture")?.header == MCPHeader(name: "Authorization", value: "Bearer fixture"))
+        }
+    }
+
     @Test func stopsReadingListPagesAtTheCap() async throws {
         let connector = Self.connector(pages: (0..<14).map { [Self.entry($0 == 12 ? "weather" : "tool_\($0)")] })
         let tools = try await connector.tools(for: "weather")

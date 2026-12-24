@@ -16,6 +16,7 @@ nonisolated struct Integration: Codable, Equatable, Identifiable, Sendable {
     var keyHeader: String? = nil
     var keyTemplate: String? = nil
     var keyRequired: Bool? = nil
+    var signsIn: Bool? = nil
 
     var needsKey: Bool { keyHeader != nil && keyRequired == true }
     var host: String? { kind == .mcp ? endpoint?.host() : nil }
@@ -47,6 +48,14 @@ nonisolated struct Integration: Codable, Equatable, Identifiable, Sendable {
             Self(id: "kiwi", name: "Kiwi.com", detail: String(localized: "Find flights and prices"), symbol: "airplane", kind: .mcp, endpoint: URL(string: "https://mcp.kiwi.com")),
             Self(id: "trivago", name: "trivago", detail: String(localized: "Compare hotel prices"), symbol: "bed.double", kind: .mcp, endpoint: URL(string: "https://mcp.trivago.com/mcp")),
             Self(id: "context7", name: "Context7", detail: String(localized: "Read current documentation of code libraries"), symbol: "books.vertical", kind: .mcp, endpoint: URL(string: "https://mcp.context7.com/mcp")),
+            Self(id: "github-account", name: String(localized: "GitHub account"), detail: String(localized: "Read your repositories, issues and pull requests"), symbol: "chevron.left.forwardslash.chevron.right", kind: .mcp, endpoint: URL(string: "https://api.githubcopilot.com/mcp/readonly"), keyHeader: "Authorization", keyTemplate: "Bearer {key}", keyRequired: true),
+            Self(id: "supabase", name: "Supabase", detail: String(localized: "Read your projects and databases"), symbol: "cylinder.split.1x2", kind: .mcp, endpoint: URL(string: "https://mcp.supabase.com/mcp?read_only=true"), keyHeader: "Authorization", keyTemplate: "Bearer {key}", keyRequired: false),
+            Self(id: "stripe", name: "Stripe", detail: String(localized: "See and manage payments and customers"), symbol: "creditcard", kind: .mcp, endpoint: URL(string: "https://mcp.stripe.com"), keyHeader: "Authorization", keyTemplate: "Bearer {key}", keyRequired: true),
+            Self(id: "perplexity", name: "Perplexity", detail: String(localized: "Search the web with your Perplexity account"), symbol: "magnifyingglass", kind: .mcp, endpoint: URL(string: "https://api.perplexity.ai/mcp"), keyHeader: "Authorization", keyTemplate: "Bearer {key}", keyRequired: true),
+            Self(id: "firecrawl", name: "Firecrawl", detail: String(localized: "Search the web and read pages"), symbol: "flame", kind: .mcp, endpoint: URL(string: "https://mcp.firecrawl.dev/v2/mcp"), keyHeader: "Authorization", keyTemplate: "Bearer {key}", keyRequired: true),
+            Self(id: "browser-use", name: "Browser Use", detail: String(localized: "Let a cloud browser do web tasks"), symbol: "macwindow", kind: .mcp, endpoint: URL(string: "https://api.browser-use.com/v3/mcp"), keyHeader: "Authorization", keyTemplate: "Bearer {key}", keyRequired: true),
+            Self(id: "telnyx", name: "Telnyx", detail: String(localized: "Manage calls, messages and phone numbers"), symbol: "phone", kind: .mcp, endpoint: URL(string: "https://api.telnyx.com/v2/ai/mcp"), signsIn: true),
+            Self(id: "aws", name: "AWS", detail: String(localized: "Search the AWS documentation"), symbol: "cloud", kind: .mcp, endpoint: URL(string: "https://knowledge-mcp.global.api.aws")),
         ]
     }
 

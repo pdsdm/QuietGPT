@@ -210,6 +210,7 @@ struct IntegrationScreen: View {
             defer { installing.remove(item.id) }
             do {
                 do {
+                    if item.signsIn == true, MCPSignIn.read(for: connection.endpoint) == nil { throw SignInNeeded(challenge: nil) }
                     try await check(connection)
                 } catch let needed as SignInNeeded {
                     let signIn = try await MCPOAuth.signIn(endpoint: connection.endpoint, challenge: needed.challenge, fetch: { try await ToolHTTP.load($0) }) { url in
@@ -220,7 +221,9 @@ struct IntegrationScreen: View {
                 }
                 add(item)
             } catch MCPOAuthError.cancelled {
+                if item.keyHeader != nil { keyRequest = item }
             } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+                if item.keyHeader != nil { keyRequest = item }
             } catch let error as MCPOAuthError where item.keyHeader != nil && error != .cancelled {
                 keyRequest = item
             } catch {

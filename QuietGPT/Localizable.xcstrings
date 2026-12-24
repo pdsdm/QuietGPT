@@ -210,6 +210,17 @@
         }
       }
     },
+    "GitHub account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta de GitHub"
+          }
+        }
+      }
+    },
     "Label" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -217,6 +228,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Etiqueta"
+          }
+        }
+      }
+    },
+    "Let a cloud browser do web tasks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deja que un navegador en la nube haga tareas web"
+          }
+        }
+      }
+    },
+    "Manage calls, messages and phone numbers" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestiona llamadas, mensajes y números de teléfono"
           }
         }
       }
@@ -320,6 +353,28 @@
         }
       }
     },
+    "Read your repositories, issues and pull requests" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lee tus repositorios, incidencias y pull requests"
+          }
+        }
+      }
+    },
+    "Read your projects and databases" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lee tus proyectos y bases de datos"
+          }
+        }
+      }
+    },
     "Reminders" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -327,6 +382,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recordatorios"
+          }
+        }
+      }
+    },
+    "Search the web and read pages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busca en la web y lee páginas"
+          }
+        }
+      }
+    },
+    "Search the AWS documentation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busca en la documentación de AWS"
+          }
+        }
+      }
+    },
+    "Result unknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resultado desconocido"
           }
         }
       }
@@ -342,6 +430,17 @@
         }
       }
     },
+    "Search the web with your Perplexity account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busca en la web con tu cuenta de Perplexity"
+          }
+        }
+      }
+    },
     "Searched the web" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -349,6 +448,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Búsqueda en internet hecha"
+          }
+        }
+      }
+    },
+    "See and manage payments and customers" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consulta y gestiona pagos y clientes"
           }
         }
       }

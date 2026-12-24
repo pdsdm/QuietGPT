@@ -180,7 +180,7 @@ actor MCPConnector {
             "clientInfo": ["name": "QuietGPT", "version": "1.0"],
         ])
         guard let version = result["protocolVersion"] as? String,
-              ["2025-11-25", "2025-06-18", "2025-03-26"].contains(version) else {
+              ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"].contains(version) else {
             throw MCPConnectorError.invalidResponse
         }
         protocolVersion = version
@@ -321,7 +321,7 @@ actor MCPConnector {
         if let type = property["type"] as? String { return type }
         let listed = property["type"] as? [String] ?? (property["anyOf"] as? [[String: Any]])?.compactMap { $0["type"] as? String } ?? []
         let types = listed.filter { $0 != "null" }
-        return types.count == 1 ? types.first : nil
+        return types.count == 1 ? types.first : types.contains("string") ? "string" : nil
     }
 
     private static func parameter(_ key: String, _ property: [String: Any], required: Bool) -> ToolParameter? {

@@ -124,6 +124,51 @@ struct MCPConnectorTests {
         }
     }
 
+    static func connector(pages: [[[String: Any]]], endpoint: URL = URL(string: "https://list.example.test/mcp")!) -> MCPConnector {
+        MCPConnector(connection: MCPConnection(endpoint: endpoint, token: nil, allowedTools: [])) { request in
+            let body = try #require(try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: Any])
+            var result: [String: Any] = ["protocolVersion": "2025-11-25"]
+            if body["method"] as? String == "tools/list" {
+                let page = ((body["params"] as? [String: Any])?["cursor"] as? String).flatMap(Int.init) ?? 0
+                result = ["tools": pages[page]]
+                if page + 1 < pages.count { result["nextCursor"] = String(page + 1) }
+            }
+            let data = try JSONSerialization.data(withJSONObject: ["jsonrpc": "2.0", "id": body["id"] as? String ?? "", "result": result])
+            return (data, HTTPURLResponse(url: endpoint, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!)
+        }
+    }
+
+    static func entry(_ name: String, _ description: String = "", readOnly: Bool? = nil, properties: [String: Any] = [:], required: [String] = []) -> [String: Any] {
+        var entry: [String: Any] = ["name": name, "description": description, "inputSchema": ["type": "object", "properties": properties, "required": required]]
+        if let readOnly { entry["annotations"] = ["readOnlyHint": readOnly] }
+        return entry
+    }
+
+    @Test func offersTheToolsThatMatchThePromptFromEveryPage() async throws {
+        let first = (0..<8).map { Self.entry("tool_\($0)") }
+        let second = [Self.entry("list_invoices", "List invoices of a customer"), Self.entry("getForecast", "Weather for a city")]
+        let connector = Self.connector(pages: [first, second])
+        let weather = try await connector.tools(for: "¿Qué tiempo hace en Gérona?")
+        #expect(weather.map(\.remoteName) == ["getForecast", "tool_0", "tool_1", "tool_2", "tool_3", "tool_4"])
+        let invoices = try await connector.tools(for: "Show my INVOICE for this customer")
+        #expect(invoices.first?.remoteName == "list_invoices")
+        let none = try await connector.tools(for: "Explica'm una història")
+        #expect(none.map(\.remoteName) == (0..<6).map { "tool_\($0)" })
+    }
+
+    @Test func prefersReadOnlyToolsWhenNothingElseDecides() async throws {
+        let connector = Self.connector(pages: [[Self.entry("delete_item", readOnly: false), Self.entry("plain_item"), Self.entry("read_item", readOnly: true)]])
+        let tools = try await connector.tools(for: "hola")
+        #expect(tools.map(\.remoteName) == ["read_item", "plain_item", "delete_item"])
+        #expect(tools.last?.writes == true)
+    }
+
+    @Test func stopsReadingListPagesAtTheCap() async throws {
+        let connector = Self.connector(pages: (0..<14).map { [Self.entry($0 == 12 ? "weather" : "tool_\($0)")] })
+        let tools = try await connector.tools(for: "weather")
+        #expect(!tools.contains { $0.remoteName == "weather" })
+    }
+
     @Test func disallowsCredentialsInTheURLAndPlainHTTPToRemoteHosts() {
         #expect(MCPConnection.endpoint(from: "http://bridge.example.test/mcp") == nil)
         #expect(MCPConnection.endpoint(from: "https://user:pass@bridge.example.test/mcp") == nil)

@@ -84,9 +84,14 @@ actor MCPConnector {
         try await initialize()
     }
 
-    func tools() async throws -> [MCPTool] {
+    private static let offered = 6
+    private static let listPages = 10
+    private static let listCap = 200
+
+    func tools(for prompt: String = "") async throws -> [MCPTool] {
         try await initialize()
-        var tools: [MCPTool] = []
+        var tools: [(tool: MCPTool, readRank: Int)] = []
+        var pages = 0
         var cursor: String?
         var seenCursors: Set<String> = []
         repeat {
@@ -95,17 +100,42 @@ actor MCPConnector {
             for entry in listed {
                 guard let name = entry["name"] as? String,
                       connection.allowedTools.isEmpty || connection.allowedTools.contains(name),
-                      let tool = tool(for: entry, name: name), !tools.contains(where: { $0.name == tool.name })
+                      tools.count < Self.listCap,
+                      let tool = tool(for: entry, name: name), !tools.contains(where: { $0.tool.name == tool.name })
                 else { continue }
-                tools.append(tool)
-                if tools.count == 6 { return tools }
+                let readOnly = (entry["annotations"] as? [String: Any])?["readOnlyHint"] as? Bool
+                tools.append((tool, readOnly.map { $0 ? 0 : 2 } ?? 1))
             }
-            guard let next = result["nextCursor"] as? String, seenCursors.insert(next).inserted else { break }
+            pages += 1
+            guard pages < Self.listPages, tools.count < Self.listCap, let next = result["nextCursor"] as? String, seenCursors.insert(next).inserted else { break }
             cursor = next
         } while !Task.isCancelled
         try Task.checkCancellation()
         guard !tools.isEmpty else { throw MCPConnectorError.noTools }
-        return tools
+        return Self.relevant(tools, to: prompt)
+    }
+
+    private static let fillers: Set<String> = ["about", "are", "can", "does", "from", "get", "how", "please", "that", "this", "was", "you"]
+
+    private static func relevant(_ tools: [(tool: MCPTool, readRank: Int)], to prompt: String) -> [MCPTool] {
+        let concepts = Set(RegistryWords.meaningful(String(prompt.prefix(600))).filter { $0.count > 2 && !fillers.contains($0) })
+            .map { Set([stem($0), stem(RegistryWords.translated($0))]) }
+        let scored = tools.enumerated().map { index, item in
+            let name = words(in: item.tool.remoteName)
+            let description = words(in: item.tool.description)
+            let score = concepts.reduce(0) { $0 + (!$1.isDisjoint(with: name) ? 2 : !$1.isDisjoint(with: description) ? 1 : 0) }
+            return (score: score, readRank: item.readRank, index: index, tool: item.tool)
+        }
+        return scored.sorted { ($1.score, $0.readRank, $0.index) < ($0.score, $1.readRank, $1.index) }.prefix(offered).map(\.tool)
+    }
+
+    private static func words(in text: String) -> Set<String> {
+        let spaced = text.replacingOccurrences(of: "([a-z0-9])([A-Z])", with: "$1 $2", options: .regularExpression)
+        return Set(RegistryWords.words(spaced).map(stem))
+    }
+
+    private static func stem(_ word: String) -> String {
+        word.count > 3 && word.hasSuffix("s") ? String(word.dropLast()) : word
     }
 
     func call(_ name: String, arguments: [String: String], parameters: [ToolParameter], limit: Int = 2800) async throws -> (text: String, ok: Bool) {

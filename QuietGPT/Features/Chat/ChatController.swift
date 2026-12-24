@@ -210,9 +210,9 @@ final class ChatController {
                 if self?.reply?.token == token { self?.place = found?.place }
                 if let connector {
                     if requestOptions.directSearch != nil {
-                        requestOptions.tools += (try? await connector.tools()) ?? []
+                        requestOptions.tools += (try? await connector.tools(for: query)) ?? []
                     } else {
-                        requestOptions.tools += try await connector.tools()
+                        requestOptions.tools += try await connector.tools(for: query)
                     }
                 }
                 try Task.checkCancellation()

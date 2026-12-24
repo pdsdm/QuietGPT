@@ -36,6 +36,8 @@ enum DebugLaunch {
         case document = "QuietGPTDocument"
         case documentQuestion = "QuietGPTDocumentQuestion"
         case workflows = "QuietGPTWorkflows"
+        case tools = "QuietGPTTools"
+        case appSearch = "QuietGPTAppSearch"
         case reply = "QuietGPTReply"
         case openPDF = "QuietGPTOpenPDF"
         case sharePDF = "QuietGPTSharePDF"
@@ -63,6 +65,14 @@ enum DebugLaunch {
 
     static var workflows: String? {
         UserDefaults.standard.string(forKey: Key.workflows.rawValue)
+    }
+
+    static var tools: String? {
+        UserDefaults.standard.string(forKey: Key.tools.rawValue)
+    }
+
+    static var appSearch: String? {
+        UserDefaults.standard.string(forKey: Key.appSearch.rawValue)
     }
 
     static var opensPDF: Bool {

@@ -3,7 +3,7 @@ import Observation
 
 nonisolated struct Integration: Codable, Equatable, Identifiable, Sendable {
     enum Kind: String, Codable, Sendable {
-        case mcp, github, weather, savedBridge
+        case mcp, github, weather, savedBridge, terminal
     }
 
     let id: String
@@ -54,6 +54,10 @@ nonisolated struct Integration: Codable, Equatable, Identifiable, Sendable {
         Self(id: "saved-bridge", name: String(localized: "My CLI server"), detail: String(localized: "Use your saved server and command-line tools"), symbol: "terminal", kind: .savedBridge)
     }
 
+    static var terminal: Self {
+        Self(id: "terminal", name: "Terminal", detail: String(localized: "Run commands in a private workspace"), symbol: "terminal", kind: .terminal)
+    }
+
     var connection: MCPConnection? {
         if kind == .savedBridge { return MCPConnection.read() }
         return connection(key: keyHeader == nil ? nil : endpoint.flatMap { MCPKey.read(for: $0) })
@@ -63,6 +67,7 @@ nonisolated struct Integration: Codable, Equatable, Identifiable, Sendable {
         switch kind {
         case .github: PublicLookupTool(service: .github)
         case .weather: PublicLookupTool(service: .weather)
+        case .terminal: ShellTool()
         case .mcp, .savedBridge: nil
         }
     }

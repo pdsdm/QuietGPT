@@ -31,6 +31,7 @@ struct ToolSteps: View {
         case "wikipedia_search": "book"
         case "news_headlines": "newspaper"
         case "chart": "chart.xyaxis.line"
+        case ShellTool.toolName, ShellTool.localName, ShellTool.deleteName: "terminal"
         default: "wrench.adjustable"
         }
     }
@@ -58,6 +59,7 @@ struct ToolSteps: View {
         case "wikipedia_search": "Wikipedia"
         case "news_headlines": "News"
         case "chart": "Chart"
+        case ShellTool.toolName, ShellTool.localName, ShellTool.deleteName: "Terminal"
         default: "Step"
         }
     }

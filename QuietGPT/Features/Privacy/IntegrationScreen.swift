@@ -49,11 +49,18 @@ struct IntegrationScreen: View {
     @State private var keyRequest: Integration?
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
 
-    private var suggestions: [Integration] {
+    private var added: [Integration] {
+        ((choose == nil ? [] : [.terminal]) + installed.items).filter(matches)
+    }
+
+    private func matches(_ item: Integration) -> Bool {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let builtIn = Integration.featured.filter {
-            query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) || $0.detail.localizedCaseInsensitiveContains(query) || RegistryWords.matches(query, in: $0.name + " " + $0.detail)
-        }
+        return query.isEmpty || item.name.localizedCaseInsensitiveContains(query) || item.detail.localizedCaseInsensitiveContains(query)
+            || RegistryWords.matches(query, in: item.name + " " + item.detail)
+    }
+
+    private var suggestions: [Integration] {
+        let builtIn = Integration.featured.filter(matches)
         return (builtIn + results).filter { candidate in
             !installed.items.contains { $0.id == candidate.id || (candidate.endpoint != nil && $0.endpoint == candidate.endpoint) }
         }
@@ -61,14 +68,18 @@ struct IntegrationScreen: View {
 
     var body: some View {
         List {
-            if !installed.items.isEmpty {
+            if !added.isEmpty {
                 Section {
-                    ForEach(installed.items) { item in
-                        installedRow(item)
-                            .swipeActions {
-                                Button("Remove", role: .destructive) { remove(item) }
-                            }
-                            .accessibilityAction(named: Text("Remove")) { remove(item) }
+                    ForEach(added) { item in
+                        if item.kind == .terminal {
+                            installedRow(item)
+                        } else {
+                            installedRow(item)
+                                .swipeActions {
+                                    Button("Remove", role: .destructive) { remove(item) }
+                                }
+                                .accessibilityAction(named: Text("Remove")) { remove(item) }
+                        }
                     }
                 } header: {
                     GroupTitle("Installed")
@@ -139,6 +150,9 @@ struct IntegrationScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search apps")
         .task(id: query) { await search() }
+        #if DEBUG
+        .onAppear { query = DebugLaunch.appSearch ?? query }
+        #endif
         .alert("Could not install the app", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) { failure = nil }
         } message: { Text(failure ?? "") }
@@ -169,7 +183,7 @@ struct IntegrationScreen: View {
                 IntegrationIcon(symbol: item.symbol, url: url)
                     .frame(width: 40)
             } else {
-                IconDisc(symbol: item.symbol, on: installed.items.contains { $0.id == item.id })
+                IconDisc(symbol: item.symbol, on: item.kind == .terminal || installed.items.contains { $0.id == item.id })
             }
             VStack(alignment: .leading, spacing: 2) {
                 RowText(title: item.name, detail: item.detail)
@@ -261,6 +275,9 @@ struct IntegrationScreen: View {
             let remote = try await IntegrationRegistry.search(term, cache: .session)
             guard !Task.isCancelled else { return }
             results = remote
+            #if DEBUG
+            if DebugLaunch.tools == "key" { keyRequest = remote.first(where: \.needsKey) }
+            #endif
         } catch {
             guard !Task.isCancelled else { return }
             searchFailed = true

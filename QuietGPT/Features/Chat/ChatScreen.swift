@@ -115,6 +115,7 @@ struct ChatScreen: View {
         .onAppear {
             if DebugLaunch.opensMonitor { monitorShown = true }
             if DebugLaunch.workflows != nil { showingWorkflows = true }
+            if DebugLaunch.tools != nil { showingTools = true }
         }
         .onChange(of: controller.completedReplies) {
             guard DebugLaunch.opensPDF, let answer = controller.conversation?.orderedMessages.last(where: { $0.role == .assistant }) else { return }

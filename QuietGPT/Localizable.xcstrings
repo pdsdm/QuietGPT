@@ -78,6 +78,17 @@
         }
       }
     },
+    "Can connect to an address that is not known before it runs" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puede conectarse a una dirección que no se conoce antes de ejecutarlo"
+          }
+        }
+      }
+    },
     "Cancelled: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -100,6 +111,39 @@
         }
       }
     },
+    "Changes data in Terminal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambia datos en Terminal"
+          }
+        }
+      }
+    },
+    "Command finished" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comando terminado"
+          }
+        }
+      }
+    },
+    "Command in %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comando en %@"
+          }
+        }
+      }
+    },
     "Complete reminder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -107,6 +151,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Completar recordatorio"
+          }
+        }
+      }
+    },
+    "Connects to %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se conecta a %@"
           }
         }
       }
@@ -129,6 +184,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Contactos"
+          }
+        }
+      }
+    },
+    "Copy all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar todo"
           }
         }
       }
@@ -162,6 +228,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Borrar evento"
+          }
+        }
+      }
+    },
+    "Deletes or moves files in Terminal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina o mueve archivos en Terminal"
           }
         }
       }
@@ -210,6 +287,17 @@
         }
       }
     },
+    "Insert %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insertar %@"
+          }
+        }
+      }
+    },
     "Label" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -250,6 +338,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Noticias"
+          }
+        }
+      }
+    },
+    "Next command" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comando siguiente"
           }
         }
       }
@@ -309,6 +408,17 @@
         }
       }
     },
+    "Previous command" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comando anterior"
+          }
+        }
+      }
+    },
     "Questions about current facts are sent to web search services." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -331,6 +441,39 @@
         }
       }
     },
+    "Run command" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejecutar comando"
+          }
+        }
+      }
+    },
+    "Run commands in a private workspace" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejecuta comandos en un espacio privado"
+          }
+        }
+      }
+    },
+    "Run Terminal command" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejecutar comando en Terminal"
+          }
+        }
+      }
+    },
     "Search the web automatically" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -349,6 +492,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Búsqueda en internet hecha"
+          }
+        }
+      }
+    },
+    "Sends data from this command" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envía datos de este comando"
           }
         }
       }
@@ -386,6 +540,17 @@
         }
       }
     },
+    "Terminal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminal"
+          }
+        }
+      }
+    },
     "Timer" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -415,6 +580,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tareas"
+          }
+        }
+      }
+    },
+    "Type help to see the commands. Your files are in /files." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe help para ver los comandos. Tus archivos están en /files."
           }
         }
       }

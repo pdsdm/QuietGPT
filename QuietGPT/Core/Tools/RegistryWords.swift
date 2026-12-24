@@ -32,7 +32,7 @@ nonisolated enum RegistryWords {
     ]
 
     private static let small: Set<String> = [
-        "a", "al", "amb", "an", "and", "app", "apps", "com", "con", "de", "del", "el", "els", "en", "for", "i", "in", "is", "la", "las",
+        "a", "al", "amb", "an", "and", "app", "apps", "com", "con", "de", "del", "el", "els", "en", "find", "for", "i", "in", "is", "la", "las",
         "les", "los", "mcp", "me", "mi", "mis", "my", "of", "on", "per", "para", "por", "que", "server", "servidor", "the", "to",
         "un", "una", "what", "with", "y",
     ]
@@ -51,8 +51,8 @@ nonisolated enum RegistryWords {
 
     static func matches(_ query: String, in text: String) -> Bool {
         let targets = words(text).flatMap { [$0, translated($0)] }
-        return meaningful(query).allSatisfy { word in
-            targets.contains { $0.hasPrefix(word) || $0.hasPrefix(translated(word)) }
+        return meaningful(query).contains { word in
+            word.count > 2 && targets.contains { $0.hasPrefix(word) || $0.hasPrefix(translated(word)) }
         }
     }
 }

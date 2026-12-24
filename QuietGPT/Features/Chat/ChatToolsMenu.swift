@@ -9,6 +9,10 @@ struct ChatToolsMenu: View {
     let chooseFile: (LibraryFile) -> Void
     let chooseLibrary: () -> Void
 
+    @State private var showingTerminal = false
+    #if DEBUG
+    @State private var showingApps = false
+    #endif
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
 
@@ -26,6 +30,10 @@ struct ChatToolsMenu: View {
                         WorkflowsScreen()
                     } label: {
                         row("Workflows", detail: "Your own requests at a set time", symbol: "clock.badge", disclosure: true)
+                    }.buttonStyle(.plain)
+
+                    Button { showingTerminal = true } label: {
+                        row("Terminal", detail: "Run commands in a private workspace", symbol: "terminal", disclosure: true)
                     }.buttonStyle(.plain)
 
                     if hasTools {
@@ -50,11 +58,24 @@ struct ChatToolsMenu: View {
             }
             .background(palette.background)
             .navigationTitle("Chat tools")
+            #if DEBUG
+            .navigationDestination(isPresented: $showingApps) {
+                IntegrationScreen(installed: installed, choose: chooseIntegration)
+            }
+            .onAppear {
+                switch DebugLaunch.tools {
+                case "apps", "key": showingApps = true
+                case "terminal": showingTerminal = true
+                default: break
+                }
+            }
+            #endif
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
             }
         }
+        .fullScreenCover(isPresented: $showingTerminal) { ShellScreen() }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }

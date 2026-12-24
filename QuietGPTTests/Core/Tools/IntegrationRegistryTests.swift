@@ -197,6 +197,8 @@ struct IntegrationRegistryTests {
 
     @Test func matchesFeaturedAppsAcrossLanguages() {
         #expect(RegistryWords.matches("vuelos", in: "Kiwi.com Find flights and prices"))
+        #expect(RegistryWords.matches("vuelos baratos", in: "Kiwi.com Find flights and prices"))
+        #expect(!RegistryWords.matches("find recipes", in: "Kiwi.com Find flights and prices"))
         #expect(RegistryWords.matches("flights", in: "Kiwi.com Busca vuelos y precios"))
         #expect(!RegistryWords.matches("recetas", in: "Kiwi.com Find flights and prices"))
     }

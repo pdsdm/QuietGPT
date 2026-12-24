@@ -73,6 +73,7 @@ nonisolated enum MCPOAuth {
         let token_endpoint: String
         let registration_endpoint: String?
         let code_challenge_methods_supported: [String]?
+        let scopes_supported: [String]?
     }
 
     private struct Registration: Decodable {
@@ -126,7 +127,9 @@ nonisolated enum MCPOAuth {
             guard let authorization = URL(string: found.authorization_endpoint), secure(authorization),
                   let token = URL(string: found.token_endpoint), secure(token) else { throw MCPOAuthError.failed }
             let registration = found.registration_endpoint.flatMap { URL(string: $0) }.flatMap { secure($0) ? $0 : nil }
-            return Server(authorization: authorization, token: token, registration: registration, resource: resource, scope: scope)
+            var scopes = scope?.split(separator: " ").map(String.init) ?? []
+            if !scopes.isEmpty, !scopes.contains("offline_access"), found.scopes_supported?.contains("offline_access") == true { scopes.append("offline_access") }
+            return Server(authorization: authorization, token: token, registration: registration, resource: resource, scope: scopes.isEmpty ? scope : scopes.joined(separator: " "))
         }
         guard metadata == nil else { throw MCPOAuthError.failed }
         return Server(

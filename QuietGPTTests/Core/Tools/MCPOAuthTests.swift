@@ -47,6 +47,7 @@ struct MCPOAuthTests {
                     "token_endpoint": "https://auth.example.test/token",
                     "registration_endpoint": "https://auth.example.test/register",
                     "code_challenge_methods_supported": ["S256"],
+                    "scopes_supported": ["read", "offline_access"],
                 ])
             case "https://auth.example.test/register":
                 let body = try #require(try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: Any])
@@ -67,7 +68,7 @@ struct MCPOAuthTests {
             #expect(items["client_id"] == "fixture-client")
             #expect(items["code_challenge_method"] == "S256")
             #expect(items["resource"] == "https://mcp.example.test/mcp")
-            #expect(items["scope"] == "read")
+            #expect(items["scope"] == "read offline_access")
             #expect(items["redirect_uri"] == MCPOAuth.redirect)
             sentChallenge.withLock { $0 = items["code_challenge"] ?? "" }
             return URL(string: "\(MCPOAuth.redirect)?code=fixture-code&state=\(items["state"] ?? "")")!

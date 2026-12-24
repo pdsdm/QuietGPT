@@ -93,10 +93,11 @@ nonisolated struct SearchService: Sendable {
             parameters: [
                 ToolParameter(name: "query", type: "string", description: "Question."),
                 ToolParameter(name: "limit", type: "integer", description: "Results."),
+                ToolParameter(name: "objective", type: "string", description: "Goal."),
             ],
             retries: 1,
             rest: 1800,
-            arguments: { query, _, count in ["query": query, "limit": String(min(10, count + 4))] },
+            arguments: { query, _, count in ["query": query, "limit": String(min(10, count + 4)), "objective": query] },
             text: { SearchResults.firecrawl($0) }
         )
     }

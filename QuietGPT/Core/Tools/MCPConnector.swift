@@ -42,6 +42,13 @@ nonisolated enum MCPConnectorError: LocalizedError {
     case unauthorized, signInRequired, unreachable, invalidResponse, noTools, unsavedKey
     case paymentRequired, gone, serverFailed, timedOut
 
+    var leavesResultUnknown: Bool {
+        switch self {
+        case .unreachable, .invalidResponse, .serverFailed, .timedOut: true
+        case .unauthorized, .signInRequired, .noTools, .unsavedKey, .paymentRequired, .gone: false
+        }
+    }
+
     var errorDescription: String? {
         switch self {
         case .unauthorized: String(localized: "The connector rejected its access token.")
@@ -138,21 +145,22 @@ actor MCPConnector {
         word.count > 3 && word.hasSuffix("s") ? String(word.dropLast()) : word
     }
 
-    func call(_ name: String, arguments: [String: String], parameters: [ToolParameter], limit: Int = 2800) async throws -> (text: String, ok: Bool) {
+    func call(_ name: String, arguments: [String: String], parameters: [ToolParameter], limit: Int = 2800, repeats: Bool = true) async throws -> (text: String, ok: Bool, rejected: Bool) {
         let typed = Dictionary(uniqueKeysWithValues: parameters.compactMap { parameter -> (String, Any)? in
             guard let value = arguments[parameter.name], let decoded = Self.argument(value, for: parameter) else { return nil }
             return (parameter.name, decoded)
         })
-        let result = try await request("tools/call", parameters: ["name": name, "arguments": typed])
+        let result = try await request("tools/call", parameters: ["name": name, "arguments": typed], waits: repeats ? nil : 0)
         let contents = result["content"] as? [[String: Any]] ?? []
         var text = contents.compactMap { $0["text"] as? String }.joined(separator: "\n")
         if text.isEmpty, let structured = result["structuredContent"],
            let data = try? JSONSerialization.data(withJSONObject: structured, options: [.sortedKeys, .fragmentsAllowed]) {
             text = String(decoding: data, as: UTF8.self)
         }
-        let ok = result["isError"] as? Bool != true && !text.isEmpty
+        let rejected = result["isError"] as? Bool == true
+        let ok = !rejected && !text.isEmpty
         if text.isEmpty { text = "The connector did not return text or structured data." }
-        return (ToolHTTP.untrustedText(text, limit: limit), ok)
+        return (ToolHTTP.untrustedText(text, limit: limit), ok, rejected)
     }
 
     func close() async {
@@ -179,9 +187,9 @@ actor MCPConnector {
         _ = try await post(["jsonrpc": "2.0", "method": "notifications/initialized"])
     }
 
-    private func request(_ method: String, parameters: [String: Any]) async throws -> [String: Any] {
+    private func request(_ method: String, parameters: [String: Any], waits: Int? = nil) async throws -> [String: Any] {
         let id = UUID().uuidString
-        let (data, response) = try await post(["jsonrpc": "2.0", "id": id, "method": method, "params": parameters])
+        let (data, response) = try await post(["jsonrpc": "2.0", "id": id, "method": method, "params": parameters], waits: waits)
         if method == "initialize" { sessionID = response.value(forHTTPHeaderField: "MCP-Session-Id") }
         let contentType = response.value(forHTTPHeaderField: "Content-Type") ?? ""
         let messages: [Data]
@@ -303,7 +311,7 @@ actor MCPConnector {
             return optional >= 0
         }
         let description = ToolHTTP.untrustedText(entry["description"] as? String ?? name, limit: 280)
-        let writes = (entry["annotations"] as? [String: Any])?["readOnlyHint"] as? Bool == false
+        let writes = (entry["annotations"] as? [String: Any])?["readOnlyHint"] as? Bool != true
         return MCPTool(remoteName: name, description: description, parameters: parameters, writes: writes, connection: connection, connector: self)
     }
 
@@ -420,11 +428,13 @@ nonisolated struct MCPTool: AssistantTool {
         let proposal = ToolProposal(tool: name, title: String(localized: "Run connected tool"), lines: [remoteName, target] + details)
         return .proposal(proposal) {
             do {
-                let result = try await connector.call(remoteName, arguments: arguments, parameters: parameters)
+                let result = try await connector.call(remoteName, arguments: arguments, parameters: parameters, repeats: !writes)
                 let limited = !result.ok && result.text.localizedCaseInsensitiveContains("rate limit")
                 let found = WebSearchTool.searchNames.contains(name) ? String(localized: "Searched the web") : remoteName
                 let summary = result.ok ? found : limited ? String(localized: "Search limit reached") : String(localized: "Connected tool failed")
-                return ToolResult(text: result.text, summary: summary, ok: result.ok, performedAction: result.ok && writes)
+                return ToolResult(text: result.text, summary: summary, ok: result.ok, performedAction: writes && !result.rejected)
+            } catch let error as MCPConnectorError where writes && error.leavesResultUnknown {
+                return ToolResult(text: "\(error.localizedDescription) The result is unknown. The action may be done already. Do not repeat it. Tell the user to check the service first.", summary: String(localized: "Result unknown"), ok: false, performedAction: true)
             } catch {
                 return ToolResult(text: error.localizedDescription, summary: String(localized: "Connected tool failed"), ok: false)
             }

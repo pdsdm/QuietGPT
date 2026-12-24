@@ -473,7 +473,7 @@ final class CoreMLTextEngine: TextEngine {
                 continue
             }
             let result = await item.apply()
-            if result.ok, item.tier != .internet || result.performedAction { acted = true }
+            if result.performedAction || (result.ok && item.tier != .internet) { acted = true }
             onTool?(ToolActivity(tool: item.proposal.tool, summary: result.summary, ok: result.ok))
             results[item.index] = result.text
             sources += result.sources

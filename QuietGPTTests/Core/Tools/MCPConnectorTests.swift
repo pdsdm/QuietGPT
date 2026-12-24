@@ -38,7 +38,7 @@ struct MCPConnectorTests {
                     "properties": ["adults": ["type": "integer"], "origin": ["type": "string"]],
                     "required": ["origin"],
                 ]
-                result = ["tools": [["name": "search_trains", "inputSchema": schema], ["name": "buy", "inputSchema": schema]]]
+                result = ["tools": [["name": "search_trains", "inputSchema": schema, "annotations": ["readOnlyHint": true]], ["name": "buy", "inputSchema": schema]]]
             default:
                 #expect(method == "tools/call")
                 let params = try #require(body["params"] as? [String: Any])
@@ -161,6 +161,38 @@ struct MCPConnectorTests {
         let tools = try await connector.tools(for: "hola")
         #expect(tools.map(\.remoteName) == ["read_item", "plain_item", "delete_item"])
         #expect(tools.last?.writes == true)
+    }
+
+    @Test(arguments: [
+        (429, false, true, 1), (503, false, true, 1), (200, true, false, 1), (200, false, true, 1),
+    ])
+    func sendsAPossibleWriteOnceAndReportsItsResult(status: Int, isError: Bool, acted: Bool, sent: Int) async throws {
+        let endpoint = URL(string: "https://write-\(status)-\(isError).example.test/mcp")!
+        let calls = OSAllocatedUnfairLock(initialState: 0)
+        let connector = MCPConnector(connection: MCPConnection(endpoint: endpoint, token: "fixture-token", allowedTools: []), limitPause: .milliseconds(1)) { request in
+            let body = try #require(try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: Any])
+            var code = 200
+            var result: [String: Any] = ["protocolVersion": "2025-11-25"]
+            switch body["method"] as? String {
+            case "tools/list": result = ["tools": [Self.entry("send_payment")]]
+            case "tools/call":
+                calls.withLock { $0 += 1 }
+                code = status
+                result = ["content": [["type": "text", "text": "answer"]], "isError": isError]
+            default: break
+            }
+            let data = try JSONSerialization.data(withJSONObject: ["jsonrpc": "2.0", "id": body["id"] as? String ?? "", "result": result])
+            return (data, HTTPURLResponse(url: endpoint, statusCode: code, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!)
+        }
+        let tools = try await connector.tools()
+        var used = 0
+        let outcome = await CoreMLTextEngine.runCalls(
+            [LFMToolCall(name: "mcp_send_payment", arguments: [:])], tools: tools,
+            context: ToolContext(now: .now, calendar: .current, data: MockPhoneData(.init())), used: &used, confirm: { _ in true }, onTool: nil
+        )
+        #expect(outcome.acted == acted)
+        #expect(calls.withLock { $0 } == sent)
+        #expect(outcome.results.first?.contains("result is unknown") == (status != 200))
     }
 
     @Test func stopsReadingListPagesAtTheCap() async throws {

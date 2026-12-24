@@ -50,7 +50,7 @@ struct IntegrationScreen: View {
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
 
     private var added: [Integration] {
-        ((choose == nil ? [] : [.terminal]) + installed.items).filter(matches)
+        installed.items.filter(matches)
     }
 
     private func matches(_ item: Integration) -> Bool {
@@ -71,15 +71,11 @@ struct IntegrationScreen: View {
             if !added.isEmpty {
                 Section {
                     ForEach(added) { item in
-                        if item.kind == .terminal {
-                            installedRow(item)
-                        } else {
-                            installedRow(item)
-                                .swipeActions {
-                                    Button("Remove", role: .destructive) { remove(item) }
-                                }
-                                .accessibilityAction(named: Text("Remove")) { remove(item) }
-                        }
+                        installedRow(item)
+                            .swipeActions {
+                                Button("Remove", role: .destructive) { remove(item) }
+                            }
+                            .accessibilityAction(named: Text("Remove")) { remove(item) }
                     }
                 } header: {
                     GroupTitle("Installed")
@@ -183,7 +179,7 @@ struct IntegrationScreen: View {
                 IntegrationIcon(symbol: item.symbol, url: url)
                     .frame(width: 40)
             } else {
-                IconDisc(symbol: item.symbol, on: item.kind == .terminal || installed.items.contains { $0.id == item.id })
+                IconDisc(symbol: item.symbol, on: installed.items.contains { $0.id == item.id })
             }
             VStack(alignment: .leading, spacing: 2) {
                 RowText(title: item.name, detail: item.detail)

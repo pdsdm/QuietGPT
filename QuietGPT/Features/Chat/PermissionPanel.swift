@@ -113,7 +113,7 @@ struct PermissionWords {
         }
     }
 
-    private static let local: Set<String> = ["reminders_complete", ShellTool.localName]
+    private static let local: Set<String> = ["reminders_complete"]
 
     enum Kind {
         case send, add, move, delete, start, other
@@ -122,7 +122,7 @@ struct PermissionWords {
             switch tool {
             case "calendar_create_event", "reminders_create": self = .add
             case "calendar_move_event": self = .move
-            case "calendar_delete_event", ShellTool.deleteName: self = .delete
+            case "calendar_delete_event": self = .delete
             case "alarm_set", "timer_start": self = .start
             case WikipediaSearchTool.toolName: self = .send
             default: self = .other

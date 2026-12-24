@@ -84,10 +84,11 @@ actor MCPConnector {
         try await initialize()
     }
 
+    private static let offered = 6
     private static let listPages = 10
     private static let listCap = 200
 
-    func tools(for prompt: String = "", limit: Int = 6) async throws -> [MCPTool] {
+    func tools(for prompt: String = "") async throws -> [MCPTool] {
         try await initialize()
         var tools: [(tool: MCPTool, readRank: Int)] = []
         var pages = 0
@@ -111,12 +112,12 @@ actor MCPConnector {
         } while !Task.isCancelled
         try Task.checkCancellation()
         guard !tools.isEmpty else { throw MCPConnectorError.noTools }
-        return Self.relevant(tools, to: prompt, limit: limit)
+        return Self.relevant(tools, to: prompt)
     }
 
     private static let fillers: Set<String> = ["about", "are", "can", "does", "from", "get", "how", "please", "that", "this", "was", "you"]
 
-    private static func relevant(_ tools: [(tool: MCPTool, readRank: Int)], to prompt: String, limit: Int) -> [MCPTool] {
+    private static func relevant(_ tools: [(tool: MCPTool, readRank: Int)], to prompt: String) -> [MCPTool] {
         let concepts = Set(RegistryWords.meaningful(String(prompt.prefix(600))).filter { $0.count > 2 && !fillers.contains($0) })
             .map { Set([stem($0), stem(RegistryWords.translated($0))]) }
         let scored = tools.enumerated().map { index, item in
@@ -125,7 +126,7 @@ actor MCPConnector {
             let score = concepts.reduce(0) { $0 + (!$1.isDisjoint(with: name) ? 2 : !$1.isDisjoint(with: description) ? 1 : 0) }
             return (score: score, readRank: item.readRank, index: index, tool: item.tool)
         }
-        return scored.sorted { ($1.score, $0.readRank, $0.index) < ($0.score, $1.readRank, $1.index) }.prefix(limit).map(\.tool)
+        return scored.sorted { ($1.score, $0.readRank, $0.index) < ($0.score, $1.readRank, $1.index) }.prefix(offered).map(\.tool)
     }
 
     private static func words(in text: String) -> Set<String> {

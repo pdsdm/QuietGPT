@@ -258,12 +258,13 @@ nonisolated struct DeepWriter: Sendable {
         let system = DeepPrompt.briefSystem(language: request.language, now: now, calendar: calendar)
         let limit = explains(request) ? 5 : 3
         var best = ""
+        let live = DeepLiveText(language: request.language, yield: yield)
         for attempt in 0..<2 {
+            live.begin(attempt: attempt)
             let words = attempt == 0 ? prompt : prompt + "\n\nWrite only in \(DeepLanguage.name(request.language))." + (request.quick ? " Start with the sentence in bold." : "")
             let raw = try await steady(DeepPass(system: system, prompt: words, maxTokens: request.quick ? DeepPrompt.factTokens : explains(request) ? DeepPrompt.explainTokens : DeepPrompt.briefTokens)) { text in
                 let (prose, points) = DeepText.outline(LFMPrompt.clean(text, thinking: false, final: false), limit: limit, keepsLead: request.quick)
-                let shown = DeepText.joined(prose: prose, points: points)
-                if !shown.isEmpty { yield(shown) }
+                live.show(DeepText.joined(prose: prose, points: points))
             }
             let clean = LFMPrompt.clean(raw, thinking: false, final: true)
             var (prose, points) = DeepText.outline(clean, limit: limit, keepsLead: request.quick)
@@ -491,11 +492,12 @@ nonisolated struct DeepWriter: Sendable {
         if heading != nil { yield(head) }
         let system = DeepPrompt.system(language: request.language, now: now, calendar: calendar)
         var best: (text: String, said: [Set<String>])?
+        let live = DeepLiveText(language: request.language) { yield(head.isEmpty ? $0 : head + "\n\n" + $0) }
         for attempt in 0..<2 {
+            live.begin(attempt: attempt)
             let words = attempt == 0 ? prompt : prompt + "\n\nWrite only in \(DeepLanguage.name(request.language))."
             let raw = try await steady(DeepPass(system: system, prompt: words, maxTokens: tokens)) { text in
-                let shown = DeepText.prose(LFMPrompt.clean(text, thinking: false, final: false))
-                if !shown.isEmpty { yield(head.isEmpty ? shown : head + "\n\n" + shown) }
+                live.show(DeepText.prose(LFMPrompt.clean(text, thinking: false, final: false)))
             }
             var said = draft.said
             var text = DeepText.withoutTitle(DeepText.prose(LFMPrompt.clean(raw, thinking: false, final: true)), title)

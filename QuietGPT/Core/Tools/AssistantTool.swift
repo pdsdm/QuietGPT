@@ -17,6 +17,9 @@ nonisolated struct ToolParameter: Sendable {
     let type: String
     let description: String
     var required = true
+    var items: String? = nil
+    var fields: [String: String]? = nil
+    var requiredFields: [String] = []
 }
 
 nonisolated struct ToolResult: Sendable, Equatable {
@@ -68,7 +71,10 @@ nonisolated extension HelperTool {
 
 nonisolated extension AssistantTool {
     var schemaLine: String {
-        let properties = parameters.map { "\(ToolJSON.string($0.name)): {\"type\": \(ToolJSON.string($0.type)), \"description\": \(ToolJSON.string($0.description))}" }
+        let properties = parameters.map { parameter in
+            let items = parameter.items.map { ", \"items\": {\"type\": \(ToolJSON.string($0))}" } ?? ""
+            return "\(ToolJSON.string(parameter.name)): {\"type\": \(ToolJSON.string(parameter.type))\(items), \"description\": \(ToolJSON.string(parameter.description))}"
+        }
         let required = parameters.filter(\.required).map { ToolJSON.string($0.name) }
         let schema = "{\"type\": \"object\", \"properties\": {\(properties.joined(separator: ", "))}, \"required\": [\(required.joined(separator: ", "))]}"
         return "{\"name\": \(ToolJSON.string(name)), \"description\": \(ToolJSON.string(description)), \"parameters\": \(schema)}"

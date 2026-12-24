@@ -169,6 +169,46 @@ struct MCPConnectorTests {
         #expect(!tools.contains { $0.remoteName == "weather" })
     }
 
+    @Test func acceptsListsAndFlatObjectsAndValidatesThem() async throws {
+        let numbers: [String: Any] = ["type": "array", "items": ["type": "integer"]]
+        let filter: [String: Any] = ["type": "object", "properties": ["city": ["type": "string"], "rooms": ["type": "integer"]], "required": ["city"]]
+        let deep: [String: Any] = ["type": "array", "items": ["type": "object"]]
+        let connector = Self.connector(pages: [[
+            Self.entry("search", properties: ["ids": numbers, "tags": ["type": ["array", "null"]], "filter": filter, "extra": deep], required: ["ids", "filter"]),
+            Self.entry("nested", properties: ["rows": deep], required: ["rows"]),
+        ]])
+        let tools = try await connector.tools()
+        #expect(tools.map(\.remoteName) == ["search"])
+        let tool = try #require(tools.first)
+        #expect(tool.parameters.map(\.name) == ["filter", "ids", "tags"])
+        #expect(tool.schemaLine.contains(#""items": {"type": "integer"}"#))
+        let byName = Dictionary(uniqueKeysWithValues: tool.parameters.map { ($0.name, $0) })
+        let ids = try #require(byName["ids"])
+        let object = try #require(byName["filter"])
+        #expect(MCPConnector.argument("[1, 2]", for: ids) as? [Int] == [1, 2])
+        for bad in ["[1.5]", "[true]", #"["1"]"#, "1", "[[1]]"] {
+            #expect(MCPConnector.argument(bad, for: ids) == nil)
+        }
+        #expect(MCPConnector.argument(#"{"city": "Reus", "rooms": 2}"#, for: object) != nil)
+        for bad in [#"{"rooms": 2}"#, #"{"city": 4}"#, #"{"city": "Reus", "other": 1}"#, #"{"city": {"a": 1}}"#, "[]"] {
+            #expect(MCPConnector.argument(bad, for: object) == nil)
+        }
+        let context = ToolContext(now: .now, calendar: .current, data: MockPhoneData(.init()))
+        guard case .result(let rejected) = await tool.step(["ids": "[\"a\"]", "filter": #"{"city": "Reus"}"#], context: context) else {
+            Issue.record("Expected a rejected call")
+            return
+        }
+        #expect(!rejected.ok)
+    }
+
+    @Test func keepsAToolWithManyOptionalParameters() async throws {
+        let properties = Dictionary(uniqueKeysWithValues: (0..<20).map { ("p\($0)", ["type": "string"] as Any) })
+        let connector = Self.connector(pages: [[Self.entry("wide", properties: properties, required: ["p19"])]])
+        let tool = try #require(try await connector.tools().first)
+        #expect(tool.parameters.count == 12)
+        #expect(tool.parameters.contains { $0.name == "p19" })
+    }
+
     @Test func disallowsCredentialsInTheURLAndPlainHTTPToRemoteHosts() {
         #expect(MCPConnection.endpoint(from: "http://bridge.example.test/mcp") == nil)
         #expect(MCPConnection.endpoint(from: "https://user:pass@bridge.example.test/mcp") == nil)

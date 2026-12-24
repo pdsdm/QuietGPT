@@ -140,7 +140,7 @@ actor MCPConnector {
 
     func call(_ name: String, arguments: [String: String], parameters: [ToolParameter], limit: Int = 2800) async throws -> (text: String, ok: Bool) {
         let typed = Dictionary(uniqueKeysWithValues: parameters.compactMap { parameter -> (String, Any)? in
-            guard let value = arguments[parameter.name], let decoded = Self.argument(value, as: parameter.type) else { return nil }
+            guard let value = arguments[parameter.name], let decoded = Self.argument(value, for: parameter) else { return nil }
             return (parameter.name, decoded)
         })
         let result = try await request("tools/call", parameters: ["name": name, "arguments": typed])
@@ -289,36 +289,107 @@ actor MCPConnector {
     private func tool(for entry: [String: Any], name: String) -> MCPTool? {
         guard Self.validName(name), let schema = entry["inputSchema"] as? [String: Any],
               schema["type"] as? String == "object" else { return nil }
-        let properties = schema["properties"] as? [String: [String: Any]] ?? [:]
+        let properties = (schema["properties"] as? [String: Any] ?? [:]).compactMapValues { $0 as? [String: Any] }
         let required = Set(schema["required"] as? [String] ?? [])
-        let parameters = properties.keys.sorted().compactMap { key -> ToolParameter? in
+        var parameters = properties.keys.sorted().compactMap { key -> ToolParameter? in
             guard Self.validName(key), let property = properties[key] else { return nil }
-            let variant = (property["anyOf"] as? [[String: Any]])?.compactMap { $0["type"] as? String }.filter { $0 != "null" }
-            let type = property["type"] as? String ?? (variant?.count == 1 ? variant?.first : nil)
-            guard let type, ["string", "integer", "number", "boolean"].contains(type) else { return nil }
-            let choices = (property["enum"] as? [String]).map { " Allowed values: \($0.joined(separator: ", "))." } ?? ""
-            let detail = ToolHTTP.untrustedText((property["description"] as? String ?? key) + choices, limit: 160)
-            return ToolParameter(name: key, type: type, description: detail, required: required.contains(key))
+            return Self.parameter(key, property, required: required.contains(key))
         }
-        guard parameters.count <= 12, required.isSubset(of: Set(parameters.map(\.name))) else { return nil }
+        guard required.isSubset(of: Set(parameters.map(\.name))), required.count <= 12 else { return nil }
+        var optional = 12 - required.count
+        parameters = parameters.filter { parameter in
+            if parameter.required { return true }
+            optional -= 1
+            return optional >= 0
+        }
         let description = ToolHTTP.untrustedText(entry["description"] as? String ?? name, limit: 280)
         let writes = (entry["annotations"] as? [String: Any])?["readOnlyHint"] as? Bool == false
         return MCPTool(remoteName: name, description: description, parameters: parameters, writes: writes, connection: connection, connector: self)
+    }
+
+    private static let scalars = ["string", "integer", "number", "boolean"]
+
+    private static func type(of property: [String: Any]) -> String? {
+        if let type = property["type"] as? String { return type }
+        let listed = property["type"] as? [String] ?? (property["anyOf"] as? [[String: Any]])?.compactMap { $0["type"] as? String } ?? []
+        let types = listed.filter { $0 != "null" }
+        return types.count == 1 ? types.first : nil
+    }
+
+    private static func parameter(_ key: String, _ property: [String: Any], required: Bool) -> ToolParameter? {
+        let nested = (property["anyOf"] as? [[String: Any]])?.first { $0["type"] as? String != "null" }
+        let shape = property["type"] == nil ? nested.map { property.merging($0) { _, new in new } } ?? property : property
+        guard let type = type(of: property) else { return nil }
+        var items: String?
+        var fields: [String: String]?
+        var requiredFields: [String] = []
+        var hint = (property["enum"] as? [String]).map { " Allowed values: \($0.joined(separator: ", "))." } ?? ""
+        switch type {
+        case "array":
+            let element = shape["items"] as? [String: Any]
+            guard shape["items"] == nil || element != nil else { return nil }
+            let kind = element.map { self.type(of: $0) } ?? "string"
+            guard let kind, ["string", "integer", "number"].contains(kind) else { return nil }
+            items = kind
+            hint = " JSON array of \(kind)s."
+        case "object":
+            guard let declared = shape["properties"] as? [String: Any], !declared.isEmpty, declared.count <= 8 else { return nil }
+            var kinds: [String: String] = [:]
+            for (name, value) in declared {
+                guard validName(name), let value = value as? [String: Any], let kind = self.type(of: value), scalars.contains(kind) else { return nil }
+                kinds[name] = kind
+            }
+            fields = kinds
+            requiredFields = shape["required"] as? [String] ?? []
+            guard Set(requiredFields).isSubset(of: kinds.keys) else { return nil }
+            hint = " JSON object with " + kinds.keys.sorted().map { "\($0) (\(kinds[$0] ?? "string"))" }.joined(separator: ", ") + "."
+        default:
+            guard scalars.contains(type) else { return nil }
+        }
+        let detail = ToolHTTP.untrustedText(property["description"] as? String ?? key, limit: 160)
+        return ToolParameter(name: key, type: type, description: detail + ToolHTTP.untrustedText(hint, limit: 160), required: required, items: items, fields: fields, requiredFields: requiredFields)
     }
 
     private static func validName(_ value: String) -> Bool {
         value.range(of: #"^[a-zA-Z0-9_.-]{1,60}$"#, options: .regularExpression) != nil
     }
 
-    nonisolated static func argument(_ value: String, as type: String) -> Any? {
-        guard value.utf8.count <= (type == "array" ? 12_000 : 1200) else { return nil }
+    nonisolated static func argument(_ value: String, for parameter: ToolParameter) -> Any? {
+        switch parameter.type {
+        case "array":
+            guard value.utf8.count <= 12_000, let list = json(value) as? [Any],
+                  list.allSatisfy({ matches($0, parameter.items ?? "string") }) else { return nil }
+            return list
+        case "object":
+            guard value.utf8.count <= 4000, let fields = parameter.fields, let object = json(value) as? [String: Any],
+                  object.allSatisfy({ key, value in fields[key].map { matches(value, $0) } ?? false }),
+                  parameter.requiredFields.allSatisfy({ object[$0] != nil }) else { return nil }
+            return object
+        default:
+            guard value.utf8.count <= 1200 else { return nil }
+            switch parameter.type {
+            case "string": return value
+            case "integer": return Int(value)
+            case "number": return Double(value).flatMap { $0.isFinite ? $0 : nil }
+            case "boolean": return ["true": true, "false": false][value.lowercased()]
+            default: return nil
+            }
+        }
+    }
+
+    private nonisolated static func json(_ value: String) -> Any? {
+        try? JSONSerialization.jsonObject(with: Data(value.utf8))
+    }
+
+    private nonisolated static func matches(_ value: Any, _ type: String) -> Bool {
+        if type == "string" { return value is String }
+        guard let number = value as? NSNumber else { return false }
+        let boolean = CFGetTypeID(number) == CFBooleanGetTypeID()
         switch type {
-        case "array": return try? JSONDecoder().decode([String].self, from: Data(value.utf8))
-        case "string": return value
-        case "integer": return Int(value)
-        case "number": return Double(value).flatMap { $0.isFinite ? $0 : nil }
-        case "boolean": return ["true": true, "false": false][value.lowercased()]
-        default: return nil
+        case "boolean": return boolean
+        case "integer": return !boolean && Int(exactly: number.doubleValue) != nil
+        case "number": return !boolean
+        default: return false
         }
     }
 }
@@ -340,7 +411,7 @@ nonisolated struct MCPTool: AssistantTool {
             return ToolStep.result(ToolResult(text: "Missing argument: \(missing.name).", summary: String(localized: "Incomplete tool call"), ok: false))
         }
         for (key, value) in arguments {
-            guard let parameter = known[key], MCPConnector.argument(value, as: parameter.type) != nil else {
+            guard let parameter = known[key], MCPConnector.argument(value, for: parameter) != nil else {
                 return .result(ToolResult(text: "Invalid argument: \(key).", summary: String(localized: "Invalid tool call"), ok: false))
             }
         }

@@ -6633,6 +6633,50 @@
           }
         }
       }
+    },
+    "This service asks for payment. QuietGPT cannot use it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este servicio pide un pago. QuietGPT no puede usarlo."
+          }
+        }
+      }
+    },
+    "This server is no longer at this address." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este servidor ya no está en esta dirección."
+          }
+        }
+      }
+    },
+    "This server has a problem now. Try again later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este servidor tiene un problema ahora. Inténtalo más tarde."
+          }
+        }
+      }
+    },
+    "This server did not answer in time." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este servidor no respondió a tiempo."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

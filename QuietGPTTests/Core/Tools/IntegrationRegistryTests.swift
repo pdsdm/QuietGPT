@@ -65,6 +65,20 @@ struct IntegrationRegistryTests {
         #expect(MCPKey.read(for: endpoint) == nil)
     }
 
+    @Test func explainsDeadAndPaidServers() async throws {
+        let cases: [(Int, MCPConnectorError)] = [(402, .paymentRequired), (404, .gone), (410, .gone), (502, .serverFailed), (400, .invalidResponse)]
+        for (status, expected) in cases {
+            let endpoint = try #require(URL(string: "https://dead.example.test/mcp"))
+            let connector = MCPConnector(connection: MCPConnection(endpoint: endpoint, token: nil, allowedTools: [])) { _ in
+                (Data(), HTTPURLResponse(url: endpoint, statusCode: status, httpVersion: nil, headerFields: nil)!)
+            }
+            await #expect(throws: expected) { _ = try await connector.tools() }
+        }
+        let endpoint = try #require(URL(string: "https://slow.example.test/mcp"))
+        let slow = MCPConnector(connection: MCPConnection(endpoint: endpoint, token: nil, allowedTools: [])) { _ in throw URLError(.timedOut) }
+        await #expect(throws: MCPConnectorError.timedOut) { _ = try await slow.tools() }
+    }
+
     @Test func sendsTheKeyHeaderOnlyToItsServer() async throws {
         let endpoint = try #require(URL(string: "https://header-\(UUID().uuidString.lowercased()).example.test/mcp"))
         let hosts = OSAllocatedUnfairLock(initialState: Set<String>())

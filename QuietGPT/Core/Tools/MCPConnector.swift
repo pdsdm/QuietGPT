@@ -40,11 +40,16 @@ nonisolated struct MCPConnection: Codable, Equatable, Sendable {
 
 nonisolated enum MCPConnectorError: LocalizedError {
     case unauthorized, signInRequired, unreachable, invalidResponse, noTools, unsavedKey
+    case paymentRequired, gone, serverFailed, timedOut
 
     var errorDescription: String? {
         switch self {
         case .unauthorized: String(localized: "The connector rejected its access token.")
         case .unsavedKey: String(localized: "Could not save the key on this iPhone.")
+        case .paymentRequired: String(localized: "This service asks for payment. QuietGPT cannot use it.")
+        case .gone: String(localized: "This server is no longer at this address.")
+        case .serverFailed: String(localized: "This server has a problem now. Try again later.")
+        case .timedOut: String(localized: "This server did not answer in time.")
         case .signInRequired: String(localized: "This app needs you to sign in. Open Settings, then Apps, and install it again.")
         case .unreachable: String(localized: "Could not reach the MCP connector.")
         case .invalidResponse: String(localized: "The connector returned a response QuietGPT could not read.")
@@ -64,12 +69,14 @@ actor MCPConnector {
     private let limitPause: Duration
     private let retries: Int
     private let rest: TimeInterval?
+    private let timeout: TimeInterval
 
-    init(connection: MCPConnection, limitPause: Duration = .seconds(1), retries: Int = 3, rest: TimeInterval? = nil, fetch: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse) = { try await ToolHTTP.load($0) }) {
+    init(connection: MCPConnection, limitPause: Duration = .seconds(1), retries: Int = 3, rest: TimeInterval? = nil, timeout: TimeInterval = 40, fetch: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse) = { try await ToolHTTP.load($0) }) {
         self.connection = connection
         self.limitPause = limitPause
         self.retries = retries
         self.rest = rest
+        self.timeout = timeout
         self.fetch = fetch
     }
 
@@ -187,7 +194,7 @@ actor MCPConnector {
             (data, response) = try await fetch(request)
         } catch {
             try Task.checkCancellation()
-            throw MCPConnectorError.unreachable
+            throw (error as? URLError)?.code == .timedOut ? MCPConnectorError.timedOut : MCPConnectorError.unreachable
         }
         guard let http = response as? HTTPURLResponse else { throw MCPConnectorError.invalidResponse }
         if http.statusCode == 429, !connection.authenticated, let wait = http.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init), wait > 10 {
@@ -208,12 +215,15 @@ actor MCPConnector {
             if retry, http.statusCode == 401, await renew() { return try await post(message, retry: false) }
             throw MCPConnectorError.signInRequired
         }
+        if http.statusCode == 402 { throw MCPConnectorError.paymentRequired }
+        if sessionID == nil, [404, 410].contains(http.statusCode) { throw MCPConnectorError.gone }
+        if (500..<600).contains(http.statusCode) { throw MCPConnectorError.serverFailed }
         guard (200..<300).contains(http.statusCode), data.count <= 2_000_000 else { throw MCPConnectorError.invalidResponse }
         return (data, http)
     }
 
     private func makeRequest(method: String) async -> URLRequest {
-        var request = URLRequest(url: connection.endpoint, timeoutInterval: 40)
+        var request = URLRequest(url: connection.endpoint, timeoutInterval: timeout)
         request.httpMethod = method
         request.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

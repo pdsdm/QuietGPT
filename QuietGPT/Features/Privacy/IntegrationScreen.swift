@@ -206,7 +206,7 @@ struct IntegrationScreen: View {
     }
 
     private func check(_ connection: MCPConnection) async throws {
-        let connector = MCPConnector(connection: connection)
+        let connector = MCPConnector(connection: connection, timeout: 15)
         do {
             _ = try await connector.tools()
             await connector.close()

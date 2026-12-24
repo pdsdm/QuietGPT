@@ -220,7 +220,7 @@ final class ChatController {
                 let stream = engine.reply(to: question, in: conversation.id, history: history, options: requestOptions)
                 for try await text in stream {
                     guard let self, self.reply?.token == token else { return }
-                    if maySearch, SearchIntent.saysNoAccess(text) {
+                    if maySearch, self.streamingText.isEmpty, SearchIntent.saysNoAccess(text) {
                         self.sendOptions[message.id] = SendOptions(searchWeb: true)
                         self.dropReply()
                         self.regenerate()

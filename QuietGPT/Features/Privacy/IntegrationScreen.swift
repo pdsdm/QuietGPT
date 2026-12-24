@@ -52,7 +52,7 @@ struct IntegrationScreen: View {
     private var suggestions: [Integration] {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let builtIn = Integration.featured.filter {
-            query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) || $0.detail.localizedCaseInsensitiveContains(query)
+            query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) || $0.detail.localizedCaseInsensitiveContains(query) || RegistryWords.matches(query, in: $0.name + " " + $0.detail)
         }
         return (builtIn + results).filter { candidate in
             !installed.items.contains { $0.id == candidate.id || (candidate.endpoint != nil && $0.endpoint == candidate.endpoint) }

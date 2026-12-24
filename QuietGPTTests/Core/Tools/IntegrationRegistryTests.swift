@@ -194,4 +194,10 @@ struct IntegrationRegistryTests {
         await #expect(throws: MCPConnectorError.unauthorized) { _ = try await connector.tools() }
         #expect(hosts.withLock { $0 } == [endpoint.absoluteString])
     }
+
+    @Test func matchesFeaturedAppsAcrossLanguages() {
+        #expect(RegistryWords.matches("vuelos", in: "Kiwi.com Find flights and prices"))
+        #expect(RegistryWords.matches("flights", in: "Kiwi.com Busca vuelos y precios"))
+        #expect(!RegistryWords.matches("recetas", in: "Kiwi.com Find flights and prices"))
+    }
 }

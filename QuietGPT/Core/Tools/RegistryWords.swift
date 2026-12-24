@@ -48,4 +48,11 @@ nonisolated enum RegistryWords {
     }
 
     static func translated(_ word: String) -> String { english[word] ?? word }
+
+    static func matches(_ query: String, in text: String) -> Bool {
+        let targets = words(text).flatMap { [$0, translated($0)] }
+        return meaningful(query).allSatisfy { word in
+            targets.contains { $0.hasPrefix(word) || $0.hasPrefix(translated(word)) }
+        }
+    }
 }

@@ -37,6 +37,7 @@ struct IntegrationIcon: View {
 
 struct IntegrationScreen: View {
     let installed: InstalledIntegrations
+    var choose: ((Integration) -> Void)? = nil
     @Environment(\.palette) private var palette
     @State private var query = ""
     @State private var results: [Integration] = []
@@ -61,7 +62,7 @@ struct IntegrationScreen: View {
             if !installed.items.isEmpty {
                 Section {
                     ForEach(installed.items) { item in
-                        row(item)
+                        installedRow(item)
                             .swipeActions {
                                 Button("Remove", role: .destructive) { remove(item) }
                             }
@@ -117,7 +118,7 @@ struct IntegrationScreen: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .contentMargins(.bottom, MetalTabBar.height + 12, for: .scrollContent)
+        .contentMargins(.bottom, choose == nil ? MetalTabBar.height + 12 : 16, for: .scrollContent)
         .background {
             Color.clear.sheet(item: $keyRequest) { item in
                 MCPKeySheet(item: item) { key in
@@ -127,18 +128,37 @@ struct IntegrationScreen: View {
         }
         .sheet(isPresented: $showingServer) {
             MCPConnectorSetup { saved in
-                if saved { installed.add(.savedBridge) }
+                if saved { add(.savedBridge) }
                 else { installed.remove(.savedBridge) }
             }
         }
         .background(palette.background.ignoresSafeArea())
-        .navigationTitle("Apps")
+        .navigationTitle(choose == nil ? "Apps" : "MCPs & CLIs")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search apps")
         .task(id: query) { await search() }
         .alert("Could not install the app", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) { failure = nil }
         } message: { Text(failure ?? "") }
+    }
+
+    @ViewBuilder
+    private func installedRow(_ item: Integration) -> some View {
+        if let choose {
+            Button { choose(item) } label: {
+                row(item)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(PressableStyle(scale: 0.98))
+        } else {
+            row(item)
+        }
+    }
+
+    private func add(_ item: Integration) {
+        installed.add(item)
+        choose?(item)
     }
 
     private func row(_ item: Integration) -> some View {
@@ -166,7 +186,7 @@ struct IntegrationScreen: View {
 
     private func install(_ item: Integration) {
         guard let connection = item.connection(key: nil) else {
-            installed.add(item)
+            add(item)
             return
         }
         if item.needsKey {
@@ -186,7 +206,7 @@ struct IntegrationScreen: View {
                     guard signIn.save(for: connection.endpoint) else { throw MCPOAuthError.failed }
                     try await check(connection)
                 }
-                installed.add(item)
+                add(item)
             } catch MCPOAuthError.cancelled {
             } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
             } catch let error as MCPOAuthError where item.keyHeader != nil && error != .cancelled {
@@ -202,7 +222,7 @@ struct IntegrationScreen: View {
         try await check(connection)
         guard let template = item.keyTemplate, let cleaned = MCPKey.cleaned(key, template: template),
               MCPKey.save(cleaned, for: connection.endpoint) else { throw MCPConnectorError.unsavedKey }
-        installed.add(item)
+        add(item)
     }
 
     private func check(_ connection: MCPConnection) async throws {

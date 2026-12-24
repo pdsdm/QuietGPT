@@ -40,9 +40,9 @@ struct ChatToolsMenu: View {
                         .opacity(library.files.isEmpty ? 0.55 : 1)
 
                         NavigationLink {
-                            integrations
+                            IntegrationScreen(installed: installed, choose: chooseIntegration)
                         } label: {
-                            row("MCPs & CLIs", detail: "Choose an installed integration", symbol: "powerplug", disclosure: true)
+                            row("MCPs & CLIs", detail: installed.items.isEmpty ? "Find and install MCPs and CLIs" : "Choose an installed integration", symbol: "powerplug", disclosure: true)
                         }.buttonStyle(.plain)
                     }
                 }
@@ -57,29 +57,6 @@ struct ChatToolsMenu: View {
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
-    }
-
-    private var integrations: some View {
-        ScrollView {
-            VStack(spacing: 2) {
-                ForEach(installed.items) { item in
-                    Button { chooseIntegration(item) } label: {
-                        row(LocalizedStringKey(item.name), detail: LocalizedStringKey(item.detail), symbol: item.symbol, icon: item.icon)
-                    }
-                    .buttonStyle(.plain)
-                }
-                NavigationLink {
-                    IntegrationScreen(installed: installed)
-                } label: {
-                    row("Discover integrations", detail: "Find and install MCPs and CLIs", symbol: "plus", disclosure: true)
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(16)
-        }
-        .background(palette.background)
-        .navigationTitle("MCPs & CLIs")
-        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func row(_ title: LocalizedStringKey, detail: LocalizedStringKey, symbol: String, icon: URL? = nil, disclosure: Bool = false) -> some View {

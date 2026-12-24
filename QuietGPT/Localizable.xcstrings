@@ -3642,17 +3642,6 @@
         }
       }
     },
-    "Discover integrations" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Descubrir integraciones"
-          }
-        }
-      }
-    },
     "Files" : {
       "extractionState" : "manual",
       "localizations" : {

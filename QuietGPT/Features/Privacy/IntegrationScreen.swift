@@ -236,7 +236,7 @@ struct IntegrationScreen: View {
         guard searching else { return }
         do {
             try await Task.sleep(for: .milliseconds(350))
-            let remote = try await IntegrationRegistry.search(term)
+            let remote = try await IntegrationRegistry.search(term, cache: .session)
             guard !Task.isCancelled else { return }
             results = remote
         } catch {

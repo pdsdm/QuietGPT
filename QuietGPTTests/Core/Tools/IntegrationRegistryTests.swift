@@ -41,6 +41,99 @@ struct IntegrationRegistryTests {
         #expect(byID["a.nine/optional"]?.keyHeader == "Authorization")
     }
 
+    private static func term(_ request: URLRequest, _ name: String = "search") -> String? {
+        URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == name }?.value
+    }
+
+    @Test func ranksTitleMatchesAndKeylessServersAndRemovesDuplicates() async throws {
+        let key: [String: Any] = ["name": "X-API-Key", "isRequired": true]
+        let servers = [
+            Self.server("z.a/other", description: "Reads rail data", url: "https://described.z.test/mcp"),
+            Self.server("z.b/live-rail", url: "https://inside.z.test/mcp"),
+            Self.server("z.c/rail-keyed", url: "https://keyed.z.test/mcp", headers: [key]),
+            Self.server("z.d/rail-open", url: "https://open.z.test/mcp"),
+            Self.server("z.e/copy", title: "Rail", url: "https://copy.z.test/mcp"),
+            Self.server("z.f/rail", url: "https://copy.z.test/mcp/"),
+        ]
+        let found = try await IntegrationRegistry.search("rail") { try Self.reply($0, servers) }
+        #expect(found.map(\.id) == ["z.e/copy", "z.d/rail-open", "z.c/rail-keyed", "z.b/live-rail", "z.a/other"])
+    }
+
+    @Test(arguments: [
+        ("notion", "com.notion/mcp", "com.insightfulpipe/notion", "https://mcp.notion.com/mcp"),
+        ("linear", "app.linear/linear", "ai.collinearity/collinearity", "https://mcp.linear.app/mcp"),
+        ("todoist", "net.todoist/mcp", "com.mr-bridge/todoist", "https://ai.todoist.net/mcp"),
+    ])
+    func putsTheOwnerOfTheDomainFirst(query: String, owner: String, other: String, endpoint: String) async throws {
+        let servers = [
+            Self.server(other, title: query, url: "https://other.example.test/mcp"),
+            Self.server(owner, url: endpoint),
+        ]
+        let found = try await IntegrationRegistry.search(query) { try Self.reply($0, servers) }
+        #expect(found.first?.id == owner)
+        #expect(found.first?.host == URL(string: endpoint)?.host())
+    }
+
+    @Test func searchesEachWordAndRanksByMatches() async throws {
+        let terms = OSAllocatedUnfairLock(initialState: [String]())
+        let found = try await IntegrationRegistry.search("google calendar") { request in
+            let term = Self.term(request) ?? ""
+            terms.withLock { $0.append(term) }
+            switch term {
+            case "calendar": return try Self.reply(request, [
+                Self.server("z.a/calendar", url: "https://calendar.z.test/mcp"),
+                Self.server("z.b/google-calendar", url: "https://both.z.test/mcp"),
+            ])
+            case "google": return try Self.reply(request, [Self.server("z.c/google-maps", url: "https://maps.z.test/mcp")])
+            default: return try Self.reply(request, [])
+            }
+        }
+        #expect(Set(terms.withLock { $0 }) == ["google-calendar", "calendar", "google"])
+        #expect(found.first?.id == "z.b/google-calendar")
+        #expect(found.count == 3)
+    }
+
+    @Test(arguments: [("tiempo", "weather"), ("Trenes", "trains"), ("traducción", "translate"), ("notícies", "news")])
+    func searchesSpanishAndCatalanWordsInEnglish(word: String, english: String) async throws {
+        let found = try await IntegrationRegistry.search(word) { request in
+            try Self.reply(request, Self.term(request) == english ? [Self.server("z.a/\(english)", url: "https://\(english).z.test/mcp")] : [])
+        }
+        #expect(found.map(\.id) == ["z.a/\(english)"])
+    }
+
+    @Test func readsOneMorePageOnlyWhenFewResultsRemainAndCachesThem() async throws {
+        let requests = OSAllocatedUnfairLock(initialState: [String]())
+        let cache = IntegrationRegistry.Cache()
+        let fetch: IntegrationRegistry.Fetch = { request in
+            let cursor = Self.term(request, "cursor")
+            requests.withLock { $0.append(cursor ?? "first") }
+            let name = cursor == nil ? "one" : "two"
+            return try Self.reply(request, [Self.server("z.a/\(name)-rail", url: "https://\(name).z.test/mcp")], cursor: cursor == nil ? "next" : "more")
+        }
+        for _ in 0..<2 {
+            let found = try await IntegrationRegistry.search("rail", cache: cache, fetch: fetch)
+            #expect(found.count == 2)
+        }
+        #expect(requests.withLock { $0 } == ["first", "next"])
+        let many = (0..<6).map { Self.server("z.a/rail-\($0)", url: "https://\($0)-many.z.test/mcp") }
+        let pages = OSAllocatedUnfairLock(initialState: 0)
+        _ = try await IntegrationRegistry.search("rail") { request in
+            pages.withLock { $0 += 1 }
+            return try Self.reply(request, many, cursor: "next")
+        }
+        #expect(pages.withLock { $0 } == 1)
+    }
+
+    @Test func failsOnlyWhenEveryRequestFails() async throws {
+        let found = try await IntegrationRegistry.search("google calendar") { request in
+            try Self.reply(request, [Self.server("z.a/calendar", url: "https://calendar.z.test/mcp")], status: Self.term(request) == "calendar" ? 200 : 500)
+        }
+        #expect(found.count == 1)
+        await #expect(throws: MCPConnectorError.unreachable) {
+            _ = try await IntegrationRegistry.search("google calendar") { try Self.reply($0, [], status: 500) }
+        }
+    }
+
     @Test func decodesIntegrationsSavedByTheCurrentVersion() throws {
         let saved = #"[{"id":"x","name":"X","detail":"d","symbol":"shippingbox","kind":"mcp","endpoint":"https://x.test/mcp"}]"#
         let items = try JSONDecoder().decode([Integration].self, from: Data(saved.utf8))

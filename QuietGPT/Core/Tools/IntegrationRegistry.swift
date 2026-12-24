@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 nonisolated enum IntegrationRegistry {
     typealias Fetch = @Sendable (URLRequest) async throws -> (Data, URLResponse)
@@ -29,7 +30,11 @@ nonisolated enum IntegrationRegistry {
             }
             let server: Server
         }
+        struct Metadata: Decodable {
+            let nextCursor: String?
+        }
         let servers: [Entry]
+        let metadata: Metadata?
     }
 
     private typealias Server = Result.Entry.Server
@@ -40,17 +45,131 @@ nonisolated enum IntegrationRegistry {
         let required: Bool
     }
 
-    static func search(_ query: String, fetch: Fetch = { try await ToolHTTP.load($0) }) async throws -> [Integration] {
-        var url = URLComponents(string: "https://registry.modelcontextprotocol.io/v0.1/servers")!
-        url.queryItems = [.init(name: "version", value: "latest"), .init(name: "limit", value: "40"), .init(name: "search", value: String(query.prefix(80)))]
-        let (data, response) = try await fetch(URLRequest(url: url.url!, timeoutInterval: 12))
+    final class Cache: Sendable {
+        static let session = Cache()
+        private let pages = OSAllocatedUnfairLock(initialState: [URL: Data]())
+
+        fileprivate func data(for url: URL) -> Data? { pages.withLock { $0[url] } }
+
+        fileprivate func store(_ data: Data, for url: URL) {
+            pages.withLock {
+                if $0.count >= 40 { $0.removeAll() }
+                $0[url] = data
+            }
+        }
+    }
+
+    private struct Query {
+        let terms: [String]
+        let concepts: [Set<String>]
+        let phrases: Set<String>
+
+        init(_ text: String) {
+            let words = RegistryWords.meaningful(String(text.prefix(80)))
+            let translated = words.map(RegistryWords.translated)
+            concepts = zip(words, translated).map { [$0, $1] }
+            phrases = words.isEmpty ? [] : [words.joined(), translated.joined()]
+            var terms: [String] = []
+            if translated.count == 1 {
+                terms = [translated[0], words[0]]
+            } else if !translated.isEmpty {
+                terms = [translated.joined(separator: "-")] + translated.enumerated()
+                    .sorted { $0.element.count == $1.element.count ? $0.offset < $1.offset : $0.element.count > $1.element.count }
+                    .map(\.element)
+            }
+            var seen: Set<String> = []
+            self.terms = Array(terms.filter { seen.insert($0).inserted }.prefix(3))
+        }
+    }
+
+    private struct Rank: Comparable {
+        let values: [Int]
+        static func < (left: Rank, right: Rank) -> Bool { left.values.lexicographicallyPrecedes(right.values) }
+    }
+
+    private static let enough = 5
+
+    static func search(_ text: String, cache: Cache? = nil, fetch: @escaping Fetch = { try await ToolHTTP.load($0) }) async throws -> [Integration] {
+        let query = Query(text)
+        guard !query.terms.isEmpty else { return [] }
+        var pages = await withTaskGroup(of: (Int, Swift.Result<Result, Error>).self) { group in
+            for (index, term) in query.terms.enumerated() {
+                group.addTask {
+                    do {
+                        return (index, .success(try await page(term, cursor: nil, cache: cache, fetch: fetch)))
+                    } catch {
+                        return (index, .failure(error))
+                    }
+                }
+            }
+            var found: [(Int, Swift.Result<Result, Error>)] = []
+            for await item in group { found.append(item) }
+            return found.sorted { $0.0 < $1.0 }
+        }
+        try Task.checkCancellation()
+        let loaded = pages.compactMap { index, result in (try? result.get()).map { (query.terms[index], $0) } }
+        if loaded.isEmpty, case .failure(let error) = pages.removeFirst().1 { throw error }
+        var servers = loaded.flatMap { $0.1.servers.map(\.server) }
+        var found = ranked(servers, for: query)
+        if found.count < enough, let (term, first) = loaded.first(where: { $0.1.metadata?.nextCursor != nil }),
+           let next = try? await page(term, cursor: first.metadata?.nextCursor, cache: cache, fetch: fetch) {
+            servers += next.servers.map(\.server)
+            found = ranked(servers, for: query)
+        }
+        return found
+    }
+
+    private static func page(_ term: String, cursor: String?, cache: Cache?, fetch: Fetch) async throws -> Result {
+        var components = URLComponents(string: "https://registry.modelcontextprotocol.io/v0.1/servers")!
+        components.queryItems = [.init(name: "version", value: "latest"), .init(name: "limit", value: "100"), .init(name: "search", value: term)]
+        if let cursor { components.queryItems?.append(.init(name: "cursor", value: cursor)) }
+        let url = components.url!
+        if let data = cache?.data(for: url) { return try JSONDecoder().decode(Result.self, from: data) }
+        let (data, response) = try await fetch(URLRequest(url: url, timeoutInterval: 12))
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw MCPConnectorError.unreachable }
-        let entries = try JSONDecoder().decode(Result.self, from: data).servers
-        var endpoints = Set(Integration.featured.compactMap(\.endpoint))
-        return entries.compactMap { entry in
-            guard let item = integration(entry.server), let endpoint = item.endpoint, endpoints.insert(endpoint).inserted else { return nil }
+        let result = try JSONDecoder().decode(Result.self, from: data)
+        cache?.store(data, for: url)
+        return result
+    }
+
+    private static func ranked(_ servers: [Server], for query: Query) -> [Integration] {
+        let items = servers.enumerated().compactMap { index, server -> (Rank, Integration)? in
+            guard let item = integration(server) else { return nil }
+            return (rank(server, item, for: query, index: index), item)
+        }
+        var seen = Set(Integration.featured.compactMap(\.endpoint).map(address))
+        var names: Set<String> = []
+        return items.sorted { $0.0 < $1.0 }.compactMap { _, item in
+            guard let endpoint = item.endpoint, !names.contains(item.id), seen.insert(address(endpoint)).inserted else { return nil }
+            names.insert(item.id)
             return item
         }
+    }
+
+    private static func address(_ endpoint: URL) -> String {
+        var path = endpoint.path(percentEncoded: true)
+        while path.hasSuffix("/") { path.removeLast() }
+        return (endpoint.host()?.lowercased() ?? "") + (endpoint.port.map { ":\($0)" } ?? "") + path
+    }
+
+    private static func rank(_ server: Server, _ item: Integration, for query: Query, index: Int) -> Rank {
+        let slug = RegistryWords.words(String(server.name.split(separator: "/").last ?? "")).joined()
+        let title = RegistryWords.words(server.title ?? "").joined()
+        let heading = ToolRouter.normalized(server.name + " " + (server.title ?? ""))
+        let detail = ToolRouter.normalized(server.description)
+        let exact = query.phrases.contains(slug) || query.phrases.contains(title)
+        let prefix = query.phrases.contains { slug.hasPrefix($0) || title.hasPrefix($0) }
+        let inHeading = query.concepts.filter { $0.contains { heading.contains($0) } }.count
+        let matched = query.concepts.filter { $0.contains { heading.contains($0) || detail.contains($0) } }.count
+        let tier = prefix ? 0 : inHeading > 0 ? 1 : matched > 0 ? 2 : 3
+        return Rank(values: [isOwner(server.name, of: item, for: query) ? 0 : 1, exact ? 0 : 1, -matched, tier, -inHeading, item.needsKey ? 1 : 0, index])
+    }
+
+    private static func isOwner(_ name: String, of item: Integration, for query: Query) -> Bool {
+        let namespace = (name.split(separator: "/").first ?? "").lowercased().split(separator: ".").map(String.init)
+        guard namespace.count == 2, let host = item.endpoint?.host()?.lowercased() else { return false }
+        let domain = namespace[1] + "." + namespace[0]
+        return query.phrases.contains(namespace[1].replacingOccurrences(of: "-", with: "")) && (host == domain || host.hasSuffix("." + domain))
     }
 
     private static func integration(_ server: Server) -> Integration? {

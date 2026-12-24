@@ -458,6 +458,7 @@ struct PrivacyScreen: View {
         ToolCredential.removeAll(service: "web-search")
         MCPConnection.remove()
         MCPSignIn.removeAll()
+        MCPKey.removeAll()
         InstalledIntegrations.shared.removeAll()
         LocalLibrary.shared.removeAll()
         Workflows.deleteAll()

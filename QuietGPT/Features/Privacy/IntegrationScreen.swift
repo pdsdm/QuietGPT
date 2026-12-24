@@ -45,6 +45,7 @@ struct IntegrationScreen: View {
     @State private var searching = false
     @State private var searchFailed = false
     @State private var showingServer = false
+    @State private var keyRequest: Integration?
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
 
     private var suggestions: [Integration] {
@@ -117,6 +118,13 @@ struct IntegrationScreen: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .contentMargins(.bottom, MetalTabBar.height + 12, for: .scrollContent)
+        .background {
+            Color.clear.sheet(item: $keyRequest) { item in
+                MCPKeySheet(item: item) { key in
+                    try await connect(item, key: key)
+                }
+            }
+        }
         .sheet(isPresented: $showingServer) {
             MCPConnectorSetup { saved in
                 if saved { installed.add(.savedBridge) }
@@ -141,15 +149,28 @@ struct IntegrationScreen: View {
             } else {
                 IconDisc(symbol: item.symbol, on: installed.items.contains { $0.id == item.id })
             }
-            RowText(title: item.name, detail: item.detail)
-                .lineLimit(2)
+            VStack(alignment: .leading, spacing: 2) {
+                RowText(title: item.name, detail: item.detail)
+                    .lineLimit(2)
+                if let host = item.host {
+                    Text(item.needsKey ? String(localized: "\(host) · Needs a key") : host)
+                        .font(QuietGPTFont.footnote)
+                        .foregroundStyle(palette.text2)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+            }
         }
         .padding(.vertical, 4)
     }
 
     private func install(_ item: Integration) {
-        guard let connection = item.connection else {
+        guard let connection = item.connection(key: nil) else {
             installed.add(item)
+            return
+        }
+        if item.needsKey {
+            keyRequest = item
             return
         }
         installing.insert(item.id)
@@ -168,10 +189,20 @@ struct IntegrationScreen: View {
                 installed.add(item)
             } catch MCPOAuthError.cancelled {
             } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+            } catch let error as MCPOAuthError where item.keyHeader != nil && error != .cancelled {
+                keyRequest = item
             } catch {
                 failure = error.localizedDescription
             }
         }
+    }
+
+    private func connect(_ item: Integration, key: String) async throws {
+        guard let connection = item.connection(key: key), connection.header != nil else { throw MCPConnectorError.unauthorized }
+        try await check(connection)
+        guard let template = item.keyTemplate, let cleaned = MCPKey.cleaned(key, template: template),
+              MCPKey.save(cleaned, for: connection.endpoint) else { throw MCPConnectorError.unsavedKey }
+        installed.add(item)
     }
 
     private func check(_ connection: MCPConnection) async throws {
@@ -194,7 +225,6 @@ struct IntegrationScreen: View {
     }
 
     private func remove(_ item: Integration) {
-        if item.kind == .mcp, let endpoint = item.endpoint { MCPSignIn.remove(for: endpoint) }
         installed.remove(item)
     }
 

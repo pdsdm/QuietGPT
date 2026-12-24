@@ -5,6 +5,9 @@ nonisolated struct MCPConnection: Codable, Equatable, Sendable {
     let endpoint: URL
     let token: String?
     let allowedTools: [String]
+    var header: MCPHeader? = nil
+
+    var authenticated: Bool { token != nil || header != nil }
 
     private static let credential = ToolCredential(service: "mcp", account: "connection")
 
@@ -36,11 +39,12 @@ nonisolated struct MCPConnection: Codable, Equatable, Sendable {
 }
 
 nonisolated enum MCPConnectorError: LocalizedError {
-    case unauthorized, signInRequired, unreachable, invalidResponse, noTools
+    case unauthorized, signInRequired, unreachable, invalidResponse, noTools, unsavedKey
 
     var errorDescription: String? {
         switch self {
         case .unauthorized: String(localized: "The connector rejected its access token.")
+        case .unsavedKey: String(localized: "Could not save the key on this iPhone.")
         case .signInRequired: String(localized: "This app needs you to sign in. Open Settings, then Apps, and install it again.")
         case .unreachable: String(localized: "Could not reach the MCP connector.")
         case .invalidResponse: String(localized: "The connector returned a response QuietGPT could not read.")
@@ -175,7 +179,7 @@ actor MCPConnector {
 
     private func post(_ message: [String: Any], retry: Bool = true, waits: Int? = nil) async throws -> (Data, HTTPURLResponse) {
         let waits = waits ?? retries
-        if connection.token == nil, Self.isLimited(connection.endpoint) { throw MCPConnectorError.invalidResponse }
+        if !connection.authenticated, Self.isLimited(connection.endpoint) { throw MCPConnectorError.invalidResponse }
         var request = await makeRequest(method: "POST")
         request.httpBody = try JSONSerialization.data(withJSONObject: message)
         let (data, response): (Data, URLResponse)
@@ -186,7 +190,7 @@ actor MCPConnector {
             throw MCPConnectorError.unreachable
         }
         guard let http = response as? HTTPURLResponse else { throw MCPConnectorError.invalidResponse }
-        if http.statusCode == 429, connection.token == nil, let wait = http.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init), wait > 10 {
+        if http.statusCode == 429, !connection.authenticated, let wait = http.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init), wait > 10 {
             Self.limit(connection.endpoint, for: wait)
             throw MCPConnectorError.invalidResponse
         }
@@ -200,7 +204,7 @@ actor MCPConnector {
         }
         if http.statusCode == 401 || http.statusCode == 403 {
             challenge = http.value(forHTTPHeaderField: "WWW-Authenticate")
-            if connection.token != nil { throw MCPConnectorError.unauthorized }
+            if connection.authenticated { throw MCPConnectorError.unauthorized }
             if retry, http.statusCode == 401, await renew() { return try await post(message, retry: false) }
             throw MCPConnectorError.signInRequired
         }
@@ -213,7 +217,11 @@ actor MCPConnector {
         request.httpMethod = method
         request.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        if let token = await bearer() { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        if let header = connection.header {
+            request.setValue(header.value, forHTTPHeaderField: header.name)
+        } else if let token = await bearer() {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
         request.setValue(protocolVersion, forHTTPHeaderField: "MCP-Protocol-Version")
         request.setValue(sessionID, forHTTPHeaderField: "MCP-Session-Id")
         return request

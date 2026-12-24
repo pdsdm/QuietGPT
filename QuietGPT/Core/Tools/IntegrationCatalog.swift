@@ -13,6 +13,23 @@ nonisolated struct Integration: Codable, Equatable, Identifiable, Sendable {
     let kind: Kind
     var endpoint: URL?
     var icon: URL? = nil
+    var keyHeader: String? = nil
+    var keyTemplate: String? = nil
+    var keyRequired: Bool? = nil
+
+    var needsKey: Bool { keyHeader != nil && keyRequired == true }
+    var host: String? { kind == .mcp ? endpoint?.host() : nil }
+
+    func header(for key: String) -> MCPHeader? {
+        guard let keyHeader, let keyTemplate, let key = MCPKey.cleaned(key, template: keyTemplate) else { return nil }
+        let value = keyTemplate.replacing(/\{[^{}]*\}/, with: { _ in key })
+        return MCPHeader(name: keyHeader, value: value)
+    }
+
+    func connection(key: String?) -> MCPConnection? {
+        guard kind == .mcp, let endpoint else { return nil }
+        return MCPConnection(endpoint: endpoint, token: nil, allowedTools: id == "exa" ? ["web_search_exa", "web_search"] : [], header: key.flatMap { header(for: $0) })
+    }
 
     static var exa: Self {
         Self(id: "exa", name: "Exa", detail: String(localized: "Find web sources and recent information"), symbol: "globe", kind: .mcp, endpoint: URL(string: "https://mcp.exa.ai/mcp"))
@@ -33,8 +50,7 @@ nonisolated struct Integration: Codable, Equatable, Identifiable, Sendable {
 
     var connection: MCPConnection? {
         if kind == .savedBridge { return MCPConnection.read() }
-        guard kind == .mcp, let endpoint else { return nil }
-        return MCPConnection(endpoint: endpoint, token: nil, allowedTools: id == "exa" ? ["web_search_exa", "web_search"] : [])
+        return connection(key: keyHeader == nil ? nil : endpoint.flatMap { MCPKey.read(for: $0) })
     }
 
     var nativeTool: (any AssistantTool)? {
@@ -71,76 +87,22 @@ final class InstalledIntegrations {
     }
 
     func remove(_ item: Integration) {
+        if item.kind == .mcp, let endpoint = item.endpoint {
+            MCPKey.remove(for: endpoint)
+            MCPSignIn.remove(for: endpoint)
+        }
         items.removeAll { $0.id == item.id }
         save()
     }
 
     func removeAll() {
+        MCPKey.removeAll()
         items = []
         defaults.removeObject(forKey: key)
     }
 
     private func save() {
         defaults.set(try? JSONEncoder().encode(items), forKey: key)
-    }
-}
-
-nonisolated enum IntegrationRegistry {
-    private struct Result: Decodable {
-        struct Entry: Decodable {
-            struct Server: Decodable {
-                struct Remote: Decodable {
-                    struct Header: Decodable {
-                        let isRequired: Bool?
-                        let isSecret: Bool?
-                    }
-                    let type: String
-                    let url: String?
-                    let headers: [Header]?
-                }
-                struct Icon: Decodable {
-                    let src: String
-                    let mimeType: String?
-                }
-                let name: String
-                let title: String?
-                let description: String
-                let remotes: [Remote]?
-                let icons: [Icon]?
-            }
-            let server: Server
-        }
-        let servers: [Entry]
-    }
-
-    static func search(_ query: String, fetch: @Sendable (URLRequest) async throws -> (Data, URLResponse) = { try await ToolHTTP.load($0) }) async throws -> [Integration] {
-        var url = URLComponents(string: "https://registry.modelcontextprotocol.io/v0.1/servers")!
-        url.queryItems = [.init(name: "version", value: "latest"), .init(name: "limit", value: "40"), .init(name: "search", value: String(query.prefix(80)))]
-        let (data, response) = try await fetch(URLRequest(url: url.url!, timeoutInterval: 12))
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw MCPConnectorError.unreachable }
-        let entries = try JSONDecoder().decode(Result.self, from: data).servers
-        var endpoints = Set(Integration.featured.compactMap(\.endpoint))
-        return entries.compactMap { entry in
-            let server = entry.server
-            let endpoint = server.remotes?.lazy.compactMap { remote -> URL? in
-                guard remote.type == "streamable-http", let text = remote.url,
-                      !(remote.headers ?? []).contains(where: { $0.isRequired == true || $0.isSecret == true }),
-                      !text.contains("{"), !text.contains("}"),
-                      let url = MCPConnection.endpoint(from: text), url.scheme == "https",
-                      let host = url.host()?.lowercased(), host.contains("."), !host.hasSuffix(".local"),
-                      !host.hasSuffix(".localhost"), host.contains(where: \.isLetter)
-                else { return nil }
-                return url
-            }.first
-            guard let endpoint, endpoints.insert(endpoint).inserted else { return nil }
-            let icon = server.icons?.lazy.compactMap { icon -> URL? in
-                guard let url = URL(string: icon.src), url.scheme == "https", icon.mimeType != "image/svg+xml",
-                      !icon.src.lowercased().hasSuffix(".svg")
-                else { return nil }
-                return url
-            }.first
-            return Integration(id: server.name, name: server.title ?? server.name, detail: String(server.description.prefix(160)), symbol: "shippingbox", kind: .mcp, endpoint: endpoint, icon: icon)
-        }
     }
 }
 

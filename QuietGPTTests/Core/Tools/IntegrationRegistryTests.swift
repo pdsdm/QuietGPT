@@ -60,9 +60,9 @@ struct IntegrationRegistryTests {
     }
 
     @Test(arguments: [
-        ("notion", "com.notion/mcp", "com.insightfulpipe/notion", "https://mcp.notion.com/mcp"),
-        ("linear", "app.linear/linear", "ai.collinearity/collinearity", "https://mcp.linear.app/mcp"),
-        ("todoist", "net.todoist/mcp", "com.mr-bridge/todoist", "https://ai.todoist.net/mcp"),
+        ("sentry", "dev.sentry/mcp", "com.insightfulpipe/sentry", "https://mcp.sentry.dev/mcp"),
+        ("asana", "com.asana/mcp", "ai.collinearity/asana", "https://mcp.asana.com/mcp"),
+        ("todoist", "net.todoist/mcp", "com.mr-bridge/todoist", "https://api.todoist.net/mcp"),
     ])
     func putsTheOwnerOfTheDomainFirst(query: String, owner: String, other: String, endpoint: String) async throws {
         let servers = [
@@ -72,6 +72,15 @@ struct IntegrationRegistryTests {
         let found = try await IntegrationRegistry.search(query) { try Self.reply($0, servers) }
         #expect(found.first?.id == owner)
         #expect(found.first?.host == URL(string: endpoint)?.host())
+    }
+
+    @Test func leavesFeaturedServersOutOfTheResults() async throws {
+        let featured = Integration.featured.compactMap(\.endpoint)
+        #expect(featured.allSatisfy { $0.scheme == "https" })
+        #expect(Set(Integration.featured.map(\.id)).count == Integration.featured.count)
+        let servers = featured.enumerated().map { Self.server("z.a/copy-\($0.offset)", url: $0.element.absoluteString) }
+        let found = try await IntegrationRegistry.search("copy") { try Self.reply($0, servers) }
+        #expect(found.isEmpty)
     }
 
     @Test func searchesEachWordAndRanksByMatches() async throws {

@@ -54,7 +54,9 @@ struct IntegrationScreen: View {
         let builtIn = Integration.featured.filter {
             query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) || $0.detail.localizedCaseInsensitiveContains(query)
         }
-        return (builtIn + results).filter { candidate in !installed.items.contains(where: { $0.id == candidate.id }) }
+        return (builtIn + results).filter { candidate in
+            !installed.items.contains { $0.id == candidate.id || (candidate.endpoint != nil && $0.endpoint == candidate.endpoint) }
+        }
     }
 
     var body: some View {

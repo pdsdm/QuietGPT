@@ -41,6 +41,12 @@ nonisolated struct Integration: Codable, Equatable, Identifiable, Sendable {
             Self(id: "deepwiki", name: "DeepWiki", detail: String(localized: "Ask about public GitHub repositories"), symbol: "book.closed", kind: .mcp, endpoint: URL(string: "https://mcp.deepwiki.com/mcp")),
             Self(id: "github", name: "GitHub", detail: String(localized: "Find public projects and repositories"), symbol: "chevron.left.forwardslash.chevron.right", kind: .github),
             Self(id: "weather", name: "Open‑Meteo", detail: String(localized: "Get a forecast for any city"), symbol: "cloud.sun", kind: .weather),
+            Self(id: "notion", name: "Notion", detail: String(localized: "Find and edit your Notion pages"), symbol: "note.text", kind: .mcp, endpoint: URL(string: "https://mcp.notion.com/mcp")),
+            Self(id: "todoist", name: "Todoist", detail: String(localized: "See and change your tasks"), symbol: "checklist", kind: .mcp, endpoint: URL(string: "https://ai.todoist.net/mcp")),
+            Self(id: "linear", name: "Linear", detail: String(localized: "Follow the issues of your projects"), symbol: "list.bullet.rectangle", kind: .mcp, endpoint: URL(string: "https://mcp.linear.app/mcp")),
+            Self(id: "kiwi", name: "Kiwi.com", detail: String(localized: "Find flights and prices"), symbol: "airplane", kind: .mcp, endpoint: URL(string: "https://mcp.kiwi.com")),
+            Self(id: "trivago", name: "trivago", detail: String(localized: "Compare hotel prices"), symbol: "bed.double", kind: .mcp, endpoint: URL(string: "https://mcp.trivago.com/mcp")),
+            Self(id: "context7", name: "Context7", detail: String(localized: "Read current documentation of code libraries"), symbol: "books.vertical", kind: .mcp, endpoint: URL(string: "https://mcp.context7.com/mcp")),
         ]
     }
 

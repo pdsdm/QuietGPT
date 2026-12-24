@@ -6666,6 +6666,72 @@
           }
         }
       }
+    },
+    "Find and edit your Notion pages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busca y edita tus páginas de Notion"
+          }
+        }
+      }
+    },
+    "See and change your tasks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consulta y cambia tus tareas"
+          }
+        }
+      }
+    },
+    "Follow the issues of your projects" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sigue las incidencias de tus proyectos"
+          }
+        }
+      }
+    },
+    "Find flights and prices" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busca vuelos y precios"
+          }
+        }
+      }
+    },
+    "Compare hotel prices" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compara precios de hoteles"
+          }
+        }
+      }
+    },
+    "Read current documentation of code libraries" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lee la documentación actual de librerías de código"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

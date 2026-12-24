@@ -353,6 +353,17 @@
         }
       }
     },
+    "Read and change your projects and databases" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lee y cambia tus proyectos y bases de datos"
+          }
+        }
+      }
+    },
     "Read your repositories, issues and pull requests" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -492,6 +503,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cálculo"
+          }
+        }
+      }
+    },
+    "Supabase with changes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supabase con escritura"
           }
         }
       }

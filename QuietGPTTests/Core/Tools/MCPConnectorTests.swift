@@ -212,7 +212,9 @@ struct MCPConnectorTests {
 
     @Test func featuredKeysBecomeOneBearerHeader() {
         let keyed = Integration.featured.filter { $0.keyHeader != nil }
-        #expect(Set(keyed.map(\.id)) == ["github-account", "supabase", "stripe", "perplexity", "firecrawl", "browser-use"])
+        #expect(Set(keyed.map(\.id)) == ["github-account", "supabase", "supabase-write", "stripe", "perplexity", "firecrawl", "browser-use"])
+        #expect(Set(keyed.filter(\.needsKey).map(\.id)) == ["github-account", "firecrawl", "browser-use"])
+        #expect(keyed.first { $0.id == "supabase" }?.endpoint?.query() == "read_only=true")
         for item in keyed {
             #expect(item.connection(key: "fixture")?.header == MCPHeader(name: "Authorization", value: "Bearer fixture"))
         }

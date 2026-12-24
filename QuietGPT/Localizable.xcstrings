@@ -6578,6 +6578,182 @@
           }
         }
       }
+    },
+    "Run commands in a private workspace" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejecuta comandos en un espacio privado"
+          }
+        }
+      }
+    },
+    "Run Terminal command" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejecutar comando en Terminal"
+          }
+        }
+      }
+    },
+    "Deletes or moves files in Terminal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina o mueve archivos en Terminal"
+          }
+        }
+      }
+    },
+    "Changes data in Terminal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambia datos en Terminal"
+          }
+        }
+      }
+    },
+    "Connects to %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se conecta a %@"
+          }
+        }
+      }
+    },
+    "Can connect to an address that is not known before it runs" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puede conectarse a una dirección que no se conoce antes de ejecutarlo"
+          }
+        }
+      }
+    },
+    "Sends data from this command" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envía datos de este comando"
+          }
+        }
+      }
+    },
+    "Terminal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminal"
+          }
+        }
+      }
+    },
+    "Command finished" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comando terminado"
+          }
+        }
+      }
+    },
+    "Copy all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar todo"
+          }
+        }
+      }
+    },
+    "Type help to see the commands. Your files are in /files." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe help para ver los comandos. Tus archivos están en /files."
+          }
+        }
+      }
+    },
+    "Previous command" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comando anterior"
+          }
+        }
+      }
+    },
+    "Next command" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comando siguiente"
+          }
+        }
+      }
+    },
+    "Insert %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insertar %@"
+          }
+        }
+      }
+    },
+    "Command in %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comando en %@"
+          }
+        }
+      }
+    },
+    "Run command" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejecutar comando"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

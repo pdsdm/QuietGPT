@@ -251,6 +251,7 @@ struct ChatScreen: View {
                                     isLatest: message.id == lastAssistant && !controller.isResponding,
                                     onRegenerate: controller.regenerate,
                                     page: page(of: message),
+                                    source: source(of: message),
                                     onOpenPage: {
                                         KeyboardDismissal.hide()
                                         openedPlace = message.place
@@ -292,6 +293,11 @@ struct ChatScreen: View {
         } catch {
             controller.pdfFailure = error.localizedDescription
         }
+    }
+
+    private func source(of message: Message) -> String? {
+        guard library.files.count > 1, let place = message.place else { return nil }
+        return library.files.first { $0.id == place.fileID }?.title
     }
 
     private func page(of message: Message) -> Int? {

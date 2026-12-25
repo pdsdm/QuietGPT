@@ -9,6 +9,7 @@ struct AssistantMessage: View {
     var isLatest = false
     var onRegenerate: (() -> Void)?
     var page: Int?
+    var source: String?
     var onOpenPage: () -> Void = {}
     var hasPDF = false
     var onOpenPDF: (() -> Void)?
@@ -27,7 +28,7 @@ struct AssistantMessage: View {
             }
             MarkdownView(text: text)
             if let page {
-                pill("Page \(page)", symbol: "doc.text.magnifyingglass", action: onOpenPage)
+                pill(source.map { "\($0), p. \(page)" } ?? "Page \(page)", symbol: "doc.text.magnifyingglass", action: onOpenPage)
             }
             if hasPDF, let onOpenPDF {
                 pill("Open PDF", symbol: "doc.richtext", action: onOpenPDF)

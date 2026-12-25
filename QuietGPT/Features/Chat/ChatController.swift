@@ -199,6 +199,7 @@ final class ChatController {
             return
         }
         let maySearch = deep == nil && engine.supportsTools && options.tools.isEmpty && connector == nil && Self.retriesWithSearch(prompt, readLibrary: readLibrary, usesFiles: usesFiles)
+        let recalls = readLibrary && mentionedFiles.isEmpty || deep == nil && choice == nil && !readsNews && !usesFiles && options.tools.isEmpty
         task = Task { [weak self, engine] in
             defer {
                 if let connector { Task { await connector.close() } }
@@ -207,7 +208,10 @@ final class ChatController {
                 var requestOptions = options
                 let found = await library.passages(for: prompt, previous: previous)
                 if let found { requestOptions.localDocuments = found.context }
-                if self?.reply?.token == token { self?.place = found?.place }
+                let recalled = found == nil && recalls ? await library.recall(question, asked: readLibrary) : nil
+                if let recalled { requestOptions.localDocuments = recalled.context }
+                if self?.reply?.token == token { self?.place = found?.place ?? recalled?.place }
+                let maySearch = maySearch && recalled == nil
                 if let connector {
                     if requestOptions.directSearch != nil {
                         requestOptions.tools += (try? await connector.tools(for: query)) ?? []

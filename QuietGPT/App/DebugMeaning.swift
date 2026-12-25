@@ -3,7 +3,7 @@ import CoreML
 import Foundation
 
 enum DebugMeaning {
-    private static let texts = [
+    nonisolated private static let texts = [
         "cuánto pago de alquiler",
         "La renta mensual de la vivienda es de 850 euros, pagadera los cinco primeros días de cada mes.",
         "Quina és la data de finalització del contracte?",

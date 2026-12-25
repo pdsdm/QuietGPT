@@ -38,6 +38,11 @@ private struct ThemedContent: View {
     }
 }
 
+private struct IndexKey: Equatable {
+    let files: [UUID]
+    let active: Bool
+}
+
 private struct AppFlow: View {
     var chatsAreTemporary: Bool
 
@@ -231,6 +236,10 @@ private struct AppFlow: View {
             #if DEBUG
             DebugLaunch.apply(controller: controller, tab: &tab)
             #endif
+        }
+        .task(id: IndexKey(files: LocalLibrary.shared.files.map(\.id), active: scenePhase == .active)) {
+            guard scenePhase == .active else { return }
+            await LocalLibrary.shared.sync()
         }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }

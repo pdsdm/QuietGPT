@@ -17,8 +17,9 @@ nonisolated struct SearchHit: Equatable, Identifiable, Sendable {
     let count: Int
     let ordinal: Int
     let snippet: Snippet
+    var place: DocumentPlace?
 
-    var id: String { "\(fileID.uuidString)/\(page)" }
+    var id: String { "\(fileID.uuidString)/\(page)/\(place?.location ?? -1)" }
 }
 
 nonisolated enum FileSearch {
@@ -81,6 +82,14 @@ nonisolated enum FileSearch {
             hits.append(SearchHit(fileID: fileID, name: name, page: 0, count: 0, ordinal: 0, snippet: snippet(of: needle, in: pages.first ?? "")))
         }
         return hits
+    }
+
+    static func related(_ meant: [MeaningHit], besides hits: [SearchHit], names: [UUID: String]) -> [SearchHit] {
+        let known = Set(hits.filter { $0.count > 0 }.map { "\($0.fileID)/\($0.page)" })
+        return meant.compactMap { hit in
+            guard let name = names[hit.fileID], !known.contains("\(hit.fileID)/\(hit.passage.page)") else { return nil }
+            return SearchHit(fileID: hit.fileID, name: name, page: hit.passage.page, count: 0, ordinal: 0, snippet: snippet(of: "", in: hit.passage.text), place: DocumentPlace(fileID: hit.fileID, passage: hit.passage))
+        }
     }
 
     private static func found(_ needle: String, in text: String) -> [NSRange] {

@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated struct Passage: Equatable, Sendable {
+nonisolated struct Passage: Codable, Equatable, Sendable {
     let page: Int
     let range: NSRange
     let text: String
@@ -10,6 +10,7 @@ nonisolated struct PassageIndex: Sendable {
     private static let targetCharacters = 220
     private static let maximumCharacters = 400
     private static let paragraphCharacters = 60
+    private static let longestLine = 600
 
     let passages: [Passage]
     private let terms: [[String: Int]]
@@ -18,7 +19,7 @@ nonisolated struct PassageIndex: Sendable {
     private let averageLength: Double
 
     init(pages: [String]) {
-        passages = pages.enumerated().flatMap { Self.split($0.element, page: $0.offset) }
+        passages = Self.passages(in: pages)
         var terms: [[String: Int]] = []
         var lengths: [Int] = []
         var frequencies: [String: Int] = [:]
@@ -35,6 +36,10 @@ nonisolated struct PassageIndex: Sendable {
         self.lengths = lengths
         self.frequencies = frequencies
         averageLength = max(1, Double(lengths.reduce(0, +)) / Double(max(1, lengths.count)))
+    }
+
+    static func passages(in pages: [String]) -> [Passage] {
+        pages.enumerated().flatMap { split($0.element, page: $0.offset) }
     }
 
     func search(_ question: String, limit: Int = 5) -> [Passage] {
@@ -122,7 +127,7 @@ nonisolated struct PassageIndex: Sendable {
         let whole = text as NSString
         var lines: [NSRange] = []
         whole.enumerateSubstrings(in: NSRange(location: 0, length: whole.length), options: [.byLines, .substringNotRequired]) { _, range, _, _ in
-            lines.append(range)
+            lines += range.length > longestLine ? sentences(in: range, of: whole) : [range]
         }
         let widest = lines.map(\.length).max() ?? 0
         var passages: [Passage] = []
@@ -159,6 +164,21 @@ nonisolated struct PassageIndex: Sendable {
         }
         close()
         return passages
+    }
+
+    private static func sentences(in line: NSRange, of whole: NSString) -> [NSRange] {
+        var parts: [NSRange] = []
+        whole.enumerateSubstrings(in: line, options: [.bySentences, .substringNotRequired]) { _, range, _, _ in
+            var rest = range
+            while rest.length > longestLine {
+                let space = whole.range(of: " ", options: .backwards, range: NSRange(location: rest.location, length: maximumCharacters))
+                let end = space.location == NSNotFound || space.location == rest.location ? NSMaxRange(whole.rangeOfComposedCharacterSequence(at: rest.location + maximumCharacters - 1)) : NSMaxRange(space)
+                parts.append(NSRange(location: rest.location, length: end - rest.location))
+                rest = NSRange(location: end, length: NSMaxRange(rest) - end)
+            }
+            if rest.length > 0 { parts.append(rest) }
+        }
+        return parts.isEmpty ? [line] : parts
     }
 
     private static func endsSentence(_ line: String) -> Bool {

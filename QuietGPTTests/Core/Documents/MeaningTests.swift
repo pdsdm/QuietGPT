@@ -1,0 +1,109 @@
+import Foundation
+import Testing
+@testable import QuietGPT
+
+@MainActor
+struct MeaningTests {
+    nonisolated static let bundle = URL(filePath: #filePath)
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .appending(path: "Convert/bundles/granite-embed-app")
+
+    nonisolated static var isPresent: Bool {
+        FileManager.default.fileExists(atPath: bundle.appending(path: "manifest.json").path)
+    }
+
+    private static let engine = MeaningEngine(folder: bundle)
+
+    private static let documents = [
+        ("Contrato.txt", "La renta mensual de la vivienda será de 850 euros, pagadera los cinco primeros días de cada mes.\n\nQueda prohibida la tenencia de animales domésticos sin autorización escrita del propietario.\n\nEl presente contrato tendrá una duración de cinco años a contar desde el 1 de septiembre de 2025."),
+        ("Trabajo.txt", "Employees receive 23 days of paid vacation per year. Unused days expire at the end of March.\n\nThe laptop warranty covers hardware defects for two years from the date of purchase."),
+        ("Escola.txt", "Les classes extraescolars de música comencen el 3 d'octubre i es fan els dimarts a la tarda.\n\nLa quota del menjador escolar és de 6,54 euros per dia i es cobra a final de mes."),
+    ]
+
+    private func makeLibrary() async throws -> (library: LocalLibrary, folder: URL) {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        let library = LocalLibrary(folder: folder, meaning: MeaningIndex(engine: Self.engine))
+        for (name, text) in Self.documents {
+            try library.add(LibraryImport(name: name, data: Data(text.utf8), text: text))
+        }
+        await library.sync()
+        return (library, folder)
+    }
+
+    @Test(.enabled(if: isPresent), arguments: [
+        ("cuánto pago de alquiler", [7591, 103122, 39711, 294, 92672]),
+        ("Quina és la data de finalització del contracte?", [2175, 1473, 9322, 516, 1191, 294, 1670, 86044, 1036, 6588, 68, 30]),
+        ("La renta mensual de la vivienda es de 850 euros, pagadera los cinco primeros días de cada mes.", [4500, 128825, 122281, 294, 516, 67765, 834, 294, 180, 24387, 20162, 11, 4357, 34017, 1354, 27827, 50688, 18661, 294, 8132, 3819, 13]),
+    ] as [(String, [Int32])])
+    func splitsTextLikeTheOriginal(text: String, tokens: [Int32]) throws {
+        #expect(try WordPieces(file: Self.bundle.appending(path: "words.bin")).encode(text) == tokens)
+    }
+
+    @Test(.enabled(if: isPresent), arguments: [
+        ("cuánto pago de alquiler", "Contrato.txt", "850 euros"),
+        ("puedo tener perro en el piso?", "Contrato.txt", "animales"),
+        ("cuántos días de vacaciones tengo", "Trabajo.txt", "23 days"),
+        ("quant costa dinar a l'escola", "Escola.txt", "6,54"),
+    ])
+    func findsTheMeaningInOtherWords(question: String, name: String, words: String) async throws {
+        let (library, folder) = try await makeLibrary()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let found = try #require(await library.recall(question, asked: false))
+        #expect(library.files.first { $0.id == found.place.fileID }?.name == name)
+        #expect(found.context.contains(words))
+    }
+
+    @Test(.enabled(if: isPresent), arguments: ["hola", "capital de Francia", "escribe un poema sobre el mar", "how do black holes form", "qué tiempo hará mañana"])
+    func leavesOtherQuestionsAlone(question: String) async throws {
+        let (library, folder) = try await makeLibrary()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(await library.recall(question, asked: false) == nil)
+    }
+
+    @Test(.enabled(if: isPresent)) func readsTheSavedIndexAndForgetsAFile() async throws {
+        let (library, folder) = try await makeLibrary()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let saved = folder.appending(path: MeaningIndex.folderName)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: saved.path).count == 3)
+        let again = LocalLibrary(folder: folder, meaning: MeaningIndex(engine: Self.engine))
+        await again.sync()
+        #expect(await again.recall("cuánto pago de alquiler", asked: false) != nil)
+        let contract = try #require(library.files.first { $0.name == "Contrato.txt" })
+        try library.remove(contract)
+        for _ in 0..<100 where FileManager.default.fileExists(atPath: saved.appending(path: contract.id.uuidString).path) {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: saved.path).count == 2)
+        #expect(await library.related(to: "cuánto pago de alquiler", besides: []).allSatisfy { $0.name != "Contrato.txt" })
+    }
+
+    @Test func worksWithoutTheEngine() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let library = LocalLibrary(folder: folder, meaning: MeaningIndex(engine: MeaningEngine(folder: nil)))
+        try library.add(LibraryImport(name: "a.txt", data: Data("La renta es de 850 euros.".utf8), text: "La renta es de 850 euros."))
+        await library.sync()
+        #expect(await library.recall("la renta", asked: true) == nil)
+    }
+
+    @Test func dividesAVeryLongLine() {
+        let sentence = "El inquilino paga la renta en los cinco primeros días del mes. "
+        let text = String(repeating: sentence, count: 40) + String(repeating: "x", count: 1500)
+        let passages = PassageIndex.passages(in: [text])
+        #expect(passages.count > 5)
+        #expect(passages.allSatisfy { $0.text.count <= 1000 })
+        #expect(passages.allSatisfy { NSMaxRange($0.range) <= (text as NSString).length })
+    }
+
+    @Test func aPageWithTheWordsIsNotShownTwice() {
+        let id = UUID()
+        let passage = { MeaningHit(fileID: id, passage: Passage(page: $0, range: NSRange(location: 0, length: 5), text: "Rent and costs"), score: 1) }
+        let words = FileSearch.hits(for: "rent", fileID: id, name: "a", pages: ["rent", "costs"])
+        let related = FileSearch.related([passage(0), passage(1)], besides: words, names: [id: "a"])
+        #expect(related.map(\.page) == [1])
+        #expect(related.first?.place?.page == 1)
+    }
+}

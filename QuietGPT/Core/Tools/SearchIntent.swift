@@ -66,6 +66,19 @@ nonisolated enum SearchIntent {
         #"\b((average|median|minimum) (salary|wage|rent|price)|(salario|sueldo|alquiler|precio|salari|sou|lloguer|preu) (medio|mediano|minimo|promedio|mitja|minim)|(cuanto|quant) (cuesta|cuestan|vale|valen|cobra|gana|costa|guanya)|how much (does|do|is) .{1,40}\b(cost|earn|worth)|(price|precio|preu) (of|del?|d)|statistics (on|of|about)|estadisticas (de|sobre)|estadistiques (de|sobre))\b"#,
     ])
 
+    private static let filed = compile([
+        #"\b(archivos?|ficheros?|documentos?|pdfs?|contratos?|facturas?|polizas?|seguros?|nominas?|recibos?|curriculum|cv|informes?|apuntes|garantia|escritura|presupuesto)\b"#,
+        #"\b(files?|documents?|contracts?|invoices?|bills?|policy|payslips?|lease|resume|receipts?|warranty)\b"#,
+        #"\b(arxius?|fitxers?|documents?|contractes?|factures?|polissa|assegurança|asseguranca|nomines?|rebuts?|informes?|garantia)\b"#,
+        #"\b(pago|pague|he pagado|firme|he firmado|trabaje|estudie|vaig pagar|pago|vaig signar|did i|have i|i paid|i signed)\b"#,
+    ])
+
+    static func mayBeInFiles(_ prompt: String) -> Bool {
+        let text = ToolRouter.normalized(prompt)
+        let range = NSRange(text.startIndex..., in: text)
+        return (personal + filed).contains { $0.firstMatch(in: text, range: range) != nil }
+    }
+
     static func asksFigure(_ prompt: String) -> Bool {
         let text = ToolRouter.normalized(prompt)
         let range = NSRange(text.startIndex..., in: text)

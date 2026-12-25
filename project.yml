@@ -61,6 +61,14 @@ targets:
           licenses="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Licenses"
           mkdir -p "$licenses"
           cp "$SRCROOT/docs/licenses/LFM-Open-License-v1.0.txt" "$SRCROOT/docs/licenses/NOTICE-LFM3.txt" "$SRCROOT/docs/licenses/llama.cpp-LICENSE.txt" "$licenses/"
+          cp "$SRCROOT/docs/licenses/Granite-LICENSE.txt" "$SRCROOT/docs/licenses/NOTICE-Granite.txt" "$licenses/"
+          meaning="$SRCROOT/Convert/bundles/granite-embed-app"
+          if [ -f "$meaning/manifest.json" ]; then
+            rsync -a --delete "$meaning/" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/granite-embed-app/"
+          elif [ "$CONFIGURATION" = "Release" ]; then
+            echo "error: missing $meaning"
+            exit 1
+          fi
           source="$SRCROOT/Convert/bundles/lfm3-lut8-step-app"
           target="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/lfm3-lut8-step-app"
           if [ "$CONFIGURATION" != "Release" ] && [ "$QUIETGPT_EMBED_BUNDLE" != "YES" ]; then

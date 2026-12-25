@@ -1,0 +1,5 @@
+QuietGPT includes the Granite-Embedding-97M-Multilingual-R2 weights by IBM, under the Apache License 2.0 (Granite-LICENSE.txt).
+
+Source: https://huggingface.co/ibm-granite/granite-embedding-97m-multilingual-r2
+
+Changes: pdsdm converted the weights to Core ML for the Apple Neural Engine with a fixed input length of 128 tokens. The converted files use 8-bit weights and have a separate 8-bit word table and tokenizer file. These files are modified files and are not the original files from IBM.

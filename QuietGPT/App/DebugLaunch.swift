@@ -118,6 +118,9 @@ enum DebugLaunch {
             tab = .keyboard
             Task { await DebugSpeed.run() }
         }
+        if DebugMeaning.isPlanned {
+            Task.detached { await DebugMeaning.run() }
+        }
         if DebugBattery.isPlanned {
             tab = .keyboard
             Task { await DebugBattery.run() }

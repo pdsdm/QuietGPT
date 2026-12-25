@@ -11,7 +11,7 @@ struct FileResults: View {
         ScrollView {
             LazyVStack(spacing: 0) {
                 if hits.isEmpty {
-                    Text("No file has these words.")
+                    Text("Nothing found in your files.")
                         .font(QuietGPTFont.body)
                         .foregroundStyle(palette.text2)
                         .multilineTextAlignment(.center)

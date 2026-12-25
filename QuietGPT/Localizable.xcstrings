@@ -4962,6 +4962,23 @@
         }
       }
     },
+    "%@, p. %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, p. %2$lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, p. %2$lld"
+          }
+        }
+      }
+    },
     "p. %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4984,13 +5001,13 @@
         }
       }
     },
-    "No file has these words." : {
+    "Nothing found in your files." : {
       "extractionState" : "manual",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ningún archivo tiene estas palabras."
+            "value" : "No hay nada en tus archivos."
           }
         }
       }

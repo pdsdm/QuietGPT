@@ -48,7 +48,7 @@ struct LibraryScreen: View {
                 }
             }
             .navigationDestination(item: $preview) { opened in
-                DocumentViewer(library: library, controller: controller, file: opened.file, search: opened.search)
+                DocumentViewer(library: library, controller: controller, file: opened.file, place: opened.place, search: opened.search)
             }
             .task(id: library.files.map(\.id)) { await countPages() }
             .task(id: SearchKey(query: trimmed, files: library.files.map(\.id))) { await search() }
@@ -287,7 +287,7 @@ struct LibraryScreen: View {
     private func open(_ hit: SearchHit) {
         guard let file = library.files.first(where: { $0.id == hit.fileID }) else { return }
         searching = false
-        preview = OpenedFile(file: file, search: hit.count > 0 ? DocumentSearch(query: trimmed, index: hit.ordinal) : nil)
+        preview = OpenedFile(file: file, search: hit.count > 0 ? DocumentSearch(query: trimmed, index: hit.ordinal) : nil, place: hit.place)
     }
 
     private func delete(_ file: LibraryFile) {
@@ -316,6 +316,9 @@ struct LibraryScreen: View {
         let hits = await PageStore.shared.search(wanted, in: files)
         guard !Task.isCancelled else { return }
         found = hits
+        let related = await library.related(to: wanted, besides: hits)
+        guard !Task.isCancelled else { return }
+        found = hits + related
     }
 
     private func importDocuments(_ urls: [URL]) {
@@ -358,6 +361,7 @@ struct LibraryScreen: View {
 private struct OpenedFile: Identifiable, Hashable {
     let file: LibraryFile
     var search: DocumentSearch?
+    var place: DocumentPlace?
 
     var id: UUID { file.id }
 }

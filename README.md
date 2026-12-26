@@ -159,7 +159,7 @@ QuietGPT runs only on iPhone. It does not have an iPad version.
 | Apple account | Necessary to run on an iPhone. Not necessary for the simulator |
 | Packages | No Swift packages. [llama.cpp](https://github.com/ggml-org/llama.cpp) is built from source with `scripts/build-llama.sh` (needs CMake) |
 
-Real replies need iPhone 15 Pro or later. Keyboard rewrites also need Apple Intelligence. Release builds include the chat files from `Convert/bundles/lfm3-lut8-step-app`. Debug builds include them only with `QUIETGPT_EMBED_BUNDLE=YES`. In the simulator, use [`-QuietGPTSimulate YES`](#debug-launch-options) to get a sample reply.
+Real replies need iPhone 15 Pro or later. Keyboard rewrites also need Apple Intelligence. Release builds include the chat files from `Convert/bundles/lfm3-lut8-step-app` and the file search files from `Convert/bundles/granite-embed-app`, which `Convert/embed.py` makes. Debug builds include them only with `QUIETGPT_EMBED_BUNDLE=YES`. In the simulator, use [`-QuietGPTSimulate YES`](#debug-launch-options) to get a sample reply.
 
 ## Quick start
 
@@ -176,6 +176,7 @@ Real replies need iPhone 15 Pro or later. Keyboard rewrites also need Apple Inte
 | Chat messages | The chat engine inside the app reads them on the iPhone. During the first setup, Apple Foundation Models on the iPhone answers |
 | Text that you rewrite | It goes to Apple Foundation Models on the iPhone |
 | Chats | SwiftData in a private app folder, with `NSFileProtectionComplete`. iCloud Backup and computer backups do not include this folder, so chats do not move to a new iPhone |
+| Files and their search index | A private app folder, with `NSFileProtectionComplete`. Backups do not include it |
 | Rules, styles and people | The app group on the iPhone, shared with the keyboard. Backups do not include this settings folder |
 | Style packs | On the iPhone, until you send the file. A pack does not include your people |
 | Calendar events | QuietGPT reads them with EventKit on the iPhone. It does not keep a copy |
@@ -362,6 +363,7 @@ The code is available under the MIT License. The QuietGPT name and icon are not.
 - [Geist](https://github.com/vercel/geist-font), the brand font, under the [SIL Open Font License](Rewrite/Fonts/Geist-OFL.txt).
 - [Unicode emoji data](https://www.unicode.org/Public/emoji/), the source of the emoji list in the keyboard, under the [Unicode License](docs/licenses/Unicode-LICENSE.txt).
 - [LFM3-1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B) by Liquid AI, which answers in the chat on the Apple Neural Engine, under the [LFM Open License v1.0](docs/licenses/LFM-Open-License-v1.0.txt). QuietGPT ships converted files. [LFM3-1.7B-DFlash2](https://huggingface.co/LiquidAI/LFM3-1.7B-DFlash2), under the same license, proposes the next words, and LFM3-1.7B checks them. See the [notice](docs/licenses/NOTICE-LFM3.txt).
+- [Granite Embedding 97M Multilingual R2](https://huggingface.co/ibm-granite/granite-embedding-97m-multilingual-r2) by IBM, which finds passages in your files by meaning, under the [Apache License 2.0](docs/licenses/Granite-LICENSE.txt). QuietGPT ships converted files. See the [notice](docs/licenses/NOTICE-Granite.txt).
 - [llama.cpp](https://github.com/ggml-org/llama.cpp), which reads the tokenizer, under the [MIT License](docs/licenses/llama.cpp-LICENSE.txt).
 - [Apple Foundation Models](https://developer.apple.com/foundation-models-framework/), which rewrites text in the keyboard and answers in the chat when the Neural Engine is not ready.
 

@@ -1,6 +1,6 @@
 # QuietGPT Privacy Policy
 
-Effective date: 22 December 2026
+Effective date: 26 December 2026
 
 [Español](#política-de-privacidad-de-quietgpt)
 
@@ -8,13 +8,14 @@ QuietGPT is an iPhone app with a keyboard and a chat. It is published by the dev
 
 ## Summary
 
-The developer of QuietGPT does not collect your data. QuietGPT has no account, no server, no analytics and no ads. Your chat history and settings stay on your iPhone. Web search sends key words to Wikipedia, or your question to a search service: Parallel, Exa, You.com or Firecrawl. It needs no account and no key. It can start automatically for questions about facts, for news and for questions that ask for an explanation, and you can turn that off. The LFM3 language files by Liquid AI and the llama.cpp tokenizer code run on your iPhone.
+The developer of QuietGPT does not collect your data. QuietGPT has no account, no server, no analytics and no ads. Your chat history and settings stay on your iPhone. Web search sends key words to Wikipedia, or your question to a search service: Parallel, Exa, You.com or Firecrawl. It needs no account and no key. It can start automatically for questions about facts, for news and for questions that ask for an explanation, and you can turn that off. The LFM3 language files by Liquid AI, the Granite search files by IBM and the llama.cpp tokenizer code run on your iPhone.
 
 ## Data that stays on your iPhone
 
 | Data | Where it stays | How to remove it |
 |---|---|---|
 | Chats | A private app folder, with iOS file protection. iCloud Backup and computer backups do not include it | **Delete all data** in Settings, or delete the chat |
+| Files that you add, and the index that finds text in them by meaning. The index has passages of the files and numbers that the app calculates from them | A private app folder, with iOS file protection. Backups do not include it | Delete the file in the Files tab, or **Delete all data** |
 | Workflows and their saved news results | A private app folder that the app can read after the first unlock of the iPhone. Backups do not include it | Delete the workflow, or **Delete all data** |
 | Rules, styles, people and keyboard settings | A folder that the app and the keyboard share. Backups do not include its settings file | **Delete all data** in Settings |
 | Recent emojis and the keyboard language | The keyboard's own storage | Delete the app |
@@ -26,6 +27,7 @@ The developer of QuietGPT does not collect your data. QuietGPT has no account, n
 ## How QuietGPT uses your text
 
 - **Chat replies.** QuietGPT answers with a language engine that is inside the app and runs on the Apple Neural Engine of your iPhone. The engine runs in the QuietGPT process, and it does not send your text anywhere.
+- **Your files.** The app reads the files that you add and makes the index on your iPhone. When a chat message seems to be about your files, the app finds the related passages and gives them to the language engine on your iPhone, also without `@`. The answer shows the file and the page. The app does not send your files or the index anywhere on its own.
 - **Chat web search.** The app searches the web for a message in three cases. You tap the globe before you send it. Or **Search the web automatically** is on, and the app decides on your iPhone that the message asks for current public facts, for example a price, the weather or a result, or asks for a search or an explanation of a public topic. Or that setting is on, and the first answer says that it has no access to current information. This setting is on by default. You can turn it off in Settings.
   - The app does not ask you to approve a search. It sends the text of that message, up to 400 characters, and can add the current year. It does not add your files.
   - For a long answer, the app makes more searches. Each one sends the question with the title of one section of the answer. The app opens some public pages from the results and the news articles directly, so their publishers can see the IP address of your connection. If a page does not open, the app sends its address to Parallel or Exa. For news, the app can also send the titles of the articles to a search service.
@@ -75,7 +77,7 @@ Open an [issue](https://github.com/pdsdm/QuietGPT/issues) on GitHub. An issue is
 
 # Política de privacidad de QuietGPT
 
-Fecha de entrada en vigor: 22 de diciembre de 2026
+Fecha de entrada en vigor: 26 de diciembre de 2026
 
 Esta es una traducción de la política en inglés.
 
@@ -83,13 +85,14 @@ QuietGPT es una app para iPhone con un teclado y un chat. La publica el desarrol
 
 ## Resumen
 
-El desarrollador de QuietGPT no recoge tus datos. QuietGPT no tiene cuentas, servidores, analíticas ni anuncios. Tu historial de chat y los ajustes se quedan en tu iPhone. La búsqueda web envía palabras clave a Wikipedia, o tu pregunta a un buscador: Parallel, Exa, You.com o Firecrawl. No necesita cuenta ni clave. Puede empezar automáticamente con preguntas sobre datos, con noticias y con preguntas que piden una explicación, y puedes desactivarlo. Los archivos de lenguaje LFM3 de Liquid AI y el tokenizador de llama.cpp funcionan en tu iPhone.
+El desarrollador de QuietGPT no recoge tus datos. QuietGPT no tiene cuentas, servidores, analíticas ni anuncios. Tu historial de chat y los ajustes se quedan en tu iPhone. La búsqueda web envía palabras clave a Wikipedia, o tu pregunta a un buscador: Parallel, Exa, You.com o Firecrawl. No necesita cuenta ni clave. Puede empezar automáticamente con preguntas sobre datos, con noticias y con preguntas que piden una explicación, y puedes desactivarlo. Los archivos de lenguaje LFM3 de Liquid AI, los archivos de búsqueda Granite de IBM y el tokenizador de llama.cpp funcionan en tu iPhone.
 
 ## Datos que se quedan en tu iPhone
 
 | Datos | Dónde se quedan | Cómo eliminarlos |
 |---|---|---|
 | Chats | Una carpeta privada de la app, con la protección de archivos de iOS. Las copias de iCloud y del ordenador no la incluyen | **Eliminar todos los datos** en Ajustes, o elimina el chat |
+| Archivos que añades y el índice que encuentra texto en ellos por su significado. El índice contiene fragmentos de los archivos y números que la app calcula a partir de ellos | Una carpeta privada de la app, con la protección de archivos de iOS. Las copias no la incluyen | Elimina el archivo en la pestaña Archivos, o usa **Eliminar todos los datos** |
 | Rutinas y sus resultados de noticias guardados | Una carpeta privada de la app que la app puede leer tras el primer desbloqueo del iPhone. Las copias no la incluyen | Elimina la rutina, o usa **Eliminar todos los datos** |
 | Reglas, estilos, personas y ajustes del teclado | Una carpeta que comparten la app y el teclado. Las copias no incluyen su archivo de ajustes | **Eliminar todos los datos** en Ajustes |
 | Emojis recientes e idioma del teclado | El almacenamiento propio del teclado | Elimina la app |
@@ -101,6 +104,7 @@ El desarrollador de QuietGPT no recoge tus datos. QuietGPT no tiene cuentas, ser
 ## Cómo usa QuietGPT tus textos
 
 - **Respuestas del chat.** QuietGPT responde con un motor de lenguaje que está dentro de la app y funciona en el Apple Neural Engine de tu iPhone. El motor funciona en el proceso de QuietGPT y no envía tu texto a ningún sitio.
+- **Tus archivos.** La app lee los archivos que añades y crea el índice en tu iPhone. Cuando un mensaje del chat parece tratar de tus archivos, la app busca los fragmentos relacionados y se los da al motor de lenguaje de tu iPhone, también sin `@`. La respuesta muestra el archivo y la página. La app no envía tus archivos ni el índice a ningún sitio por su cuenta.
 - **Búsqueda web en el chat.** La app busca en internet para un mensaje en dos casos. Tocas el globo antes de enviarlo. O **Buscar en internet automáticamente** está activado y la app decide en tu iPhone que el mensaje pide datos públicos actuales, por ejemplo un precio, el tiempo o un resultado, o pide una búsqueda o la explicación de un tema público. Este ajuste está activado por defecto. Puedes desactivarlo en Ajustes.
   - La app no te pide que apruebes una búsqueda. Envía el texto de ese mensaje, hasta 400 caracteres, y puede añadir el año actual. No añade tus archivos.
   - Para una respuesta larga, la app hace más búsquedas. Cada una envía la pregunta con el título de una sección de la respuesta. La app abre directamente algunas páginas públicas de los resultados y los artículos de noticias, así que sus editores pueden ver la dirección IP de tu conexión. Si una página no se abre, la app envía su dirección a Parallel o a Exa. Para las noticias, la app también puede enviar los títulos de los artículos a un buscador.

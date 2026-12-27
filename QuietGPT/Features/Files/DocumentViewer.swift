@@ -188,10 +188,10 @@ struct DocumentViewer: View {
     @ViewBuilder
     private var pages: some View {
         if let document {
-            PDFPageView(document: document, match: reader.match, reveal: reader.reveals, found: found, current: current, obscured: obscured, background: palette.background, edge: palette.line) { page = $0 }
+            PDFPageView(document: document, match: reader.match, marks: reader.marks, reveal: reader.reveals, found: found, current: current, obscured: obscured, background: palette.background, edge: palette.line) { page = $0 }
                 .padding(.horizontal, 12)
         } else if loaded {
-            TextPageView(text: file.text, match: reader.match, reveal: reader.reveals, found: found, current: current, obscured: obscured)
+            TextPageView(text: file.text, match: reader.match, marks: reader.marks, reveal: reader.reveals, found: found, current: current, obscured: obscured)
                 .padding(.horizontal, 12)
         } else {
             Color.clear

@@ -3,6 +3,7 @@ import SwiftUI
 struct TextPageView: View {
     let text: String
     let match: Passage?
+    var marks: [FindMatch] = []
     var reveal = 0
     var found: [FindMatch] = []
     var current = 0
@@ -68,6 +69,11 @@ struct TextPageView: View {
         result.foregroundColor = Palette.light.text
         if let match {
             paint(&result, line, match.range, Palette.light.line)
+        }
+        if found.isEmpty {
+            for mark in marks {
+                paint(&result, line, mark.range, Palette.dark.blue.opacity(0.45))
+            }
         }
         for (position, item) in found.enumerated() {
             paint(&result, line, item.range, position == current ? Palette.dark.blue : Palette.light.line)

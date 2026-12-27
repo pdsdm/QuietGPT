@@ -11,6 +11,7 @@ final class DocumentReader {
     var question = ""
     private(set) var matches: [Passage] = []
     private(set) var current = 0
+    private(set) var marks: [FindMatch] = []
     private(set) var reveals = 0
     private(set) var asked = ""
     private(set) var answer = ""
@@ -33,6 +34,7 @@ final class DocumentReader {
 
     func show(_ place: DocumentPlace) {
         matches = [Passage(page: place.page, range: place.range, text: "")]
+        marks = place.marks ?? []
         current = 0
     }
 
@@ -43,6 +45,7 @@ final class DocumentReader {
         asked = prompt
         task?.cancel()
         matches = []
+        marks = []
         current = 0
         answer = ""
         notice = nil
@@ -53,6 +56,9 @@ final class DocumentReader {
             var found = PassageIndex.asksOverview(prompt) ? [] : index.search(prompt)
             if found.isEmpty, !PassageIndex.asksOverview(prompt), let earlier = turns.last(where: { $0.role == .user })?.text {
                 found = index.search("\(earlier) \(prompt)")
+            }
+            if found.isEmpty, !PassageIndex.asksOverview(prompt) {
+                found = await library.meant(prompt, in: file)
             }
             guard !Task.isCancelled else { return }
             matches = found
@@ -75,6 +81,11 @@ final class DocumentReader {
                 }
                 guard !Task.isCancelled, !answer.isEmpty else { return }
                 turns = (turns + [ChatTurn(role: .user, text: prompt), ChatTurn(role: .assistant, text: answer)]).suffix(Self.rememberedTurns)
+                let places = found.map { DocumentPlace(fileID: file.id, passage: $0) }
+                let place = await library.evidence(for: answer, question: prompt, in: places)
+                guard !Task.isCancelled, let place else { return }
+                marks = place.marks ?? []
+                current = places.firstIndex { $0.range == place.range && $0.page == place.page } ?? current
             } catch {
                 guard !Task.isCancelled else { return }
                 notice = ReplyEngine.message(for: error)
@@ -92,6 +103,7 @@ final class DocumentReader {
         stop()
         turns = []
         matches = []
+        marks = []
         current = 0
         asked = ""
         answer = ""

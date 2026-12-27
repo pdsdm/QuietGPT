@@ -4,6 +4,7 @@ import SwiftUI
 struct PDFPageView: UIViewRepresentable {
     let document: PDFDocument
     let match: Passage?
+    var marks: [FindMatch] = []
     var reveal = 0
     var found: [FindMatch] = []
     var current = 0
@@ -30,7 +31,7 @@ struct PDFPageView: UIViewRepresentable {
         view.onPage = onPage
         view.obscure(obscured)
         view.mark(match, reveal: reveal)
-        view.highlight(found, current: current)
+        view.highlight(found, current: current, marks: marks)
     }
 }
 
@@ -41,6 +42,7 @@ final class FocusingPDFView: PDFView, PDFPageOverlayViewProvider {
     private var reveals = 0
     private var box: BoxAnnotation?
     private var found: [FindMatch] = []
+    private var marks: [FindMatch] = []
     private var current = 0
     private var obscured: CGFloat = 0
     private var laidOut = CGSize.zero
@@ -109,10 +111,17 @@ final class FocusingPDFView: PDFView, PDFPageOverlayViewProvider {
         focus()
     }
 
-    func highlight(_ next: [FindMatch], current index: Int) {
-        guard next != found || index != current else { return }
+    func highlight(_ next: [FindMatch], current index: Int, marks evidence: [FindMatch]) {
+        guard next != found || index != current || evidence != marks else { return }
         found = next
+        marks = evidence
         current = index
+        guard !next.isEmpty else {
+            let selections = evidence.compactMap(selection)
+            selections.forEach { $0.color = UIColor(Color(hex: 0x3D9BFF)).withAlphaComponent(0.35) }
+            highlightedSelections = selections.isEmpty ? nil : selections
+            return
+        }
         let selections = next.enumerated().compactMap { position, match -> PDFSelection? in
             guard let selection = selection(for: match) else { return nil }
             selection.color = position == index ? UIColor(Color(hex: 0x3D9BFF)).withAlphaComponent(0.6) : UIColor(white: 0.72, alpha: 0.6)

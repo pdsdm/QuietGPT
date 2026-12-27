@@ -94,12 +94,16 @@ nonisolated struct AnswerEvidence: Sendable {
             var parts: [(range: NSRange, text: String)] = []
             flat.enumerateSubstrings(in: NSRange(location: 0, length: flat.length), options: .bySentences) { part, found, _, _ in
                 let text = (part ?? "").trimmingCharacters(in: .whitespaces)
-                guard !PassageIndex.terms(in: text).isEmpty else { return }
+                guard !isTitle(text), !PassageIndex.terms(in: text).isEmpty else { return }
                 let start = flat.rangeOfCharacter(from: .whitespaces.inverted, range: found).location
                 parts.append((NSRange(location: block.location + start, length: (text as NSString).length), text))
             }
             return parts
         }
+    }
+
+    private static func isTitle(_ text: String) -> Bool {
+        text.split(separator: " ").count <= 5 && !text.contains { ".!?:;,".contains($0) || $0.isNumber }
     }
 
     private static func likeness(_ claim: Set<String>, _ sentence: Set<String>) -> Float {

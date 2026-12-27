@@ -189,7 +189,7 @@ struct LibraryDocumentTests {
 
         let found = try #require(await library.passages(for: "@manual.pdf where can I cancel my booking?", previous: nil))
 
-        let place = try #require(found.place)
+        let place = try #require(found.places.first)
         #expect(place.fileID == file.id)
         #expect(place.page == 1)
         #expect(found.context.contains("48 hours"))

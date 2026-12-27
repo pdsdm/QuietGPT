@@ -52,7 +52,7 @@ struct MeaningTests {
         let (library, folder) = try await makeLibrary()
         defer { try? FileManager.default.removeItem(at: folder) }
         let found = try #require(await library.recall(question, asked: false))
-        #expect(library.files.first { $0.id == found.place.fileID }?.name == name)
+        #expect(library.files.first { $0.id == found.places.first?.fileID }?.name == name)
         #expect(found.context.contains(words))
     }
 
@@ -87,6 +87,42 @@ struct MeaningTests {
         try library.add(LibraryImport(name: "a.txt", data: Data("La renta es de 850 euros.".utf8), text: "La renta es de 850 euros."))
         await library.sync()
         #expect(await library.recall("la renta", asked: true) == nil)
+    }
+
+    @Test(.enabled(if: isPresent), arguments: [
+        ("cuánto pago de alquiler", "Pagas **850 euros** al mes.", ["850 euros"]),
+        ("can I have a dog?", "You need written permission from the owner to keep a pet.", ["animales"]),
+        ("how much vacation do I have", "- You have 23 days of vacation per year.\n- Days that you do not use expire at the end of March.", ["23 days", "end of March"]),
+        ("quant costa dinar a l'escola", "6,54 € al dia.", ["6,54"]),
+        ("cuánto dura la garantía del portátil", "La garantía dura dos años desde la compra.", ["warranty"]),
+    ])
+    func marksTheSentencesBehindTheAnswer(question: String, answer: String, words: [String]) async throws {
+        let (library, folder) = try await makeLibrary()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let found = try #require(await library.recall(question, asked: true))
+        let place = try #require(await library.evidence(for: answer, question: question, in: found.places))
+        let file = try #require(library.files.first { $0.id == place.fileID })
+        let marked = (place.marks ?? []).map { (file.text as NSString).substring(with: $0.range) }
+        #expect(marked.count == words.count)
+        for word in words {
+            #expect(marked.contains { $0.contains(word) })
+        }
+    }
+
+    @Test(.enabled(if: isPresent), arguments: ["I can't find that in your files.", "No aparece en tus documentos.", "Hola, ¿en qué te ayudo?", "París es la capital de Francia."])
+    func marksNothingForAnAnswerFromElsewhere(answer: String) async throws {
+        let (library, folder) = try await makeLibrary()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let found = try #require(await library.recall("cuánto pago de alquiler", asked: true))
+        #expect(await library.evidence(for: answer, question: "cuánto pago de alquiler", in: found.places) == nil)
+    }
+
+    @Test func marksASentenceOverTwoLinesAndNotTheHeading() throws {
+        let page = "3. Rent\nThe rent is 940 € each month. The tenant pays in the first five\ndays of the month by bank transfer.\nDeposit: 1,880 €"
+        let place = DocumentPlace(fileID: UUID(), passage: Passage(page: 0, range: NSRange(location: 0, length: (page as NSString).length), text: page))
+        let evidence = AnswerEvidence(answer: "You pay in the first five days of the month, by bank transfer.", places: [place], pages: [place.fileID: [page]])
+        let mark = try #require(evidence.best()?.marks.first)
+        #expect((page as NSString).substring(with: mark.range) == "The tenant pays in the first five\ndays of the month by bank transfer.")
     }
 
     @Test func dividesAVeryLongLine() {

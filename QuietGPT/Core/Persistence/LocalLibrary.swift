@@ -171,33 +171,33 @@ final class LocalLibrary {
         return ToolHTTP.untrustedText(parts.joined(separator: "\n\n"), limit: 4400)
     }
 
-    func passages(for prompt: String, previous: String?) async -> (context: String, place: DocumentPlace?)? {
+    func passages(for prompt: String, previous: String?) async -> (context: String, places: [DocumentPlace])? {
         let files = selected(for: prompt, previous: previous)
         let question = files.reduce(prompt) { $0.replacingOccurrences(of: $1.mention, with: " ", options: .caseInsensitive) }
         var excerpts: [UUID: String] = [:]
-        var place: DocumentPlace?
+        var places: [DocumentPlace] = []
         for file in files {
             let url = original(file)
             guard let data = try? Data(contentsOf: url, options: .mappedIfSafe), DocumentReading.isPDF(data) else { continue }
             let found = await PassageLibrary.shared.index(id: file.id, original: url, text: file.text).search(question)
-            guard let best = found.first else {
-                let meant = await meaning.search(question, in: [file.id], floor: Self.askedFloor, limit: 4).map(\.passage)
-                guard let best = meant.first else { continue }
+            guard !found.isEmpty else {
+                let meant = await self.meant(question, in: file)
+                guard !meant.isEmpty else { continue }
                 excerpts[file.id] = PassageIndex.excerpt(meant, limit: 1150, numbered: true)
-                place = place ?? DocumentPlace(fileID: file.id, passage: best)
+                places += meant.map { DocumentPlace(fileID: file.id, passage: $0) }
                 continue
             }
             excerpts[file.id] = PassageIndex.excerpt(found, limit: 1150, numbered: true)
-            place = place ?? DocumentPlace(fileID: file.id, passage: best)
+            places += found.map { DocumentPlace(fileID: file.id, passage: $0) }
         }
         guard !excerpts.isEmpty else { return nil }
-        return (context(for: prompt, previous: previous, excerpts: excerpts), place)
+        return (context(for: prompt, previous: previous, excerpts: excerpts), places)
     }
 
-    func recall(_ question: String, asked: Bool) async -> (context: String, place: DocumentPlace)? {
+    func recall(_ question: String, asked: Bool) async -> (context: String, places: [DocumentPlace])? {
         let floor = asked ? Self.askedFloor : SearchIntent.mayBeInFiles(question) ? Self.personalFloor : Self.generalFloor
         let hits = await meaning.search(question, in: Set(files.map(\.id)), floor: floor, limit: 6)
-        guard let best = hits.first else { return nil }
+        guard !hits.isEmpty else { return nil }
         var order: [UUID] = []
         for hit in hits where !order.contains(hit.fileID) { order.append(hit.fileID) }
         var parts = order.prefix(3).compactMap { id -> String? in
@@ -208,7 +208,24 @@ final class LocalLibrary {
         if let profile = files.first(where: { $0.id == profileID }), !order.prefix(3).contains(profile.id) {
             parts.append("User profile — \(profile.name):\n\(profile.excerpt(for: question, limit: 900))")
         }
-        return (ToolHTTP.untrustedText(parts.joined(separator: "\n\n"), limit: 4400), DocumentPlace(fileID: best.fileID, passage: best.passage))
+        return (ToolHTTP.untrustedText(parts.joined(separator: "\n\n"), limit: 4400), hits.map { DocumentPlace(fileID: $0.fileID, passage: $0.passage) })
+    }
+
+    func evidence(for answer: String, question: String, in places: [DocumentPlace]) async -> DocumentPlace? {
+        var pages: [UUID: [String]] = [:]
+        for id in Set(places.map(\.fileID)) {
+            guard let file = files.first(where: { $0.id == id }) else { continue }
+            pages[id] = await PageStore.shared.pages(of: file, original: original(file))
+        }
+        let evidence = AnswerEvidence(answer: answer, places: places, pages: pages)
+        guard !evidence.sentences.isEmpty, !evidence.claims.isEmpty, let best = await meaning.best(evidence, question: question) else { return nil }
+        var place = places[best.place]
+        place.marks = best.marks
+        return place
+    }
+
+    func meant(_ question: String, in file: LibraryFile) async -> [Passage] {
+        await meaning.search(question, in: [file.id], floor: Self.askedFloor, limit: 4).map(\.passage)
     }
 
     func related(to query: String, besides hits: [SearchHit]) async -> [SearchHit] {

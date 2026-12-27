@@ -5,7 +5,7 @@ nonisolated struct Snippet: Equatable, Sendable {
     let matches: [NSRange]
 }
 
-nonisolated struct FindMatch: Equatable, Sendable {
+nonisolated struct FindMatch: Codable, Hashable, Sendable {
     let page: Int
     let range: NSRange
 }

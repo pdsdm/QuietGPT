@@ -96,6 +96,18 @@ actor MeaningIndex {
         return hits.prefix(limit).filter { $0.score >= top * 0.5 }
     }
 
+    func best(_ evidence: AnswerEvidence, question: String) async -> (place: Int, marks: [FindMatch])? {
+        var claims: [[Float]] = []
+        for claim in evidence.claims {
+            claims += await engine.vectors(for: AnswerEvidence.meaningText(of: claim, question: question), kind: .question).prefix(1)
+        }
+        var sentences: [[Float]] = []
+        for sentence in evidence.sentences where !claims.isEmpty {
+            sentences += await engine.vectors(for: sentence.text, kind: .passage).prefix(1)
+        }
+        return evidence.best(claimVectors: claims, sentenceVectors: sentences)
+    }
+
     private func make(_ pages: [String]) async -> Entry? {
         let passages = PassageIndex.passages(in: pages).filter { $0.text.count >= Self.shortest }
         var owners: [Int] = []

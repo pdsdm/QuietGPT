@@ -6,6 +6,7 @@ nonisolated struct DocumentPlace: Codable, Hashable, Sendable {
     let page: Int
     let location: Int
     let length: Int
+    var marks: [FindMatch]?
 
     var range: NSRange { NSRange(location: location, length: length) }
 

@@ -29,7 +29,8 @@ final class Message {
     }
 
     var place: DocumentPlace? {
-        placeData.flatMap { try? JSONDecoder().decode(DocumentPlace.self, from: $0) }
+        get { placeData.flatMap { try? JSONDecoder().decode(DocumentPlace.self, from: $0) } }
+        set { placeData = newValue.flatMap { try? JSONEncoder().encode($0) } }
     }
 
     var tools: [ToolActivity] {

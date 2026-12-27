@@ -210,7 +210,8 @@ final class ChatController {
                 if let found { requestOptions.localDocuments = found.context }
                 let recalled = found == nil && recalls ? await library.recall(question, asked: readLibrary) : nil
                 if let recalled { requestOptions.localDocuments = recalled.context }
-                if self?.reply?.token == token { self?.place = found?.place ?? recalled?.place }
+                let places = found?.places ?? recalled?.places ?? []
+                if self?.reply?.token == token { self?.place = places.first }
                 let maySearch = maySearch && recalled == nil
                 if let connector {
                     if requestOptions.directSearch != nil {
@@ -238,7 +239,8 @@ final class ChatController {
                     self.streamingText = text
                 }
                 if let held, let self, self.reply?.token == token { self.streamingText = held }
-                self?.finishReply(token, in: conversation, completed: !Task.isCancelled)
+                let message = self?.finishReply(token, in: conversation, completed: !Task.isCancelled)
+                if let message, !places.isEmpty { self?.markSource(of: message, in: conversation, question: question, places: places, library: library) }
             } catch is CancellationError {
                 self?.finishReply(token, in: conversation)
             } catch let error as MCPConnectorError {
@@ -484,8 +486,20 @@ final class ChatController {
         try? context?.save()
     }
 
-    private func finishReply(_ token: UUID, in conversation: Conversation, fallback: String? = nil, completed: Bool = false) {
-        guard reply?.token == token else { return }
+    private func markSource(of message: Message, in conversation: Conversation, question: String, places: [DocumentPlace], library: LocalLibrary) {
+        let id = message.id
+        let answer = message.text
+        Task { [weak self] in
+            guard let place = await library.evidence(for: answer, question: question, in: places), conversation.modelContext != nil, let message = conversation.messages.first(where: { $0.id == id }) else { return }
+            message.place = place
+            try? self?.context?.save()
+        }
+    }
+
+    @discardableResult
+    private func finishReply(_ token: UUID, in conversation: Conversation, fallback: String? = nil, completed: Bool = false) -> Message? {
+        guard reply?.token == token else { return nil }
+        var added: Message?
         reply = nil
         answer(false)
         NetworkWatch.shared.scan()
@@ -498,6 +512,7 @@ final class ChatController {
                 openThoughts.insert(message.id)
             }
             append(message, to: conversation)
+            added = message
             if completed { makeRequestedPDF(of: message) }
         }
         if var metrics = liveMetrics {
@@ -512,5 +527,6 @@ final class ChatController {
         phase = .idle
         task = nil
         completedReplies += 1
+        return added
     }
 }

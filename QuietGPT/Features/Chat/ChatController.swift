@@ -133,19 +133,42 @@ final class ChatController {
 
         let token = UUID()
         reply = (token, conversation.id)
+        let looksFirst = !searchWeb && integration == nil && !readLibrary && !library.files.isEmpty && PDFRequest.detect(prompt) == nil && SearchIntent.looksInFilesFirst(question) && library.selected(for: prompt, previous: history.last { $0.role == .user }?.text).isEmpty
+        let respond = { [weak self] (recalled: LocalLibrary.Reading?) in
+            guard let self, self.reply?.token == token else { return }
+            self.respond(to: message, prompt: prompt, question: question, query: query, turns: turns, history: history, in: conversation, token: token, asked: SendOptions(searchWeb: searchWeb, integration: integration, readLibrary: readLibrary), recalled: recalled)
+        }
+        guard looksFirst else {
+            respond(nil)
+            return
+        }
+        task = Task { [weak self, library] in
+            let recalled = await library.recall(question, asked: false)
+            if Task.isCancelled {
+                self?.finishReply(token, in: conversation)
+            } else {
+                respond(recalled)
+            }
+        }
+    }
+
+    private func respond(to message: Message, prompt: String, question: String, query: String, turns: [ChatTurn], history: [ChatTurn], in conversation: Conversation, token: UUID, asked: SendOptions, recalled: LocalLibrary.Reading?) {
         let library = library
+        let searchWeb = asked.searchWeb
+        let integration = asked.integration
+        let readLibrary = asked.readLibrary
         let mentionedFiles = library.mentions(in: prompt)
         let previous = history.last(where: { $0.role == .user })?.text
         let usesFiles = !mentionedFiles.isEmpty || !library.mentions(in: previous ?? "").isEmpty
-        let searches = searchWeb || (engine.supportsTools && Self.searchesAutomatically(query, integration: integration, readLibrary: readLibrary, usesFiles: usesFiles))
+        let searches = searchWeb || (recalled == nil && engine.supportsTools && Self.searchesAutomatically(query, integration: integration, readLibrary: readLibrary, usesFiles: usesFiles))
         let choosesWeb = integration?.id == Integration.exa.id
-        let deep = engine.supportsTools && (integration == nil || choosesWeb) && !readLibrary && !usesFiles ? Self.deepRequest(prompt, history: turns, searchWeb: searchWeb || choosesWeb) : nil
+        let deep = recalled == nil && engine.supportsTools && (integration == nil || choosesWeb) && !readLibrary && !usesFiles ? Self.deepRequest(prompt, history: turns, searchWeb: searchWeb || choosesWeb) : nil
         let choice = integration ?? (searches ? .exa : nil)
         let connector = engine.supportsTools && deep == nil && choice?.id != Integration.exa.id ? choice?.connection.map { MCPConnector(connection: $0) } : nil
         var options = TextOptions(thinking: thinks && canThink)
         options.localDocuments = library.context(for: prompt, previous: previous)
         let followUp = usesFiles ? nil : NewsFeedTool.followUp(prompt, previous: previous)
-        let readsNews = choice == nil && !readLibrary && mentionedFiles.isEmpty && (followUp != nil || NewsFeedTool.requestsHeadlines(prompt))
+        let readsNews = recalled == nil && choice == nil && !readLibrary && mentionedFiles.isEmpty && (followUp != nil || NewsFeedTool.requestsHeadlines(prompt))
         var refusal: String?
         if let deep {
             options.deep = deep
@@ -208,7 +231,8 @@ final class ChatController {
                 var requestOptions = options
                 let found = await library.passages(for: prompt, previous: previous)
                 if let found { requestOptions.localDocuments = found.context }
-                let recalled = found == nil && recalls ? await library.recall(question, asked: readLibrary) : nil
+                var recalled = recalled
+                if recalled == nil, found == nil, recalls { recalled = await library.recall(question, asked: readLibrary) }
                 if let recalled { requestOptions.localDocuments = recalled.context }
                 let places = found?.places ?? recalled?.places ?? []
                 if self?.reply?.token == token { self?.place = places.first }

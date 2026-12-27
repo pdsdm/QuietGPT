@@ -56,7 +56,7 @@ struct MeaningTests {
         #expect(found.context.contains(words))
     }
 
-    @Test(.enabled(if: isPresent), arguments: ["hola", "capital de Francia", "escribe un poema sobre el mar", "how do black holes form", "qué tiempo hará mañana"])
+    @Test(.enabled(if: isPresent), arguments: ["hola", "capital de Francia", "escribe un poema sobre el mar", "how do black holes form", "qué tiempo hará mañana", "cuánto pagó Elon Musk por Twitter", "can I freeze cooked rice", "qué me recomiendas para cenar", "do I need a visa for Japan"])
     func leavesOtherQuestionsAlone(question: String) async throws {
         let (library, folder) = try await makeLibrary()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -115,6 +115,16 @@ struct MeaningTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let found = try #require(await library.recall("cuánto pago de alquiler", asked: true))
         #expect(await library.evidence(for: answer, question: "cuánto pago de alquiler", in: found.places) == nil)
+    }
+
+    @Test(arguments: [
+        ("¿Cuánto pago de alquiler?", true), ("Quant em va costar l'hotel de Lisboa?", true), ("¿Cuánto pagué de luz en noviembre?", true),
+        ("¿Cuánta fianza me tienen que devolver?", true), ("¿Dónde trabajé en 2019?", true), ("What time is my flight?", true),
+        ("busca en internet cuánto pago de impuestos", false), ("capital de Francia", false), ("alquiler medio en Barcelona", false),
+        ("qué tengo mañana en el calendario", false), ("recuérdame pagar mi alquiler mañana", false),
+    ])
+    func looksInFilesBeforeTheWeb(question: String, first: Bool) {
+        #expect(SearchIntent.looksInFilesFirst(question) == first)
     }
 
     @Test func marksASentenceOverTwoLinesAndNotTheHeading() throws {

@@ -194,7 +194,9 @@ final class LocalLibrary {
         return (context(for: prompt, previous: previous, excerpts: excerpts), places)
     }
 
-    func recall(_ question: String, asked: Bool) async -> (context: String, places: [DocumentPlace])? {
+    typealias Reading = (context: String, places: [DocumentPlace])
+
+    func recall(_ question: String, asked: Bool) async -> Reading? {
         let floor = asked ? Self.askedFloor : SearchIntent.mayBeInFiles(question) ? Self.personalFloor : Self.generalFloor
         let hits = await meaning.search(question, in: Set(files.map(\.id)), floor: floor, limit: 6)
         guard !hits.isEmpty else { return nil }

@@ -71,12 +71,19 @@ nonisolated enum SearchIntent {
         #"\b(files?|documents?|contracts?|invoices?|bills?|policy|payslips?|lease|resume|receipts?|warranty)\b"#,
         #"\b(arxius?|fitxers?|documents?|contractes?|factures?|polissa|assegurança|asseguranca|nomines?|rebuts?|informes?|garantia)\b"#,
         #"\b(pago|pague|he pagado|firme|he firmado|trabaje|estudie|vaig pagar|pago|vaig signar|did i|have i|i paid|i signed)\b"#,
+        #"\b(me|em) (tienen que|deben|debe|deuen|deu|devuelv\w*|devolv\w*|retorn\w*|cobr\w*|cost\w*|(va|van|han|ha) (costar|cobrar|costat|cobrat|costado|cobrado)|toca pagar|corresponde\w*)\b"#,
     ])
 
     static func mayBeInFiles(_ prompt: String) -> Bool {
         let text = ToolRouter.normalized(prompt)
         let range = NSRange(text.startIndex..., in: text)
         return (personal + filed).contains { $0.firstMatch(in: text, range: range) != nil }
+    }
+
+    static func looksInFilesFirst(_ prompt: String) -> Bool {
+        let text = ToolRouter.normalized(prompt)
+        let range = NSRange(text.startIndex..., in: text)
+        return mayBeInFiles(prompt) && !requests.contains { $0.firstMatch(in: text, range: range) != nil } && !ToolRouter.needsTools(prompt)
     }
 
     static func asksFigure(_ prompt: String) -> Bool {

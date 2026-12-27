@@ -118,6 +118,10 @@ enum DebugLaunch {
             tab = .keyboard
             Task { await DebugSpeed.run() }
         }
+        if DebugMeaning.chats {
+            tab = .keyboard
+            Task { await DebugMeaning.chat() }
+        }
         if DebugMeaning.isPlanned {
             Task.detached { await DebugMeaning.run() }
         }

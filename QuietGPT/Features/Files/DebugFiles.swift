@@ -132,6 +132,10 @@ enum DebugFiles {
 
     static func seed(_ library: LocalLibrary) {
         guard UserDefaults.standard.bool(forKey: "QuietGPTFilesSeed"), library.files.isEmpty else { return }
+        fill(library)
+    }
+
+    static func fill(_ library: LocalLibrary) {
         for document in documents.reversed() {
             let text = document.pages.flatMap { $0.map(\.1) }.joined(separator: "\n")
             guard let file = try? library.add(LibraryImport(name: document.name, data: render(document.pages), text: text)) else { continue }

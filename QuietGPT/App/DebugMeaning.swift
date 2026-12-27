@@ -1,6 +1,8 @@
 #if DEBUG
 import CoreML
 import Foundation
+import SwiftData
+import UIKit
 
 enum DebugMeaning {
     nonisolated private static let texts = [
@@ -11,6 +13,65 @@ enum DebugMeaning {
     ]
 
     static var isPlanned: Bool { UserDefaults.standard.bool(forKey: "QuietGPTMeaningSpeed") }
+
+    private static let questions = [
+        "¿Cuánto pago de alquiler?",
+        "¿Puedo tener un perro en el piso?",
+        "Quant em va costar l'hotel de Lisboa?",
+        "What time is my flight?",
+        "¿Mi seguro cubre una tubería rota?",
+        "¿Cuánto pagué de luz en noviembre?",
+        "¿Cuánta fianza me tienen que devolver?",
+        "¿Dónde trabajé en 2019?",
+        "Hola, ¿qué tal?",
+        "Escribe dos frases sobre el mar",
+    ]
+
+    static var chats: Bool { UserDefaults.standard.bool(forKey: "QuietGPTMeaningChat") }
+
+    static func chat() async {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let schema = Schema([Conversation.self, Message.self])
+        guard let container = try? ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)) else { return }
+        UIApplication.shared.isIdleTimerDisabled = true
+        defer { UIApplication.shared.isIdleTimerDisabled = false }
+        let library = LocalLibrary(folder: folder, meaning: MeaningIndex(engine: .shared))
+        DebugFiles.fill(library)
+        await library.sync()
+        print("QUIETGPT MEANING library \(library.files.count) files, low power \(ProcessInfo.processInfo.isLowPowerModeEnabled), thermal \(EngineMetrics.thermal())")
+        guard await CoreMLTextEngine().loaded() else {
+            print("QUIETGPT MEANING no chat engine")
+            return
+        }
+        let controller = ChatController(library: library)
+        controller.attach(ModelContext(container))
+        for question in questions {
+            controller.startNew()
+            let start = ContinuousClock.now
+            controller.send(question)
+            while controller.isResponding {
+                if !controller.proposals.isEmpty { controller.answer(false) }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            let took = start.duration(to: .now).milliseconds
+            let reply = controller.conversation?.orderedMessages.last
+            let ended = ContinuousClock.now
+            while reply?.place != nil, reply?.place?.marks == nil, ended.duration(to: .now) < .seconds(2) {
+                try? await Task.sleep(for: .milliseconds(5))
+            }
+            let waited = ended.duration(to: .now).milliseconds
+            var source = "none"
+            var marked: [String] = []
+            if let place = reply?.place, let file = library.files.first(where: { $0.id == place.fileID }) {
+                source = "\(file.name) p. \(place.page + 1)"
+                let pages = await PageStore.shared.pages(of: file, original: library.original(file))
+                marked = (place.marks ?? []).map { (pages[$0.page] as NSString).substring(with: $0.range).replacingOccurrences(of: "\n", with: " ") }
+            }
+            print("QUIETGPT MEANING chat [\(question)] \(Int(took)) ms, marks after \(Int(waited)) ms, source \(source), tools \(reply?.tools.map(\.summary) ?? [])\n\(reply?.text ?? "")\nMARKED \(marked)\nQUIETGPT MEANING end")
+        }
+        print("QUIETGPT MEANING done")
+    }
 
     nonisolated static func run() async {
         guard let folder = Bundle.main.url(forResource: "granite-embed-app", withExtension: nil) else {

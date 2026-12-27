@@ -133,7 +133,7 @@ final class ChatController {
 
         let token = UUID()
         reply = (token, conversation.id)
-        let library = LocalLibrary.shared
+        let library = library
         let mentionedFiles = library.mentions(in: prompt)
         let previous = history.last(where: { $0.role == .user })?.text
         let usesFiles = !mentionedFiles.isEmpty || !library.mentions(in: previous ?? "").isEmpty

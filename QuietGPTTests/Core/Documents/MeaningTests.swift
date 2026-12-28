@@ -127,6 +127,36 @@ struct MeaningTests {
         #expect(SearchIntent.looksInFilesFirst(question) == first)
     }
 
+    @Test(.enabled(if: isPresent), arguments: ["¿Cuánta fianza me tienen que devolver?", "how much deposit do I get back?"])
+    func readsTheAmountOnAnotherPage(question: String) async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let library = LocalLibrary(folder: folder, meaning: MeaningIndex(engine: Self.engine))
+        DebugFiles.fill(library)
+        await library.sync()
+        let found = try #require(await library.recall(question, asked: false))
+        #expect(found.places.first?.page == 1)
+        #expect(found.context.contains("1,880"))
+        let answer = "La fianza es de **1.880 €**, dos meses de renta.\n\n- El propietario la devuelve en 30 días después de que entregues las llaves.\n- Se resta el costo de cualquier daño causado por el inquilino."
+        let place = try #require(await library.evidence(for: answer, question: question, in: found.places))
+        let file = try #require(library.files.first { $0.id == place.fileID })
+        let pages = await PageStore.shared.pages(of: file, original: library.original(file))
+        let marked = (place.marks ?? []).map { (pages[$0.page] as NSString).substring(with: $0.range) }
+        #expect(marked.contains { $0.contains("1,880") })
+        #expect(marked.contains { $0.contains("returns the deposit") })
+        #expect(!marked.contains { $0.contains("community") })
+    }
+
+    @Test(arguments: [("¿Cuánta fianza me devuelven?", true), ("quant costa", true), ("how much is it", true), ("¿Cuándo acaba el contrato?", false)])
+    func knowsWhenAQuestionAsksForAnAmount(question: String, amount: Bool) {
+        #expect(SearchIntent.asksAmount(question) == amount)
+    }
+
+    @Test(arguments: [("Deposit: 1,880 €", 1), ("$40 each month", 1), ("Rent: 940 € Deposit: 1,880 €", 2), ("850 euros", 1), ("30 days of notice", 0)])
+    func countsAmountsOfMoney(text: String, count: Int) {
+        #expect(SearchIntent.amounts(in: text) == count)
+    }
+
     @Test func marksASentenceOverTwoLinesAndNotTheHeading() throws {
         let page = "3. Rent\nThe rent is 940 € each month. The tenant pays in the first five\ndays of the month by bank transfer.\nDeposit: 1,880 €"
         let place = DocumentPlace(fileID: UUID(), passage: Passage(page: 0, range: NSRange(location: 0, length: (page as NSString).length), text: page))

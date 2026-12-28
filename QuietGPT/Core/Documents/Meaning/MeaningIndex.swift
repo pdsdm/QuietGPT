@@ -15,6 +15,9 @@ actor MeaningIndex {
     private static let version = 1
     private static let wordWeight: Float = 0.2
     private static let shortest = 12
+    private static let linkFloor: Float = 0.45
+    private static let linkSources = 2
+    private static let moneyWeight: Float = 0.15
     private static let logger = Logger(subsystem: "QuietGPT", category: "meaning")
 
     private struct Saved: Codable {
@@ -94,6 +97,36 @@ actor MeaningIndex {
         hits.sort { $0.score > $1.score }
         guard let top = hits.first?.score else { return [] }
         return hits.prefix(limit).filter { $0.score >= top * 0.5 }
+    }
+
+    func linked(to known: [Passage], in file: UUID, asksAmount: Bool) -> [Passage] {
+        guard let entry = entries[file] else { return [] }
+        var links: [Int: Float] = [:]
+        for passage in known.prefix(Self.linkSources) {
+            for (row, score) in Self.links(from: passage, in: entry) where !known.contains(entry.passages[row]) {
+                let money: Float = asksAmount ? Self.moneyWeight * Float(min(2, SearchIntent.amounts(in: entry.passages[row].text))) : 0
+                links[row] = max(links[row] ?? 0, score + money)
+            }
+        }
+        return links.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }.prefix(asksAmount ? 3 : 2).map { entry.passages[$0.key] }
+    }
+
+    private static func links(from passage: Passage, in entry: Entry) -> [(row: Int, score: Float)] {
+        guard !entry.owners.isEmpty, let index = entry.passages.firstIndex(of: passage), let window = entry.owners.firstIndex(of: index) else { return [] }
+        let width = entry.vectors.count / entry.owners.count
+        let scores = scores(Array(entry.vectors[window * width..<(window + 1) * width]), entry.vectors)
+        var best = [Float](repeating: -1, count: entry.passages.count)
+        for (window, owner) in entry.owners.enumerated() {
+            best[owner] = max(best[owner], scores[window])
+        }
+        let words = entry.terms[index]
+        let rarity = rarity(of: words, in: entry.terms)
+        let total = max(rarity.values.reduce(0, +), .leastNormalMagnitude)
+        return entry.passages.indices.compactMap { row in
+            guard row != index, best[row] >= linkFloor else { return nil }
+            let shared = entry.terms[row].intersection(words).reduce(0) { $0 + (rarity[$1] ?? 0) } / total
+            return (row, best[row] + wordWeight * shared)
+        }
     }
 
     func best(_ evidence: AnswerEvidence, question: String) async -> (place: Int, marks: [FindMatch])? {

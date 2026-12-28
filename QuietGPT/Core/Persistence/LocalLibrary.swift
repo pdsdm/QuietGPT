@@ -179,14 +179,10 @@ final class LocalLibrary {
         for file in files {
             let url = original(file)
             guard let data = try? Data(contentsOf: url, options: .mappedIfSafe), DocumentReading.isPDF(data) else { continue }
-            let found = await PassageLibrary.shared.index(id: file.id, original: url, text: file.text).search(question)
-            guard !found.isEmpty else {
-                let meant = await self.meant(question, in: file)
-                guard !meant.isEmpty else { continue }
-                excerpts[file.id] = PassageIndex.excerpt(meant, limit: 1150, numbered: true)
-                places += meant.map { DocumentPlace(fileID: file.id, passage: $0) }
-                continue
-            }
+            var found = await PassageLibrary.shared.index(id: file.id, original: url, text: file.text).search(question)
+            if found.isEmpty { found = await meant(question, in: file) }
+            guard !found.isEmpty else { continue }
+            found.insert(contentsOf: await meaning.linked(to: found, in: file.id, asksAmount: SearchIntent.asksAmount(question)), at: 1)
             excerpts[file.id] = PassageIndex.excerpt(found, limit: 1150, numbered: true)
             places += found.map { DocumentPlace(fileID: file.id, passage: $0) }
         }
@@ -198,8 +194,11 @@ final class LocalLibrary {
 
     func recall(_ question: String, asked: Bool) async -> Reading? {
         let floor = asked ? Self.askedFloor : SearchIntent.mayBeInFiles(question) ? Self.personalFloor : Self.generalFloor
-        let hits = await meaning.search(question, in: Set(files.map(\.id)), floor: floor, limit: 6)
-        guard !hits.isEmpty else { return nil }
+        var hits = await meaning.search(question, in: Set(files.map(\.id)), floor: floor, limit: 6)
+        guard let best = hits.first else { return nil }
+        let known = hits.filter { $0.fileID == best.fileID }.map(\.passage)
+        let linked = await meaning.linked(to: known, in: best.fileID, asksAmount: SearchIntent.asksAmount(question))
+        hits.insert(contentsOf: linked.map { MeaningHit(fileID: best.fileID, passage: $0, score: best.score) }, at: 1)
         var order: [UUID] = []
         for hit in hits where !order.contains(hit.fileID) { order.append(hit.fileID) }
         var parts = order.prefix(3).compactMap { id -> String? in

@@ -71,7 +71,7 @@ nonisolated enum SearchIntent {
         #"\b(files?|documents?|contracts?|invoices?|bills?|policy|payslips?|lease|resume|receipts?|warranty)\b"#,
         #"\b(arxius?|fitxers?|documents?|contractes?|factures?|polissa|assegurança|asseguranca|nomines?|rebuts?|informes?|garantia)\b"#,
         #"\b(pago|pague|he pagado|firme|he firmado|trabaje|estudie|vaig pagar|pago|vaig signar|did i|have i|i paid|i signed)\b"#,
-        #"\b(me|em) (tienen que|deben|debe|deuen|deu|devuelv\w*|devolv\w*|retorn\w*|cobr\w*|cost\w*|(va|van|han|ha) (costar|cobrar|costat|cobrat|costado|cobrado)|toca pagar|corresponde\w*)\b"#,
+        #"\b(me|em) (tienen que|deben|debe|deuen|deu|devuelv\w*|devolv\w*|retorn\w*|torn(a|en|aran|ara)|cobr\w*|cost\w*|(va|van|han|ha) (costar|cobrar|costat|cobrat|costado|cobrado)|toca pagar|corresponde\w*)\b"#,
     ])
 
     static func mayBeInFiles(_ prompt: String) -> Bool {
@@ -84,6 +84,25 @@ nonisolated enum SearchIntent {
         let text = ToolRouter.normalized(prompt)
         let range = NSRange(text.startIndex..., in: text)
         return mayBeInFiles(prompt) && !requests.contains { $0.firstMatch(in: text, range: range) != nil } && !ToolRouter.needsTools(prompt)
+    }
+
+    private static let amounts = compile([
+        #"\b(cuant[oa]s?|quant[as]?|quants|how much|que (precio|importe|cantidad)|quin (preu|import)|combien|wie ?viel)\b"#,
+    ])
+
+    static func asksAmount(_ prompt: String) -> Bool {
+        let text = ToolRouter.normalized(prompt)
+        let range = NSRange(text.startIndex..., in: text)
+        return amounts.contains { $0.firstMatch(in: text, range: range) != nil }
+    }
+
+    private static let money = compile([
+        #"\d\s*(€|\$|£|eur\b|euros?\b|usd\b|dollars?\b)|[€$£]\s*\d"#,
+    ])
+
+    static func amounts(in text: String) -> Int {
+        let range = NSRange(text.startIndex..., in: text)
+        return money.reduce(0) { $0 + $1.numberOfMatches(in: text, range: range) }
     }
 
     static func asksFigure(_ prompt: String) -> Bool {

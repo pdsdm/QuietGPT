@@ -11,7 +11,9 @@ nonisolated struct AnswerEvidence: Sendable {
     }
 
     private static let floor: Float = 0.3
-    private static let shortClaim = 40
+    private static let clear: Float = 0.4
+    private static let nearlyEqual: Float = 0.85
+    private static let shortClaim = 80
     private static let mostClaims = 12
     private static let mostMarks = 6
 
@@ -45,6 +47,8 @@ nonisolated struct AnswerEvidence: Sendable {
                 return max(0, vDSP.dot(claimVectors[index], sentenceVectors[row])) * 0.6 + shared * 0.6
             }
             guard let row = scores.indices.max(by: { scores[$0] < scores[$1] }), scores[row] >= Self.floor else { continue }
+            let rivals = scores.indices.filter { $0 != row && scores[$0] >= scores[row] * Self.nearlyEqual }
+            guard scores[row] >= Self.clear || rivals.isEmpty else { continue }
             chosen[row] = max(chosen[row] ?? 0, scores[row])
         }
         guard !chosen.isEmpty else { return nil }

@@ -99,16 +99,16 @@ actor MeaningIndex {
         return hits.prefix(limit).filter { $0.score >= top * 0.5 }
     }
 
-    func linked(to known: [Passage], in file: UUID, asksAmount: Bool) -> [Passage] {
+    func linked(to known: [Passage], in file: UUID) -> [Passage] {
         guard let entry = entries[file] else { return [] }
         var links: [Int: Float] = [:]
         for passage in known.prefix(Self.linkSources) {
             for (row, score) in Self.links(from: passage, in: entry) where !known.contains(entry.passages[row]) {
-                let money: Float = asksAmount ? Self.moneyWeight * Float(min(2, SearchIntent.amounts(in: entry.passages[row].text))) : 0
+                let money = Self.moneyWeight * Float(min(2, SearchIntent.amounts(in: entry.passages[row].text)))
                 links[row] = max(links[row] ?? 0, score + money)
             }
         }
-        return links.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }.prefix(asksAmount ? 3 : 2).map { entry.passages[$0.key] }
+        return links.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }.prefix(3).map { entry.passages[$0.key] }
     }
 
     private static func links(from passage: Passage, in entry: Entry) -> [(row: Int, score: Float)] {

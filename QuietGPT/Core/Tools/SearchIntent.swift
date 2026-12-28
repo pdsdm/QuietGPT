@@ -86,6 +86,16 @@ nonisolated enum SearchIntent {
         return mayBeInFiles(prompt) && !requests.contains { $0.firstMatch(in: text, range: range) != nil } && !ToolRouter.needsTools(prompt)
     }
 
+    private static let comparing = compile([
+        #"\b(compar\w*|versus|vs|diferenci\w*|differen\w*|ambos|ambas|both|tots dos|totes dues|(todos|todas) (mis|los|las)|tots els|totes les|all my|all the|en total|in total)\b"#,
+    ])
+
+    static func comparesFiles(_ prompt: String) -> Bool {
+        let text = ToolRouter.normalized(prompt)
+        let range = NSRange(text.startIndex..., in: text)
+        return comparing.contains { $0.firstMatch(in: text, range: range) != nil }
+    }
+
     private static let amounts = compile([
         #"\b(cuant[oa]s?|quant[as]?|quants|how much|que (precio|importe|cantidad)|quin (preu|import)|combien|wie ?viel)\b"#,
     ])

@@ -157,6 +157,28 @@ struct MeaningTests {
         #expect(SearchIntent.amounts(in: text) == count)
     }
 
+    @Test(.enabled(if: isPresent), arguments: [
+        ("Quant em va costar l'hotel de Lisboa?", ["Lisbon trip.pdf"]),
+        ("¿Cuánto pago de alquiler?", ["Rental contract.pdf"]),
+        ("¿Mi seguro cubre una tubería rota?", ["Home insurance.pdf"]),
+        ("¿Cuánta fianza me tienen que devolver?", ["Rental contract.pdf"]),
+        ("¿Cuánto me costó el viaje a Lisboa?", ["Lisbon trip.pdf"]),
+        ("¿Cuándo se renueva mi seguro?", ["Rental contract.pdf", "Home insurance.pdf"]),
+        ("How much do I pay for rent and home insurance?", ["Rental contract.pdf", "Home insurance.pdf"]),
+        ("¿Cuánto pago al mes de luz y alquiler?", ["Rental contract.pdf", "Electricity bill.pdf"]),
+        ("compare my rental deposit and my hotel deposit", ["Rental contract.pdf", "Lisbon trip.pdf"]),
+    ])
+    func readsOnlyTheFilesThatTheQuestionNeeds(question: String, names: [String]) async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let library = LocalLibrary(folder: folder, meaning: MeaningIndex(engine: Self.engine))
+        DebugFiles.fill(library)
+        await library.sync()
+        let found = try #require(await library.recall(question, asked: false))
+        let read = Set(found.places.compactMap { place in library.files.first { $0.id == place.fileID }?.name })
+        #expect(read == Set(names))
+    }
+
     @Test func marksASentenceOverTwoLinesAndNotTheHeading() throws {
         let page = "3. Rent\nThe rent is 940 € each month. The tenant pays in the first five\ndays of the month by bank transfer.\nDeposit: 1,880 €"
         let place = DocumentPlace(fileID: UUID(), passage: Passage(page: 0, range: NSRange(location: 0, length: (page as NSString).length), text: page))

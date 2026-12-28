@@ -78,6 +78,8 @@ final class LocalLibrary {
     private static let askedFloor: Float = 0.15
     private static let personalFloor: Float = 0.22
     private static let generalFloor: Float = 0.4
+    private static let nameBonus: Float = 0.15
+    private static let sameTopic: Float = 0.78
 
     private let folder: URL
     private let meaning: MeaningIndex
@@ -182,7 +184,7 @@ final class LocalLibrary {
             var found = await PassageLibrary.shared.index(id: file.id, original: url, text: file.text).search(question)
             if found.isEmpty { found = await meant(question, in: file) }
             guard !found.isEmpty else { continue }
-            found.insert(contentsOf: await meaning.linked(to: found, in: file.id, asksAmount: SearchIntent.asksAmount(question)), at: 1)
+            if SearchIntent.asksAmount(question) { found.insert(contentsOf: await meaning.linked(to: found, in: file.id), at: 1) }
             excerpts[file.id] = PassageIndex.excerpt(found, limit: 1150, numbered: true)
             places += found.map { DocumentPlace(fileID: file.id, passage: $0) }
         }
@@ -194,10 +196,10 @@ final class LocalLibrary {
 
     func recall(_ question: String, asked: Bool) async -> Reading? {
         let floor = asked ? Self.askedFloor : SearchIntent.mayBeInFiles(question) ? Self.personalFloor : Self.generalFloor
-        var hits = await meaning.search(question, in: Set(files.map(\.id)), floor: floor, limit: 6)
+        var hits = focused(await meaning.search(question, in: Set(files.map(\.id)), floor: floor, limit: 6), question: question)
         guard let best = hits.first else { return nil }
         let known = hits.filter { $0.fileID == best.fileID }.map(\.passage)
-        let linked = await meaning.linked(to: known, in: best.fileID, asksAmount: SearchIntent.asksAmount(question))
+        let linked = SearchIntent.asksAmount(question) ? await meaning.linked(to: known, in: best.fileID) : []
         hits.insert(contentsOf: linked.map { MeaningHit(fileID: best.fileID, passage: $0, score: best.score) }, at: 1)
         var order: [UUID] = []
         for hit in hits where !order.contains(hit.fileID) { order.append(hit.fileID) }
@@ -227,6 +229,21 @@ final class LocalLibrary {
 
     func meant(_ question: String, in file: LibraryFile) async -> [Passage] {
         await meaning.search(question, in: [file.id], floor: Self.askedFloor, limit: 4).map(\.passage)
+    }
+
+    private func focused(_ hits: [MeaningHit], question: String) -> [MeaningHit] {
+        let words = PassageIndex.terms(in: question).filter { $0.count >= 4 }
+        let named = Set(files.filter { file in
+            PassageIndex.terms(in: file.title).contains { part in
+                part.count >= 4 && words.contains { $0.hasPrefix(part) || part.hasPrefix($0) }
+            }
+        }.map(\.id))
+        let ranked = hits.map { hit in
+            named.contains(hit.fileID) ? MeaningHit(fileID: hit.fileID, passage: hit.passage, score: hit.score + Self.nameBonus) : hit
+        }.sorted { $0.score > $1.score }
+        guard let top = ranked.first?.score, !SearchIntent.comparesFiles(question) else { return ranked }
+        let kept = Set(ranked.filter { $0.score >= top * Self.sameTopic }.map(\.fileID))
+        return ranked.filter { kept.contains($0.fileID) }
     }
 
     func related(to query: String, besides hits: [SearchHit]) async -> [SearchHit] {

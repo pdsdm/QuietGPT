@@ -79,6 +79,7 @@ final class LocalLibrary {
     private static let personalFloor: Float = 0.22
     private static let generalFloor: Float = 0.4
     private static let nameBonus: Float = 0.15
+    private static let careerTitle = #"(?<![\p{L}])(cv|curriculum|resume|lebenslauf)(?![\p{L}])"#
     private static let sameTopic: Float = 0.78
 
     private let folder: URL
@@ -189,6 +190,9 @@ final class LocalLibrary {
             places += found.map { DocumentPlace(fileID: file.id, passage: $0) }
         }
         guard !excerpts.isEmpty else { return nil }
+        for (id, notes) in await yearNotes(for: question, in: places) {
+            excerpts[id] = notes + "\n" + (excerpts[id] ?? "")
+        }
         return (context(for: prompt, previous: previous, excerpts: excerpts), places)
     }
 
@@ -196,22 +200,44 @@ final class LocalLibrary {
 
     func recall(_ question: String, asked: Bool) async -> Reading? {
         let floor = asked ? Self.askedFloor : SearchIntent.mayBeInFiles(question) ? Self.personalFloor : Self.generalFloor
-        var hits = focused(await meaning.search(question, in: Set(files.map(\.id)), floor: floor, limit: 6), question: question)
+        let career = SearchIntent.asksCareer(question)
+        let found = await meaning.search(career ? question + " Experience" : question, in: Set(files.map(\.id)), floor: career ? Self.askedFloor : floor, limit: 6)
+        var hits = focused(found, question: question).filter { $0.score >= floor }
         guard let best = hits.first else { return nil }
         let known = hits.filter { $0.fileID == best.fileID }.map(\.passage)
         let linked = SearchIntent.asksAmount(question) ? await meaning.linked(to: known, in: best.fileID) : []
         hits.insert(contentsOf: linked.map { MeaningHit(fileID: best.fileID, passage: $0, score: best.score) }, at: 1)
         var order: [UUID] = []
         for hit in hits where !order.contains(hit.fileID) { order.append(hit.fileID) }
+        let places = hits.map { DocumentPlace(fileID: $0.fileID, passage: $0.passage) }
+        let notes = await yearNotes(for: question, in: places)
         var parts = order.prefix(3).compactMap { id -> String? in
             guard let file = files.first(where: { $0.id == id }) else { return nil }
             let passages = hits.filter { $0.fileID == id }.map(\.passage)
-            return "\(file.name):\n\(PassageIndex.excerpt(passages, limit: 1150, numbered: true))"
+            let years = notes[id].map { $0 + "\n" } ?? ""
+            return "\(file.name):\n\(years)\(PassageIndex.excerpt(passages, limit: 1150, numbered: true))"
         }
         if let profile = files.first(where: { $0.id == profileID }), !order.prefix(3).contains(profile.id) {
             parts.append("User profile — \(profile.name):\n\(profile.excerpt(for: question, limit: 900))")
         }
-        return (ToolHTTP.untrustedText(parts.joined(separator: "\n\n"), limit: 4400), hits.map { DocumentPlace(fileID: $0.fileID, passage: $0.passage) })
+        return (ToolHTTP.untrustedText(parts.joined(separator: "\n\n"), limit: 4400), places)
+    }
+
+    private func yearNotes(for question: String, in places: [DocumentPlace]) async -> [UUID: String] {
+        let years = YearSpans.asked(in: question)
+        guard !years.isEmpty else { return [:] }
+        var notes: [UUID: [String]] = [:]
+        for place in places {
+            guard let file = files.first(where: { $0.id == place.fileID }) else { continue }
+            let pages = await PageStore.shared.pages(of: file, original: original(file))
+            guard pages.indices.contains(place.page) else { continue }
+            let page = pages[place.page] as NSString
+            let range = NSIntersectionRange(place.range, NSRange(location: 0, length: page.length))
+            for note in YearSpans.notes(for: years, in: page.substring(with: range).components(separatedBy: .newlines)) where notes[file.id]?.contains(note) != true {
+                notes[file.id, default: []].append(note)
+            }
+        }
+        return notes.mapValues { $0.prefix(3).joined(separator: "\n") }
     }
 
     func evidence(for answer: String, question: String, in places: [DocumentPlace]) async -> DocumentPlace? {
@@ -233,8 +259,9 @@ final class LocalLibrary {
 
     private func focused(_ hits: [MeaningHit], question: String) -> [MeaningHit] {
         let words = PassageIndex.terms(in: question).filter { $0.count >= 4 }
+        let career = SearchIntent.asksCareer(question)
         let named = Set(files.filter { file in
-            PassageIndex.terms(in: file.title).contains { part in
+            career && file.title.range(of: Self.careerTitle, options: [.regularExpression, .caseInsensitive, .diacriticInsensitive]) != nil || PassageIndex.terms(in: file.title).contains { part in
                 part.count >= 4 && words.contains { $0.hasPrefix(part) || part.hasPrefix($0) }
             }
         }.map(\.id))

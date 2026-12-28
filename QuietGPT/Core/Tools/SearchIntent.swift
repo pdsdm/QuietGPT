@@ -13,6 +13,12 @@ nonisolated enum SearchIntent {
         #"\b(mon|ma|mes) (compte|rendez|contacts|rappels|messages|mails|notes|agenda|calendrier|alarmes)\b"#,
         #"\b(i am|i m|i have|i ve|i live|do i|am i|can i|should i|tengo|estoy|vivo|me llamo|tinc|estic|visc|j ai|je suis|ich habe|ich bin)\b"#,
         #"\b(calendar|calendario|calendari|calendrier|kalender|agenda|reminder|reminders|remind|recordatorio|recordatorios|recordatori|recordatoris|recuerdame|recordam|rappel|rappelle|contact|contacts|contacto|contactos|contacte|contactes|alarm|alarms|alarma|alarmas|alarmes|timer|temporizador|temporitzador|password|contrasena|contrasenya|inbox)\b"#,
+        #"\b(donde|cuando|cuant[oa]s?|cual|con quien|para quien|en que \w+|que \w+)( \w+)? (trabaje|estudie|pague|compre|contrate|vivi|naci|empece)\b|\b(donde|cuando) firme\b"#,
+        #"\b(donde|en que \w+) trabajo( yo| ahora| actualmente| ahora mismo| hoy)?\W*$|\bon treballo\b|\b(donde|en que empresa|on|a quina empresa) (estaba|trabajaba|treballava) (yo\b|jo\b|(en |el ){1,2}\d{4}\W*$)"#,
+        #"\b(he|hemos) (trabajado|estudiado|pagado|firmado|cobrado|vivido|comprado|contratado|gastado)\b"#,
+        #"\b(vaig|he|hem) (treballar|treballat|estudiar|estudiat|pagar|pagat|signar|signat|cobrar|cobrat|viure|viscut|comprar|comprat|gastar|gastat|neixer|nascut)\b"#,
+        #"\b(me|em) (costo|costaron|cobraron|pagaron|va costar|van (costar|cobrar|pagar)|(ha|han) (costado|cobrado|pagado|costat|cobrat|pagat))\b"#,
+        #"\bdid i (work|study|pay|sign|earn|spend|buy|live|rent|start|finish)\b|\bi (worked|studied|paid|signed|earned|spent|bought|lived|rented)\b|\bwas i (born|working|paid|living|studying)\b|\b(habe ich|ai je)\b"#,
         #"[a-z0-9._+-]+@[a-z0-9-]+\.[a-z]{2,}|\d{7,}"#,
     ])
 
@@ -104,6 +110,16 @@ nonisolated enum SearchIntent {
         let text = ToolRouter.normalized(prompt)
         let range = NSRange(text.startIndex..., in: text)
         return amounts.contains { $0.firstMatch(in: text, range: range) != nil }
+    }
+
+    private static let career = compile([
+        #"\b(donde|cuando|cual\w*|que|on|quan|quin\w*|where|when|what|which|who)\b.*\b(trabaje|trabajo|trabajaba|trabajado|empleo|puesto|empresa|treball\w*|feina|work(ed|ing)?|job|employer|company)\b"#,
+    ])
+
+    static func asksCareer(_ prompt: String) -> Bool {
+        let text = ToolRouter.normalized(prompt)
+        let range = NSRange(text.startIndex..., in: text)
+        return !asksAmount(prompt) && [personal, career].allSatisfy { $0.contains { $0.firstMatch(in: text, range: range) != nil } }
     }
 
     private static let money = compile([

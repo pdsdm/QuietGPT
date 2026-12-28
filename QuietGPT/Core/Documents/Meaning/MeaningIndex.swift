@@ -79,7 +79,11 @@ actor MeaningIndex {
         guard entries.keys.contains(where: { files?.contains($0) ?? true }), let vector = await engine.vectors(for: question, kind: .question).first else { return [] }
         let searched = entries.filter { files?.contains($0.key) ?? true }
         let words = Set(PassageIndex.terms(in: question))
-        let rarity = Self.rarity(of: words, in: searched.values.flatMap(\.terms))
+        let years = YearSpans.asked(in: question)
+        let terms = searched.mapValues { entry in
+            years.isEmpty ? entry.terms : zip(entry.terms, entry.passages).map { $0.union(YearSpans.covered(years, in: $1.text)) }
+        }
+        let rarity = Self.rarity(of: words, in: terms.values.flatMap { $0 })
         let total = rarity.values.reduce(0, +)
         var hits: [MeaningHit] = []
         for (id, entry) in searched {
@@ -88,8 +92,9 @@ actor MeaningIndex {
             for (window, owner) in entry.owners.enumerated() {
                 best[owner] = max(best[owner], scores[window])
             }
+            let known = terms[id] ?? entry.terms
             for (index, passage) in entry.passages.enumerated() {
-                let shared = total > 0 ? entry.terms[index].intersection(words).reduce(0) { $0 + (rarity[$1] ?? 0) } / total : 0
+                let shared = total > 0 ? known[index].intersection(words).reduce(0) { $0 + (rarity[$1] ?? 0) } / total : 0
                 let score = best[index] + Self.wordWeight * shared
                 if score >= floor { hits.append(MeaningHit(fileID: id, passage: passage, score: score)) }
             }

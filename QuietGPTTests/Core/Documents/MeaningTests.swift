@@ -166,8 +166,15 @@ struct MeaningTests {
         ("¿Cuándo se renueva mi seguro?", ["Rental contract.pdf", "Home insurance.pdf"]),
         ("How much do I pay for rent and home insurance?", ["Rental contract.pdf", "Home insurance.pdf"]),
         ("¿Cuánto pago al mes de luz y alquiler?", ["Rental contract.pdf", "Electricity bill.pdf"]),
+        ("¿Dónde trabajé en 2019?", ["CV.pdf"]),
+        ("Where did I work in 2020?", ["CV.pdf"]),
+        ("Where did I work?", ["CV.pdf"]),
+        ("¿Dónde trabajo ahora?", ["CV.pdf"]),
+        ("what was my job in 2019", ["CV.pdf"]),
+        ("¿En qué empresa estaba en 2020?", ["CV.pdf"]),
+        ("On vaig treballar el 2021?", ["CV.pdf"]),
         ("compare my rental deposit and my hotel deposit", ["Rental contract.pdf", "Lisbon trip.pdf"]),
-    ])
+    ] as [(String, [String])])
     func readsOnlyTheFilesThatTheQuestionNeeds(question: String, names: [String]) async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -177,6 +184,47 @@ struct MeaningTests {
         let found = try #require(await library.recall(question, asked: false))
         let read = Set(found.places.compactMap { place in library.files.first { $0.id == place.fileID }?.name })
         #expect(read == Set(names))
+    }
+
+    @Test(.enabled(if: isPresent)) func saysThatTheYearIsInThePeriod() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let library = LocalLibrary(folder: folder, meaning: MeaningIndex(engine: Self.engine))
+        DebugFiles.fill(library)
+        await library.sync()
+        let found = try #require(await library.recall("¿Dónde trabajé en 2019?", asked: false))
+        #expect(found.context.contains("The year 2019 is in this period: Product designer, Alba Studio, 2018 – 2022"))
+        #expect(!found.context.contains("in this period: Lead designer"))
+        let named = try #require(await library.passages(for: "@CV.pdf ¿dónde trabajé en 2019?", previous: nil))
+        #expect(named.context.contains("The year 2019 is in this period: Product designer, Alba Studio"))
+    }
+
+    @Test(arguments: [
+        ("Alba Studio, 2018 – 2022", [2018...2022]), ("2018-2022", [2018...2022]), ("09/2018 - 06/2022", [2018...2022]),
+        ("Sept. 2018 – Jun 2022", [2018...2022]), ("de 2018 a 2022", [2018...2022]), ("from March 2018 to June 2022", [2018...2022]),
+        ("desde el 1 de septiembre de 2018 hasta el 30 de junio de 2022", [2018...2022]), ("curso 2018-19", [2018...2019]),
+        ("Northwind, 2022 – now", [2022...2026]), ("2022 - actualidad", [2022...2026]), ("2022 – l'actualitat", [2022...2026]), ("desde marzo de 2022", [2022...2026]),
+        ("2018 – 2020, 2021 – now", [2018...2020, 2021...2026]),
+        ("2010-09-12", []), ("Total: 2018 €", []), ("In 2018 we won. In 2022 we lost.", []), ("Ref. 20182022", []), ("2022 – 2018", []),
+    ] as [(String, [ClosedRange<Int>])])
+    func findsPeriodsOfYears(text: String, years: [ClosedRange<Int>]) {
+        #expect(YearSpans.spans(in: text, now: 2026).map(\.years) == years)
+    }
+
+    @Test(arguments: [
+        ("¿Dónde trabajé en 2019?", false), ("Where did I work in 2019?", false), ("On vaig treballar el 2019?", false), ("¿Cuánto me costó el hotel?", false),
+        ("Where did Einstein work in 1905?", true), ("¿Cuánto vale el cobre?", true), ("¿Qué es tierra firme?", true), ("¿Quién ganó en 2019?", true), ("where did he work", true), ("¿Dónde trabajó Einstein?", true),
+    ])
+    func questionsAboutTheUserStayOnTheIPhone(question: String, search: Bool) {
+        #expect(SearchIntent.maySearch(question) == search)
+    }
+
+    @Test(arguments: [
+        ("¿Dónde trabajé en 2019?", true), ("what was my job in 2019", true), ("On vaig treballar?", true),
+        ("Where did Einstein work?", false), ("¿Cuánto gano en mi trabajo?", false), ("¿Dónde viví en 2019?", false), ("¿En qué empresa trabajaba Steve Jobs?", false),
+    ])
+    func knowsWhenAQuestionIsAboutTheUsersJob(question: String, career: Bool) {
+        #expect(SearchIntent.asksCareer(question) == career)
     }
 
     @Test func marksASentenceOverTwoLinesAndNotTheHeading() throws {

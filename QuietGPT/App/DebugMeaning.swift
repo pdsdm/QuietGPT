@@ -23,6 +23,10 @@ enum DebugMeaning {
         "¿Cuánto pagué de luz en noviembre?",
         "¿Cuánta fianza me tienen que devolver?",
         "¿Dónde trabajé en 2019?",
+        "Where did I work in 2023?",
+        "¿Dónde trabajo ahora?",
+        "¿Dónde viví en 2019?",
+        "¿Dónde trabajó Einstein en 1905?",
         "Hola, ¿qué tal?",
         "Escribe dos frases sobre el mar",
     ]

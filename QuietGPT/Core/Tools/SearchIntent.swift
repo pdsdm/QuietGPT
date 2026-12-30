@@ -13,7 +13,7 @@ nonisolated enum SearchIntent {
         #"\b(mon|ma|mes) (compte|rendez|contacts|rappels|messages|mails|notes|agenda|calendrier|alarmes)\b"#,
         #"\b(i am|i m|i have|i ve|i live|do i|am i|can i|should i|tengo|estoy|vivo|me llamo|tinc|estic|visc|j ai|je suis|ich habe|ich bin)\b"#,
         #"\b(calendar|calendario|calendari|calendrier|kalender|agenda|reminder|reminders|remind|recordatorio|recordatorios|recordatori|recordatoris|recuerdame|recordam|rappel|rappelle|contact|contacts|contacto|contactos|contacte|contactes|alarm|alarms|alarma|alarmas|alarmes|timer|temporizador|temporitzador|password|contrasena|contrasenya|inbox)\b"#,
-        #"\b(donde|cuando|cuant[oa]s?|cual|con quien|para quien|en que \w+|que \w+)( \w+)? (trabaje|estudie|pague|compre|contrate|vivi|naci|empece)\b|\b(donde|cuando) firme\b"#,
+        #"\b(donde|cuando|cuant[oa]s?|cual|con quien|para quien|en que \w+|que \w+)( \w+)? (trabaje|estudie|pague|gaste|compre|contrate|vivi|naci|empece)\b|\b(donde|cuando) firme\b"#,
         #"\b(donde|en que \w+) trabajo( yo| ahora| actualmente| ahora mismo| hoy)?\W*$|\bon treballo\b|\b(donde|en que empresa|on|a quina empresa) (estaba|trabajaba|treballava) (yo\b|jo\b|(en |el ){1,2}\d{4}\W*$)"#,
         #"\b(he|hemos) (trabajado|estudiado|pagado|firmado|cobrado|vivido|comprado|contratado|gastado)\b"#,
         #"\b(vaig|he|hem) (treballar|treballat|estudiar|estudiat|pagar|pagat|signar|signat|cobrar|cobrat|viure|viscut|comprar|comprat|gastar|gastat|neixer|nascut)\b"#,
@@ -73,10 +73,10 @@ nonisolated enum SearchIntent {
     ])
 
     private static let filed = compile([
-        #"\b(archivos?|ficheros?|documentos?|pdfs?|contratos?|facturas?|polizas?|seguros?|nominas?|recibos?|curriculum|cv|informes?|apuntes|garantia|escritura|presupuesto)\b"#,
-        #"\b(files?|documents?|contracts?|invoices?|bills?|policy|payslips?|lease|resume|receipts?|warranty)\b"#,
+        #"\b(archivos?|ficheros?|documentos?|pdfs?|contratos?|facturas?|polizas?|seguros?|nominas?|recibos?|curriculum|cv|informes?|apuntes|garantia|escritura|presupuesto|ofertas? de trabajo)\b"#,
+        #"\b(files?|documents?|contracts?|invoices?|bills?|policy|payslips?|lease|resume|receipts?|warranty|job offers?|budget|my report)\b"#,
         #"\b(arxius?|fitxers?|documents?|contractes?|factures?|polissa|assegurança|asseguranca|nomines?|rebuts?|informes?|garantia)\b"#,
-        #"\b(pago|pague|he pagado|firme|he firmado|trabaje|estudie|vaig pagar|pago|vaig signar|did i|have i|i paid|i signed)\b"#,
+        #"\b(pago|pague|he pagado|gaste|firme|he firmado|trabaje|estudie|vaig pagar|pago|vaig signar|did i|have i|i paid|i signed)\b"#,
         #"\b(me|em) (tienen que|deben|debe|deuen|deu|devuelv\w*|devolv\w*|retorn\w*|torn(a|en|aran|ara)|cobr\w*|cost\w*|(va|van|han|ha) (costar|cobrar|costat|cobrat|costado|cobrado)|toca pagar|corresponde\w*)\b"#,
     ])
 

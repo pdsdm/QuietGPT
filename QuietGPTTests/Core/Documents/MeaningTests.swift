@@ -121,6 +121,7 @@ struct MeaningTests {
     @Test(arguments: [
         ("¿Cuánto pago de alquiler?", true), ("Quant em va costar l'hotel de Lisboa?", true), ("¿Cuánto pagué de luz en noviembre?", true),
         ("¿Cuánta fianza me tienen que devolver?", true), ("¿Dónde trabajé en 2019?", true), ("What time is my flight?", true),
+        ("¿Cuánto gasté en luz cada mes y por qué subió en agosto?", true), ("Which job offer is better for me?", true),
         ("busca en internet cuánto pago de impuestos", false), ("capital de Francia", false), ("alquiler medio en Barcelona", false),
         ("qué tengo mañana en el calendario", false), ("recuérdame pagar mi alquiler mañana", false),
     ])

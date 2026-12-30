@@ -21,7 +21,7 @@ A chat, a calendar and a keyboard that run on the Apple Neural Engine. Rewrite a
 
 <img src="docs/media/quietgpt-film.gif" width="300" alt="A question about sales, and its chart that comes out of the iPhone as 3D bars">
 
-**[Watch the film](brand/video/quietgpt-3d-film.mp4)**
+**[Watch the film](brand/video/quietgpt-3d-film-wide.mp4)** · [Vertical version](brand/video/quietgpt-3d-film.mp4)
 
 <img src="docs/screenshots/sales.png" width="190" alt="Sales of each quarter as 3D bars above the chat">
 <img src="docs/screenshots/power.png" width="190" alt="A year of electricity bills as a line chart">

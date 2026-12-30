@@ -11,7 +11,7 @@ Then open `http://127.0.0.1:8766`.
 | Folder | Content |
 |---|---|
 | `logo/` | Logo, name and both together in black and white (SVG). Metal and ASCII versions with a transparent background (PNG). |
-| `video/` | Launch film, wide and vertical, and nine loops. MP4, 60 frames per second, no sound. `quietgpt-3d-film.mp4` is the vertical 3D film from Blender, 30 frames per second. |
+| `video/` | Launch film, wide and vertical, and nine loops. MP4, 60 frames per second, no sound. `quietgpt-3d-film.mp4` (vertical) and `quietgpt-3d-film-wide.mp4` (horizontal) are the 3D film from Blender, 30 frames per second. |
 | `gif/` | The metal lock, the logo turn and the name as GIF. |
 | `art/` | Phone and desktop wallpapers, link preview, banner and poster. |
 | `art/drawings/` | Nine drawings, each in metal and in ASCII, with a transparent background. |

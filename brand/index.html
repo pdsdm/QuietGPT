@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>QuietGPT brand</title>
+<meta name="claude:search" content="The brand book of the QuietGPT app: pixel lock logo, metal wordmark, Geist type, black and white palette, ten drawings, launch film, looping videos, GIFs and wallpapers. People turn the locks with the pointer, tap to open them, and switch the drawings between liquid metal and ASCII characters. Black page with chrome 3D objects. Also called brand guidelines, style guide or press kit.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..600&display=swap">
+<style>
+@font-face{font-family:"QuietGPT Geist";src:url(fonts/Geist-Light.ttf);font-weight:300;font-display:swap}
+@font-face{font-family:"QuietGPT Geist";src:url(fonts/Geist-Regular.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:"QuietGPT Geist";src:url(fonts/Geist-Medium.ttf);font-weight:500;font-display:swap}
+@font-face{font-family:"QuietGPT Geist";src:url(fonts/Geist-SemiBold.ttf);font-weight:600;font-display:swap}
+:root{--bg:#000;--surface:#161616;--line:#2A2A2A;--ink:#fff;--ink2:#A3A3A3;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:16px;background:#000}
+body{margin:0;color-scheme:dark;background:var(--bg);color:var(--ink);font:17px/1.5 "QuietGPT Geist",Geist,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+img,video,canvas{display:block;max-width:100%}
+video,canvas,img{width:100%}
+h1,h2,h3,p,figure,dl,dd{margin:0}
+h2{font-size:clamp(34px,5vw,52px);line-height:1.05;font-weight:400;letter-spacing:-.02em;margin-bottom:14px;text-wrap:balance}
+h3{font-size:17px;font-weight:500}
+p{color:var(--ink2);max-width:60ch}
+code,small{font:13px/1.5 var(--mono);color:var(--ink2);overflow-wrap:anywhere}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid #3D9BFF;outline-offset:4px}
+section{padding:clamp(56px,8vw,112px) max(5vw,16px)}
+.in{max-width:1240px;margin:auto}
+.head{margin-bottom:clamp(28px,4vw,52px)}
+.white{background:#fff;color:#0A0A0A;--ink:#0A0A0A;--ink2:#5C5C5C;--line:#E2E2E2;--surface:#EFEFEF}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+#hero{padding:0;position:relative;height:min(100svh,900px);min-height:560px;overflow:hidden}
+#hero .obj{position:absolute;inset:0 0 calc(min(260px,23vw) + 48px);cursor:grab;width:100%}
+#hero .obj canvas{height:100%}
+#name{position:absolute;left:50%;bottom:72px;width:min(1100px,94vw);height:min(260px,23vw);transform:translateX(-50%);pointer-events:none}
+#hero nav{position:absolute;left:0;right:0;bottom:24px;padding:0 max(5vw,16px);display:flex;gap:6px 24px;overflow-x:auto;justify-content:safe center}
+#hero nav a{flex:none;color:var(--ink2);text-decoration:none;padding:10px 0}
+#hero nav a:hover{color:var(--ink)}
+
+#film{padding-top:0}
+#film .in{max-width:1500px}
+#film video{border-radius:26px;background:#000;box-shadow:0 0 0 1px var(--line)}
+.cap{display:flex;flex-wrap:wrap;gap:4px 24px;justify-content:space-between;margin-top:14px}
+
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,5vw,80px);align-items:center}
+.grid5{width:100%;max-width:460px;justify-self:center}
+.rules{display:grid;gap:22px}
+.rules div{border-top:1px solid var(--line);padding-top:16px}
+.logos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:clamp(36px,5vw,64px)}
+.logos figure{display:grid;grid-template-rows:200px auto;gap:12px}
+.logos .box{display:grid;place-items:center;border-radius:18px;background:#000;overflow:hidden;padding:26px}
+.logos .box.w{background:#fff;box-shadow:inset 0 0 0 1px #E2E2E2}
+.logos .box img{max-height:148px;object-fit:contain}
+.logos .wide{grid-column:span 2}
+.logos .wide .box img{max-width:340px}
+
+.locks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.locks button{display:block;width:100%;text-align:left}
+.locks canvas{aspect-ratio:1/1.12;height:auto;cursor:grab;touch-action:pan-y}
+.locks p{font-size:16px}
+
+.bar{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+.pick{display:flex;background:var(--surface);border-radius:26px;padding:4px}
+.pick button{height:44px;padding:0 20px;border-radius:22px;color:var(--ink2)}
+.pick button[aria-pressed=true]{background:#fff;color:#0A0A0A}
+.set{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px 0}
+.set canvas{aspect-ratio:1;height:auto}
+.set figcaption{text-align:center}
+.set small{display:block}
+
+.giant{font-size:clamp(84px,19vw,270px);line-height:.95;letter-spacing:-.05em;font-weight:600;white-space:nowrap}
+.weights{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:clamp(28px,4vw,56px) 0}
+.weights b{display:block;font-size:clamp(44px,8vw,104px);line-height:1.05;letter-spacing:-.04em}
+.styles div{display:grid;grid-template-columns:170px minmax(0,1fr);gap:16px;align-items:baseline;border-top:1px solid var(--line);padding:14px 0}
+.styles b{font-weight:400;line-height:1.25;letter-spacing:-.01em}
+.data{font-family:var(--mono)!important}
+
+.tones{display:grid;grid-template-columns:3fr 1.2fr 1.2fr 3fr;gap:0;border-radius:26px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.tones div{min-height:300px;padding:20px;display:flex;flex-direction:column;justify-content:end}
+.tones code{color:inherit}
+.accents{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.accents div{border-radius:18px;padding:18px 20px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;color:#0A0A0A}
+.accents code{color:inherit}
+#ramp{font:clamp(20px,4.6vw,64px)/1 var(--mono);display:flex;justify-content:space-between;margin-top:clamp(36px,5vw,64px);color:var(--ink)}
+
+.clips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 12px}
+.clips .x2{grid-column:span 2}
+.clips .x4{grid-column:span 4}
+.clips video{border-radius:18px;background:#000;box-shadow:0 0 0 1px var(--line);object-fit:cover}
+.clips .sq video{aspect-ratio:1}
+.clips .x2 video{aspect-ratio:5/2}
+.clips figcaption{margin-top:10px}
+.clips small{display:block}
+
+.walls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(20px,2vw,28px)}
+.walls img{border-radius:clamp(18px,3vw,44px);box-shadow:0 0 0 1px var(--line),0 0 0 6px #0b0b0b,0 0 0 7px var(--line);aspect-ratio:1320/2868}
+.walls figcaption,.cards figcaption{margin-top:18px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 12px;margin-top:48px}
+.cards img{border-radius:18px;box-shadow:0 0 0 1px var(--line);aspect-ratio:16/9;object-fit:cover;background:#000}
+
+.say p.big{font-size:clamp(28px,4.6vw,56px);line-height:1.15;letter-spacing:-.02em;color:var(--ink);max-width:none;border-top:1px solid var(--line);padding:18px 0}
+.voice{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin-top:40px}
+
+footer{padding:0 max(5vw,16px) 56px}
+footer dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 12px;border-top:1px solid var(--line);padding-top:24px}
+footer dt{font-weight:500}
+@media(max-width:860px){
+.two,.locks,.voice{grid-template-columns:minmax(0,1fr)}
+.logos,.clips{grid-template-columns:repeat(2,minmax(0,1fr))}
+.clips .x4{grid-column:span 2}
+.locks canvas{aspect-ratio:1/.95}
+.set{grid-template-columns:repeat(3,minmax(0,1fr))}
+.walls,.cards,.weights,footer dl{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tones{grid-template-columns:repeat(2,minmax(0,1fr))}.tones div{min-height:170px}
+}
+@media(max-width:480px){
+.styles div{grid-template-columns:minmax(0,1fr);gap:2px}
+.logos figure{grid-template-rows:160px auto}
+.accents,.cards{grid-template-columns:minmax(0,1fr)}
+#hero nav{justify-content:start}
+}
+</style>
+</head>
+<body>
+
+<section id="hero">
+<h1 class="sr">QuietGPT brand</h1>
+<button type="button" class="obj" id="big" aria-label="Metal lock. Tap to open or close it."><canvas></canvas></button>
+<canvas id="name" aria-hidden="true"></canvas>
+<nav aria-label="Sections">
+<a href="#film">Film</a><a href="#logo">Logo</a><a href="#materials">Materials</a><a href="#drawings">Drawings</a><a href="#type">Type</a><a href="#colour">Colour</a><a href="#motion">Motion</a><a href="#art">Art</a><a href="#voice">Voice</a>
+</nav>
+</section>
+
+<section id="film">
+<div class="in">
+<h2 class="sr">Film</h2>
+<video src="video/quietgpt-film.mp4" poster="art/desktop-lock.png" autoplay muted loop playsinline controls aria-label="Launch film. Private messages become a lock, the lock becomes metal, then ASCII, then the logo."></video>
+<div class="cap"><span>Launch film, 18 seconds, no sound</span><code>video/quietgpt-film.mp4 and quietgpt-film-vertical.mp4</code></div>
+</div>
+</section>
+
+<section id="logo" class="white">
+<div class="in">
+<div class="head"><h2>A lock made of 19 pixels</h2><p>The logo is a 5 by 5 grid. It is a lock, because the app keeps your words on your iPhone. The pixels touch and the corners stay square.</p></div>
+<div class="two">
+<svg class="grid5" viewBox="-1.06 -1.06 7.12 7.12" role="img" aria-label="The logo on its grid, with one pixel of clear space on each side"></svg>
+<div class="rules">
+<div><h3>Clear space</h3><p>Keep one pixel of the logo empty on each side.</p></div>
+<div><h3>Smallest size</h3><p>15 px on a screen. Use sizes that divide by 5, such as 20, 40 or 100, to keep the edges sharp.</p></div>
+<div><h3>With the name</h3><p>The logo is as tall as the capital letters. The space between them is two pixels of the logo.</p></div>
+<div><h3>Do not change it</h3><p>Do not round the corners, add a colour, add a gap between pixels, or tilt the flat logo. Only the metal and ASCII versions turn.</p></div>
+</div>
+</div>
+<div class="logos">
+<figure class="wide"><div class="box w"><img src="logo/lockup-black.svg" alt="Logo and name in black"></div><code>logo/lockup-black.svg</code></figure>
+<figure class="wide"><div class="box"><img src="logo/lockup-white.svg" alt="Logo and name in white"></div><code>logo/lockup-white.svg</code></figure>
+<figure><div class="box"><img src="logo/stacked-white.svg" alt="Logo above the name" style="max-width:170px"></div><code>logo/stacked-white.svg</code></figure>
+<figure><div class="box w"><img src="logo/mark-black.svg" alt="Logo in black" style="max-width:100px"></div><code>logo/mark-black.svg</code></figure>
+<figure><div class="box"><img src="logo/logo-metal.png" alt="Logo in metal"></div><code>logo/logo-metal.png</code></figure>
+<figure><div class="box"><img src="logo/lock-ascii.png" alt="Lock in ASCII characters"></div><code>logo/lock-ascii.png</code></figure>
+</div>
+</div>
+</section>
+
+<section id="materials">
+<div class="in">
+<div class="head"><h2>One lock, three materials</h2><p>The object keeps a solid shape. Only the light on it moves. Move over a lock to turn it, and tap it to open it.</p></div>
+<div class="locks">
+<div><button type="button" data-lock="metal" aria-label="Metal lock. Tap to open or close it."><canvas></canvas></button><h3>Liquid metal</h3><p>The main material, for the name, buttons and covers. It is black, grey and white, with no colour.</p></div>
+<div><button type="button" data-lock="ascii" aria-label="ASCII lock. Tap to open or close it."><canvas></canvas></button><h3>ASCII</h3><p>Ten characters from dark to bright, and four for the edges. It shows the machine at work.</p></div>
+<div><button type="button" data-lock="words" aria-label="Lock made of words. Tap to open or close it."><canvas></canvas></button><h3>Words</h3><p>Private messages become the lock. Use it to tell the story. The messages are examples.</p></div>
+</div>
+</div>
+</section>
+
+<section id="drawings">
+<div class="in">
+<div class="head bar"><div><h2>Ten drawings, one grid</h2><p>Each drawing uses square pixels, as the logo does, and becomes a solid object. Move over one to turn it.</p></div>
+<div class="pick" role="group" aria-label="Material of the drawings"><button type="button" data-m="mixed" aria-pressed="true">Both</button><button type="button" data-m="metal" aria-pressed="false">Metal</button><button type="button" data-m="ascii" aria-pressed="false">ASCII</button></div></div>
+<div class="set"></div>
+</div>
+</section>
+
+<section id="type" class="white">
+<div class="in">
+<h2 class="sr">Type</h2>
+<div class="giant" aria-hidden="true">Geist</div>
+<p style="margin-top:20px">Geist is for words. SF Mono is for measurements and data. The flat name is Geist SemiBold, with the letters 2.5% closer.</p>
+<div class="weights"></div>
+<div class="styles"></div>
+</div>
+</section>
+
+<section id="colour">
+<div class="in">
+<div class="head"><h2>Black, white and two greys</h2><p>The brand has no brand colour. The light on the metal does that work. Blue and red have a job in the app, so do not use them as decoration.</p></div>
+<div class="tones">
+<div style="background:#000;color:#fff"><h3>Black</h3><code>#000000</code></div>
+<div style="background:#161616;color:#fff"><h3>Surface</h3><code>#161616</code></div>
+<div style="background:#A3A3A3;color:#0A0A0A"><h3>Second text</h3><code>#A3A3A3</code></div>
+<div style="background:#fff;color:#0A0A0A"><h3>White</h3><code>#FFFFFF</code></div>
+</div>
+<div class="accents">
+<div style="background:#3D9BFF"><h3>Blue, for the time now and switches</h3><code>#3D9BFF, on white #0062D1</code></div>
+<div style="background:#FF8A80"><h3>Red, for errors and delete</h3><code>#FF8A80, on white #C8372D</code></div>
+</div>
+<div id="ramp" role="img" aria-label="The ASCII characters from dark to bright"></div>
+</div>
+</section>
+
+<section id="motion">
+<div class="in">
+<div class="head"><h2>Heavy objects, quick hands</h2><p>Objects open with a spring and stop with weight. Each loop is an MP4 at 60 frames per second. Three also have a GIF.</p></div>
+<div class="clips"></div>
+</div>
+</section>
+
+<section id="art">
+<div class="in">
+<div class="head"><h2>Wallpapers and covers</h2><p>The lock wallpapers keep the top of the screen empty for the clock.</p></div>
+<div class="walls"></div>
+<div class="cards"></div>
+</div>
+</section>
+
+<section id="voice" class="white">
+<div class="in say">
+<h2 class="sr">Voice</h2>
+<p class="big">Private AI for iPhone.</p>
+<p class="big">Your words stay on your iPhone.</p>
+<p class="big">Your rules. One tap.</p>
+<p class="big">What is on your mind?</p>
+<div class="voice">
+<div><h3>Short and plain</h3><p>One idea in each sentence. Say what the app does, not how clever it is.</p></div>
+<div><h3>Exact about privacy</h3><p>The AI runs on the iPhone. Web search and connected tools use the network, so say that when you write about them.</p></div>
+<div><h3>Words to use</h3><p>Write QuietGPT as one word with a capital Q and GPT. Say “AI”, “chat” or “Neural Engine”. In the app, never say “model”.</p></div>
+</div>
+</div>
+</section>
+
+<section style="padding-bottom:40px">
+<div class="in"><canvas id="end" style="height:min(300px,24vw)" aria-hidden="true"></canvas></div>
+</section>
+<footer><dl class="in">
+<div><dt>logo</dt><dd><small>8 SVG, 6 PNG</small></dd></div>
+<div><dt>video and gif</dt><dd><small>11 MP4, 3 GIF</small></dd></div>
+<div><dt>art</dt><dd><small>9 images, 18 drawings</small></dd></div>
+<div><dt>fonts</dt><dd><small>Geist, 4 weights, SIL Open Font License</small></dd></div>
+</dl></footer>
+
+<script src="engine.js"></script>
+<script>
+{
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)]
+const still = matchMedia('(prefers-reduced-motion:reduce)').matches
+const { clamp, ease } = Brand
+
+class Spring {
+  constructor(x, response, damping) { this.x = this.to = x; this.v = 0; this.w = 2 * Math.PI / response; this.z = damping }
+  step(dt) {
+    if (still) return this.x = this.to
+    for (let i = 0; i < 4; i++) { const h = dt / 4; this.v += (this.w * this.w * (this.to - this.x) - 2 * this.z * this.w * this.v) * h; this.x += this.v * h }
+    return this.x
+  }
+}
+
+const views = new Map()
+const seen = new IntersectionObserver(list => list.forEach(e => { const v = views.get(e.target); v.on = e.isIntersecting; v.dirty = true }), { rootMargin: '60px' })
+const sized = new ResizeObserver(list => list.forEach(e => fit(views.get(e.target))))
+function fit(v) {
+  const r = v.c.getBoundingClientRect()
+  v.w = r.width; v.h = r.height; v.d = Math.min(devicePixelRatio || 1, v.max || 2)
+  v.c.width = Math.max(1, Math.round(v.w * v.d)); v.c.height = Math.max(1, Math.round(v.h * v.d))
+  v.texture = null
+  v.dirty = true
+}
+function view(c, o) {
+  const v = Object.assign({ c, g: c.getContext('2d'), on: false, dirty: true }, o)
+  views.set(c, v); fit(v); seen.observe(c); sized.observe(c)
+  return v
+}
+let last = 0
+function frame(ms) {
+  const now = ms / 1000, dt = Math.min(0.05, now - last || 0.016)
+  last = now
+  for (const v of views.values()) if (v.on && (v.dirty || !still && (!v.idle || v.idle()))) {
+    v.dirty = false
+    v.g.clearRect(0, 0, v.c.width, v.c.height)
+    v.draw(v, still ? 3 : now, dt)
+  }
+  requestAnimationFrame(frame)
+}
+
+function turn(el, v, reach) {
+  v.yaw = new Spring(v.rest[0], 0.6, 0.85); v.pitch = new Spring(v.rest[1], 0.6, 0.85)
+  el.addEventListener('pointermove', e => {
+    const r = el.getBoundingClientRect()
+    v.over = true; v.dirty = true
+    v.yaw.to = ((e.clientX - r.left) / r.width - 0.5) * reach
+    v.pitch.to = 0.16 + ((e.clientY - r.top) / r.height - 0.5) * 0.8
+  })
+  el.addEventListener('pointerleave', () => { v.over = false; v.dirty = true; v.yaw.to = v.rest[0]; v.pitch.to = v.rest[1] })
+}
+
+function lock(button, material, o = {}) {
+  const v = view($('canvas', button), Object.assign({ rest: [-0.42, 0.16], up: new Spring(1, 0.38, 0.62), side: new Spring(1, 0.5, 0.7), opened: !still, born: null, closed: null, draw(v, now, dt) {
+    v.born ??= now
+    if (v.opened && !v.touched && now - v.born > 1.1) { v.opened = false; v.closed = now }
+    v.up.to = v.opened ? 1 : 0
+    v.side.to = v.opened && v.up.x > 0.7 ? 1 : 0
+    v.up.step(dt); v.side.step(dt); v.yaw.step(dt); v.pitch.step(dt)
+    const age = v.closed == null ? 9 : now - v.closed
+    Brand.object(v.g, { w: v.w, h: v.h, d: v.d, t: now, material, cell: clamp(Math.min(v.w, v.h) / 56, 5.5, 9), zoom: v.zoom || 0.98, rot: [v.yaw.x + (v.over || still ? 0 : 0.16 * Math.sin(now * 0.7)), v.pitch.x], open: [Math.max(0, v.up.x) * 0.46, v.side.x * -0.5], flash: age > 0.15 && age < 1.05 ? (age - 0.15) / 0.9 : 0 })
+  } }, o))
+  turn(button, v, 1.7)
+  if (still) { v.up.x = v.side.x = 0 }
+  button.addEventListener('click', () => { v.touched = true; v.opened = !v.opened; if (!v.opened) v.closed = still ? null : performance.now() / 1000; v.dirty = true })
+}
+
+const wordView = (c, material) => view(c, { draw(v, now) {
+  v.texture ??= Brand.lettering('QuietGPT', v.w, v.h, 0.95)
+  const cycle = still ? 0 : now % 11, there = cycle > 4 && cycle < 8
+  const k = there ? ease(4, 5.4, cycle) : ease(8, 9.4, cycle)
+  const first = still || cycle < 4
+  Brand.word(v.g, { w: v.w, h: v.h, d: v.d, t: now * 0.8, texture: v.texture, cell: clamp(v.w / 130, 4.5, 8), from: first ? 0 : there ? 0 : 1, to: first ? 0 : there ? 1 : 0, ring: first ? [0, 0, 0] : [v.w * 0.1, v.h / 2, k * v.w * 1.1 + 0.01] })
+} })
+
+const cells = Brand.MARK.flatMap((l, y) => [...l].map((s, x) => s === 'X' ? `<rect x="${x}" y="${y}" width="1" height="1"/>` : '')).join('')
+const rule = Array.from({ length: 6 }, (_, i) => `M${i} -1V6M-1 ${i}H6`).join('')
+$('.grid5').innerHTML = `<rect x="-1" y="-1" width="7" height="7" fill="#EFEFEF"/><g fill="#0A0A0A" shape-rendering="crispEdges">${cells}</g><path d="${rule}" stroke="#3D9BFF" stroke-width=".018" fill="none"/>`
+
+$('.weights').innerHTML = [['Light', 300], ['Regular', 400], ['Medium', 500], ['SemiBold', 600]].map(([n, w]) => `<div><b style="font-weight:${w}">Aa</b><small>${n} ${w}</small></div>`).join('')
+$('.styles').innerHTML = [['Display', 42, 400, 'What is on your mind?'], ['Large title', 34, 400, 'Your rules. One tap.'], ['Title', 22, 400, 'Your words stay on your iPhone.'], ['Body', 17, 400, 'A chat, a calendar and a keyboard that run on the Apple Neural Engine.'], ['Headline', 17, 500, 'Lock your chats'], ['Footnote', 13, 400, 'Works in Airplane Mode'], ['Data, SF Mono', 13, 400, '14:50 - 25 min = 14:25', 1]].map(([n, s, w, t, m]) => `<div><small>${n}, ${s}</small><b class="${m ? 'data' : ''}" style="font-size:${s}px;font-weight:${w}">${t}</b></div>`).join('')
+$('#ramp').innerHTML = [...Brand.RAMP.trim()].map(s => `<span>${s}</span>`).join('')
+
+const clip = (n, title, text, cls) => `<figure class="${cls}"><video src="video/${n}.mp4" muted loop playsinline preload="metadata" aria-label="${title}"></video><figcaption>${title}<small>${text}</small><small>${n}.mp4${['wordmark', 'lock-metal', 'logo-turn'].includes(n) ? ', .gif' : ''}</small></figcaption></figure>`
+$('.clips').innerHTML = [
+  clip('wordmark', 'The name changes material', 'Titles and intros, 6 s', 'x4'),
+  clip('lock-metal', 'Metal lock', 'Privacy and Face ID, 4 s', 'sq'),
+  clip('lock-ascii', 'ASCII lock', 'Developer pages, 4 s', 'sq'),
+  clip('lock-words', 'Word lock', 'Story posts, 4 s', 'sq'),
+  clip('lock-metal-light', 'Metal lock on white', 'White pages, 4 s', 'sq'),
+  clip('logo-turn', 'Logo turn', 'Loading and end cards, 3 s', 'sq'),
+  clip('drawings-parade', 'Drawings, one by one', 'Feature posts, 11 s', 'sq'),
+  clip('drawings-family', 'All the drawings', 'Page headers, 6 s', 'x2'),
+  clip('metal-sea', 'Metal waves', 'Background behind text, 8 s', 'x4'),
+].join('')
+
+$('.walls').innerHTML = ['metal', 'ascii', 'words', 'sea'].map(n => `<figure><img loading="lazy" src="art/wallpaper-${n}.png" alt="Phone wallpaper, ${n}"><figcaption><code>wallpaper-${n}.png</code></figcaption></figure>`).join('')
+$('.cards').innerHTML = [['social-card', 'Link preview, 1200 by 630'], ['desktop-lock', 'Desktop, 3840 by 2160'], ['desktop-sea', 'Desktop, 3840 by 2160'], ['banner', 'Profile banner, 1500 by 500']].map(([n, t]) => `<figure><img loading="lazy" src="art/${n}.png" alt="${t}"${n === 'banner' ? ' style="object-fit:contain"' : ''}><figcaption>${t}<br><code>art/${n}.png</code></figcaption></figure>`).join('')
+
+const DRAWN = [['lock', 'Lock', 'The app'], ['chat', 'Chat', 'Private chat'], ['key', 'Key', 'Face ID'], ['phone', 'Phone', 'On your iPhone'], ['keyboard', 'Keyboard', 'In all apps'], ['calendar', 'Calendar', 'Your week'], ['file', 'File', 'Your files'], ['chip', 'Chip', 'Neural Engine'], ['plane', 'Plane', 'Airplane Mode'], ['pen', 'Pen', 'Rewrite']]
+$('.set').innerHTML = DRAWN.map(([, n, t]) => `<figure><canvas role="img" aria-label="${n}"></canvas><figcaption>${n}<small>${t}</small></figcaption></figure>`).join('')
+
+const player = new IntersectionObserver(list => list.forEach(e => e.isIntersecting && !still ? e.target.play().catch(() => {}) : e.target.pause()), { threshold: 0.15 })
+$$('video').forEach(v => { if (still) { v.autoplay = false; v.controls = true } player.observe(v) })
+
+const start = () => {
+  if (!Brand.gl) {
+    $$('#big,[data-lock]').forEach(b => { const i = new Image(); i.src = `logo/lock-${b.dataset.lock === 'ascii' ? 'ascii' : 'metal'}.png`; i.alt = ''; i.style = 'height:100%;object-fit:contain'; b.replaceChildren(i) })
+    $('.set').innerHTML = DRAWN.map(([k, n]) => `<figure><img src="${k === 'lock' ? 'logo/logo-metal' : `art/drawings/${k}-metal`}.png" alt=""><figcaption>${n}</figcaption></figure>`).join('')
+    return
+  }
+  lock($('#big'), 'metal', { zoom: 1.08, max: 1.75 })
+  wordView($('#name'))
+  wordView($('#end'))
+  $$('[data-lock]').forEach(b => lock(b, b.dataset.lock))
+  let material = 'mixed'
+  const drawn = $$('.set canvas').map((c, i) => {
+    const key = DRAWN[i][0], shape = key === 'lock' ? 'logo' : Brand.drawing(Brand.DRAWINGS[key])
+    const v = view(c, { rest: [i % 2 ? 0.34 : -0.4, 0.2], draw(v, now, dt) {
+      v.yaw.step(dt); v.pitch.step(dt)
+      const kind = material === 'mixed' ? ((i + Math.floor(i / 5)) % 2 ? 'ascii' : 'metal') : material
+      Brand.object(v.g, { w: v.w, h: v.h, d: v.d, t: now * 0.8 + i, shape, material: kind, cell: clamp(v.w / 46, 3.6, 6), zoom: 0.94, rot: [v.yaw.x, v.pitch.x] })
+    } })
+    turn(c, v, 2)
+    return v
+  })
+  $$('.pick button').forEach(b => b.addEventListener('click', () => {
+    material = b.dataset.m
+    $$('.pick button').forEach(x => x.setAttribute('aria-pressed', x === b))
+    drawn.forEach(v => { v.dirty = true })
+  }))
+  requestAnimationFrame(frame)
+}
+Promise.race([document.fonts.load(`600 40px ${Brand.FACE}`), new Promise(r => setTimeout(r, 2500))]).then(start, start)
+}
+</script>
+</body>
+</html>

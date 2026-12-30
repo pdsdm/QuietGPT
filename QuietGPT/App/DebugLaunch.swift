@@ -41,6 +41,7 @@ enum DebugLaunch {
         case reply = "QuietGPTReply"
         case openPDF = "QuietGPTOpenPDF"
         case sharePDF = "QuietGPTSharePDF"
+        case openSource = "QuietGPTOpenSource"
     }
 
     static var weights: String? {
@@ -77,6 +78,10 @@ enum DebugLaunch {
 
     static var opensPDF: Bool {
         UserDefaults.standard.bool(forKey: Key.openPDF.rawValue)
+    }
+
+    static var opensSource: Bool {
+        UserDefaults.standard.bool(forKey: Key.openSource.rawValue)
     }
 
     static var sharesPDF: Bool {

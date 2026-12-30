@@ -118,6 +118,15 @@ struct ChatScreen: View {
             if DebugLaunch.tools != nil { showingTools = true }
         }
         .onChange(of: controller.completedReplies) {
+            guard DebugLaunch.opensSource else { return }
+            Task {
+                try? await Task.sleep(for: .seconds(2.5))
+                let answer = controller.conversation?.orderedMessages.last { $0.role == .assistant }
+                for _ in 0..<100 where answer?.place?.marks == nil { try? await Task.sleep(for: .milliseconds(100)) }
+                openedPlace = answer?.place
+            }
+        }
+        .onChange(of: controller.completedReplies) {
             guard DebugLaunch.opensPDF, let answer = controller.conversation?.orderedMessages.last(where: { $0.role == .assistant }) else { return }
             openPDF(of: answer)
         }

@@ -256,6 +256,11 @@ struct MeaningTests {
         #expect(placed.integral == expected)
     }
 
+    @Test(arguments: [("1 / 3", true), ("12", true), ("Página 4 de 9", true), ("- 2 -", true), ("Deposit: 1,880 €", false), ("940 €", false), ("1 September", false)])
+    func theBoxLeavesOutThePageNumber(line: String, number: Bool) {
+        #expect(DocumentReading.isPageNumber(line) == number)
+    }
+
     @Test func marksASentenceOverTwoLinesAndNotTheHeading() throws {
         let page = "3. Rent\nThe rent is 940 € each month. The tenant pays in the first five\ndays of the month by bank transfer.\nDeposit: 1,880 €"
         let place = DocumentPlace(fileID: UUID(), passage: Passage(page: 0, range: NSRange(location: 0, length: (page as NSString).length), text: page))

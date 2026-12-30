@@ -39,9 +39,15 @@ nonisolated enum DocumentReading {
         }
     }
 
+    static func isPageNumber(_ line: String?) -> Bool {
+        line?.range(of: #"^\W*(p\.|page|p[aá]g(ina|\.)?)?\s*\d{1,4}(\s*(/|of|de)\s*\d{1,4})?\W*$"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
     static func box(on page: PDFPage, range: NSRange) -> CGRect? {
         guard NSMaxRange(range) <= (page.string as NSString?)?.length ?? 0, let selection = page.selection(for: range) else { return nil }
-        let lines = selection.selectionsByLine().map { $0.bounds(for: page) }.filter { !$0.isEmpty }
+        var parts = selection.selectionsByLine().filter { !$0.bounds(for: page).isEmpty }
+        while parts.count > 1, isPageNumber(parts.last?.string) { parts.removeLast() }
+        let lines = parts.map { $0.bounds(for: page) }
         guard let first = lines.first else { return nil }
         let box = lines.dropFirst().reduce(first) { $0.union($1) }
             .insetBy(dx: -6, dy: -5)

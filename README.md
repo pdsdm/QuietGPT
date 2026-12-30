@@ -10,19 +10,26 @@ A chat, a calendar and a keyboard that run on the Apple Neural Engine. Rewrite a
 
 [Neural Engine](#runs-on-the-apple-neural-engine) · [Get the app](#get-the-app) · [Features](#features) · [Privacy](#privacy) · [Build from source](#build-from-source) · [Contributing](#contributing)
 
+[![App Store](https://img.shields.io/badge/App%20Store-Download-black?logo=apple)](https://apps.apple.com/app/quietgpt-private-ai/id6832662016)
 ![iOS 26+](https://img.shields.io/badge/iOS-26%2B-black?logo=apple)
 ![iPhone](https://img.shields.io/badge/device-iPhone-lightgrey?logo=apple)
 [![Apple Neural Engine](https://img.shields.io/badge/runs%20on-Apple%20Neural%20Engine-2ea44f?logo=apple)](docs/neural-engine/README.md)
 ![Runs on device](https://img.shields.io/badge/runs-on%20device-2ea44f)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-<img src="docs/screenshots/onboarding.png" width="200" alt="Onboarding">
-<img src="docs/screenshots/chat.png" width="200" alt="Chat">
-<img src="docs/screenshots/keyboard.png" width="200" alt="Keyboard tab with the panel preview, rules and people">
+**[Download QuietGPT on the App Store](https://apps.apple.com/app/quietgpt-private-ai/id6832662016)**
+
+<img src="docs/media/ask-your-files.gif" width="300" alt="A question about a flight, the answer, and the lines of the file marked in blue">
+
+<sub>Recorded in the simulator with sample files. The text is a real answer from an iPhone. The speed is not.</sub>
+
+<img src="docs/screenshots/chat.png" width="200" alt="Chat answer with the file and the page">
+<img src="docs/screenshots/document.png" width="200" alt="Document with the lines of the answer marked">
+<img src="docs/screenshots/files.png" width="200" alt="Files search that finds a rule about pets for the word dog">
 <br>
-<img src="docs/screenshots/keyboard-letters.png" width="200" alt="QuietGPT keyboard in Messages with a draft, and rewrite styles in the top row">
-<img src="docs/screenshots/keyboard-panel.png" width="200" alt="QuietGPT rewrite panel in the keyboard, in Messages with a draft">
-<img src="docs/screenshots/privacy.png" width="200" alt="Privacy">
+<img src="docs/screenshots/calendar.png" width="200" alt="Calendar week">
+<img src="docs/screenshots/keyboard.png" width="200" alt="Keyboard tab with the keyboard preview and styles">
+<img src="docs/screenshots/settings.png" width="200" alt="Settings with the switches for the chat">
 
 </div>
 
@@ -132,7 +139,9 @@ This recording comes from the first chat engine, Apple Foundation Models, which 
 
 ## Get the app
 
-QuietGPT is not in the App Store yet. To use it now, [build it from source](#build-from-source).
+**[QuietGPT on the App Store](https://apps.apple.com/app/quietgpt-private-ai/id6832662016)**. It is free.
+
+The App Store has version 1.0. This page describes version 1.1, with the chat engine inside the app, the files and the calendar. Version 1.1 is not in the App Store yet. To use it now, [build it from source](#build-from-source).
 
 ## Requirements
 
@@ -296,6 +305,8 @@ Debug builds read these launch arguments:
 | `-QuietGPTSimulate YES` | Streams a sample reply, for the simulator |
 | `-QuietGPTMonitor YES` | Opens the monitor panel |
 | `-QuietGPTFocus YES` | Puts the cursor in the input box |
+| `-QuietGPTFilesSeed YES` | Adds sample files, if there are no files |
+| `-QuietGPTOpenSource YES` | Opens the source of the answer |
 
 ### Reply speed
 
@@ -319,7 +330,7 @@ swift scripts/make-icon.swift QuietGPT/Resources/Assets.xcassets/AppIcon.appicon
 
 `scripts/make-screenshot-frames.py <input folder> docs/screenshots` puts each simulator screenshot in a phone frame with the island. It needs Pillow.
 
-`scripts/make-store-screenshots.py <input folder> <en|es> <output folder>` adds a caption and makes the 1320 x 2868 images for the App Store. The input folder needs `panel.png`, `letters.png`, `rules.png`, `chat.png`, `privacy.png` and `onboarding.png`. The images are in `docs/app-store/screenshots`.
+`scripts/make-store-screenshots.py <input folder> <en|es> <output folder>` adds a caption and makes the 1320 x 2868 images for the App Store. The input folder needs `chat.png`, `document.png`, `files.png`, `calendar.png`, `keyboard.png` and `settings.png`. The images are in `docs/app-store/screenshots`.
 
 ## Project structure
 

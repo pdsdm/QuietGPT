@@ -19,17 +19,21 @@ A chat, a calendar and a keyboard that run on the Apple Neural Engine. Rewrite a
 
 **[Download QuietGPT on the App Store](https://apps.apple.com/app/quietgpt-private-ai/id6832662016)**
 
-<img src="docs/media/ask-your-files.gif" width="300" alt="A question about a flight, the answer, and the lines of the file marked in blue">
+<img src="docs/media/quietgpt-film.gif" width="300" alt="A question about sales, and its chart that comes out of the iPhone as 3D bars">
 
-<sub>Recorded in the simulator with sample files. The text is a real answer from an iPhone. The speed is not.</sub>
+**[Watch the film](brand/video/quietgpt-3d-film.mp4)**
 
-<img src="docs/screenshots/chat.png" width="200" alt="Chat answer with the file and the page">
-<img src="docs/screenshots/document.png" width="200" alt="Document with the lines of the answer marked">
-<img src="docs/screenshots/files.png" width="200" alt="Files search that finds a rule about pets for the word dog">
+<img src="docs/screenshots/sales.png" width="190" alt="Sales of each quarter as 3D bars above the chat">
+<img src="docs/screenshots/power.png" width="190" alt="A year of electricity bills as a line chart">
+<img src="docs/screenshots/budget.png" width="190" alt="A monthly budget as a ring chart">
+<img src="docs/screenshots/document.png" width="190" alt="The lines of the answer marked in the document">
 <br>
-<img src="docs/screenshots/calendar.png" width="200" alt="Calendar week">
-<img src="docs/screenshots/keyboard.png" width="200" alt="Keyboard tab with the keyboard preview and styles">
-<img src="docs/screenshots/settings.png" width="200" alt="Settings with the switches for the chat">
+<img src="docs/screenshots/offers.png" width="190" alt="Two job offers in a table">
+<img src="docs/screenshots/calendar.png" width="190" alt="Calendar week">
+<img src="docs/screenshots/keyboard.png" width="190" alt="Keyboard tab with the styles">
+<img src="docs/screenshots/settings.png" width="190" alt="Settings with the switches for the chat">
+
+<sub>3D renders with screens from the simulator and sample files. The answers are copies of real answers from an iPhone, some shorter. The film plays them faster.</sub>
 
 </div>
 
@@ -306,6 +310,7 @@ Debug builds read these launch arguments:
 | `-QuietGPTMonitor YES` | Opens the monitor panel |
 | `-QuietGPTFocus YES` | Puts the cursor in the input box |
 | `-QuietGPTFilesSeed YES` | Adds sample files, if there are no files |
+| `-QuietGPTShowcase YES` | The sample files are bills, a budget, job offers, sales and a training plan, for answers with charts |
 | `-QuietGPTOpenSource YES` | Opens the source of the answer |
 
 ### Reply speed
@@ -330,7 +335,9 @@ swift scripts/make-icon.swift QuietGPT/Resources/Assets.xcassets/AppIcon.appicon
 
 `scripts/make-screenshot-frames.py <input folder> docs/screenshots` puts each simulator screenshot in a phone frame with the island. It needs Pillow.
 
-`scripts/make-store-screenshots.py <input folder> <en|es> <output folder>` adds a caption and makes the 1320 x 2868 images for the App Store. The input folder needs `chat.png`, `document.png`, `files.png`, `calendar.png`, `keyboard.png` and `settings.png`. The images are in `docs/app-store/screenshots`.
+`scripts/make-store-screenshots.py <render folder> <en|es> <output folder>` adds a caption to each 3D render and makes the 1320 x 2868 images for the App Store. The render folder needs `sales.png`, `power.png`, `budget.png`, `document.png`, `offers.png`, `calendar.png`, `keyboard.png` and `settings.png`. The renders come from Blender. The images are in `docs/app-store/screenshots`.
+
+`scripts/make-app-preview.sh <recordings folder> <output.mp4> <sales start> <budget start> <document start>` joins simulator recordings into the App Store preview video. It needs ffmpeg.
 
 ## Project structure
 

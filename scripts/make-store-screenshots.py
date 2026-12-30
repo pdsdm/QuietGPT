@@ -17,24 +17,24 @@ LINE_GAP = 22
 TOP_COLOR = 26
 BOTTOM_COLOR = 0
 
-SHOTS = ["panel", "letters", "rules", "chat", "privacy", "onboarding"]
+SHOTS = ["chat", "document", "files", "calendar", "keyboard", "settings"]
 
 CAPTIONS = {
     "en": {
-        "panel": "Rewrite any message\nin one tap",
-        "letters": "A full keyboard\nin any app",
-        "rules": "Your rules.\nYour people.",
-        "chat": "A private chat\non your iPhone",
-        "privacy": "No account. No server.\nYou can check it.",
-        "onboarding": "Free and open source\nMIT License",
+        "chat": "Ask your files\non your iPhone",
+        "document": "See the lines\nbehind the answer",
+        "files": "Search by meaning,\nnot only by words",
+        "calendar": "Your week\nat a glance",
+        "keyboard": "Your rules\nin any app",
+        "settings": "You choose what\nthe chat can use",
     },
     "es": {
-        "panel": "Reescribe cualquier\nmensaje con un toque",
-        "letters": "Un teclado completo\nen cualquier app",
-        "rules": "Tus reglas.\nTus personas.",
-        "chat": "Un chat privado\nen tu iPhone",
-        "privacy": "Sin cuentas ni servidores.\nCompruébalo tú.",
-        "onboarding": "Gratis y de código abierto\nLicencia MIT",
+        "chat": "Pregunta a tus archivos\nen tu iPhone",
+        "document": "Mira las frases\nde cada respuesta",
+        "files": "Busca por significado,\nno solo por palabras",
+        "calendar": "Tu semana\nde un vistazo",
+        "keyboard": "Tus reglas\nen cualquier app",
+        "settings": "Tú decides qué\npuede usar el chat",
     },
 }
 

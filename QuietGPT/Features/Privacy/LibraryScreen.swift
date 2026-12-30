@@ -315,7 +315,7 @@ struct LibraryScreen: View {
         let files = library.files.map { (file: $0, original: library.original($0)) }
         let hits = await PageStore.shared.search(wanted, in: files)
         guard !Task.isCancelled else { return }
-        found = hits
+        if !hits.isEmpty { found = hits }
         let related = await library.related(to: wanted, besides: hits)
         guard !Task.isCancelled else { return }
         found = hits + related

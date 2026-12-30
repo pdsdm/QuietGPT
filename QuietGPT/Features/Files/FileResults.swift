@@ -19,6 +19,7 @@ struct FileResults: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 40)
                         .padding(.horizontal, 20)
+                        .transition(.asymmetric(insertion: .opacity, removal: .identity))
                 }
                 ForEach(hits) { hit in
                     row(hit)

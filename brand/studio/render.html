@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Render</title>
+<style>
+@font-face{font-family:"QuietGPT Geist";src:url(../fonts/Geist-Regular.ttf);font-weight:400}
+@font-face{font-family:"QuietGPT Geist";src:url(../fonts/Geist-Medium.ttf);font-weight:500}
+@font-face{font-family:"QuietGPT Geist";src:url(../fonts/Geist-SemiBold.ttf);font-weight:600}
+</style>
+</head>
+<body>
+<script src="../engine.js"></script>
+<script src="clips.js"></script>
+<script>
+const query = new URLSearchParams(location.search)
+const canvas = document.createElement('canvas')
+const g = canvas.getContext('2d')
+const send = (path, body) => fetch(path, { method: 'POST', body })
+const blob = (type, quality) => new Promise(done => canvas.toBlob(done, type, quality))
+addEventListener('error', e => send('/log', String(e.message)))
+const log = console.error
+console.error = (...m) => { log(...m); send('/log', m.join(' ')) }
+
+function drawClip(c, t) {
+  g.globalAlpha = 1
+  c.draw(g, t, c.w, c.h)
+  const start = c.length - (c.loop || 0)
+  if (c.loop && t > start) {
+    const copy = document.createElement('canvas')
+    copy.width = c.w
+    copy.height = c.h
+    copy.getContext('2d').drawImage(canvas, 0, 0)
+    c.draw(g, t - c.length, c.w, c.h)
+    g.globalAlpha = 1 - Brand.ease(start, c.length, t)
+    g.drawImage(copy, 0, 0)
+    g.globalAlpha = 1
+  }
+}
+
+async function run() {
+  await Promise.all([400, 500, 600].map(w => document.fonts.load(`${w} 40px "QuietGPT Geist"`)))
+  if (!Brand.gl) throw new Error('No WebGL')
+  if (query.has('sheet')) {
+    const c = CLIPS[query.get('sheet')], n = +query.get('n') || 12, columns = 4, w = 480, h = Math.round(w * c.h / c.w)
+    const page = document.createElement('canvas')
+    page.width = columns * w
+    page.height = Math.ceil(n / columns) * h
+    const p = page.getContext('2d')
+    canvas.width = c.w
+    canvas.height = c.h
+    for (let i = 0; i < n; i++) {
+      drawClip(c, (i + 0.5) / n * c.length)
+      p.drawImage(canvas, (i % columns) * w, Math.floor(i / columns) * h, w, h)
+    }
+    await send('/still?name=' + encodeURIComponent('sheet-' + query.get('sheet')), await new Promise(d => page.toBlob(d, 'image/png')))
+  } else if (query.has('clip')) {
+    const c = CLIPS[query.get('clip')]
+    canvas.width = c.w
+    canvas.height = c.h
+    const total = Math.round(c.length * c.fps)
+    for (let i = 0; i < total; i++) {
+      drawClip(c, i / c.fps)
+      await send('/frame', await blob('image/jpeg', 0.97))
+    }
+  } else {
+    for (const [name, s] of Object.entries(STILLS)) {
+      canvas.width = s.w
+      canvas.height = s.h
+      s.draw(g, s.w, s.h)
+      await send('/still?name=' + encodeURIComponent(name), await blob('image/png'))
+    }
+  }
+  await send('/done')
+}
+run().catch(e => send('/log', 'FAILED ' + e.stack).then(() => send('/done')))
+</script>
+</body>
+</html>

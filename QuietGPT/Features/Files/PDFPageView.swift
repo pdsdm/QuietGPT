@@ -40,7 +40,9 @@ final class FocusingPDFView: PDFView, PDFPageOverlayViewProvider {
 
     private var match: Passage?
     private var reveals = 0
-    private var box: BoxAnnotation?
+    private var box: CGRect?
+    private var strokes: [Int: [CGRect]] = [:]
+    private var drawn: Set<Int> = []
     private var found: [FindMatch] = []
     private var marks: [FindMatch] = []
     private var current = 0
@@ -48,7 +50,7 @@ final class FocusingPDFView: PDFView, PDFPageOverlayViewProvider {
     private var laidOut = CGSize.zero
     private var observer: NSObjectProtocol?
     private var edge = UIColor.clear
-    private let edges = NSHashTable<UIView>.weakObjects()
+    private let overlays = NSHashTable<PageMarks>.weakObjects()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -74,41 +76,49 @@ final class FocusingPDFView: PDFView, PDFPageOverlayViewProvider {
 
     func outline(_ color: UIColor) {
         edge = color
-        for view in edges.allObjects {
+        for view in overlays.allObjects {
             view.layer.borderColor = color.cgColor
         }
     }
 
     func pdfView(_ view: PDFView, overlayViewFor page: PDFPage) -> UIView? {
-        let overlay = UIView()
-        overlay.isUserInteractionEnabled = false
-        overlay.layer.borderWidth = 1.5
+        let overlay = PageMarks(page: page)
         overlay.layer.borderColor = edge.cgColor
-        edges.add(overlay)
+        overlays.add(overlay)
+        draw(on: overlay)
         return overlay
+    }
+
+    private func draw(on overlay: PageMarks) {
+        guard let document, let page = overlay.page else { return }
+        let index = document.index(for: page)
+        let rect = match?.page == index ? box : nil
+        let lines = strokes[index] ?? []
+        let animated = !UIAccessibility.isReduceMotionEnabled && !drawn.contains(index)
+        if rect != nil || !lines.isEmpty { drawn.insert(index) }
+        overlay.show(box: rect, strokes: lines, animated: animated)
+    }
+
+    private func redraw() {
+        drawn = []
+        overlays.allObjects.forEach(draw)
     }
 
     func mark(_ next: Passage?, reveal: Int) {
         guard next != match else {
             if reveal != reveals {
                 reveals = reveal
-                focus()
+                overlays.allObjects.forEach { $0.pulse() }
+                focus(animated: true)
             }
             return
         }
         match = next
         reveals = reveal
-        if let box {
-            box.page?.removeAnnotation(box)
-        }
-        box = nil
-        guard let next, let page = document?.page(at: next.page) else { return }
-        if let rect = DocumentReading.box(on: page, range: next.range) {
-            let added = BoxAnnotation(bounds: rect, forType: .square, withProperties: nil)
-            page.addAnnotation(added)
-            box = added
-        }
-        focus()
+        box = next.flatMap { next in document?.page(at: next.page).flatMap { DocumentReading.box(on: $0, range: next.range) } }
+        redraw()
+        guard next != nil else { return }
+        focus(animated: true)
     }
 
     func highlight(_ next: [FindMatch], current index: Int, marks evidence: [FindMatch]) {
@@ -116,10 +126,13 @@ final class FocusingPDFView: PDFView, PDFPageOverlayViewProvider {
         found = next
         marks = evidence
         current = index
+        let wanted = next.isEmpty ? lines(of: evidence) : [:]
+        if wanted != strokes {
+            strokes = wanted
+            redraw()
+        }
         guard !next.isEmpty else {
-            let selections = evidence.compactMap(selection)
-            selections.forEach { $0.color = UIColor(Color(hex: 0x3D9BFF)).withAlphaComponent(0.35) }
-            highlightedSelections = selections.isEmpty ? nil : selections
+            highlightedSelections = nil
             return
         }
         let selections = next.enumerated().compactMap { position, match -> PDFSelection? in
@@ -128,7 +141,16 @@ final class FocusingPDFView: PDFView, PDFPageOverlayViewProvider {
             return selection
         }
         highlightedSelections = selections.isEmpty ? nil : selections
-        if next.indices.contains(index) { focus() }
+        if next.indices.contains(index) { focus(animated: true) }
+    }
+
+    private func lines(of marks: [FindMatch]) -> [Int: [CGRect]] {
+        var lines: [Int: [CGRect]] = [:]
+        for mark in marks.sorted(by: { ($0.page, $0.range.location) < ($1.page, $1.range.location) }) {
+            guard let page = document?.page(at: mark.page), let selection = selection(for: mark) else { continue }
+            lines[mark.page, default: []] += selection.selectionsByLine().map { $0.bounds(for: page) }.filter { !$0.isEmpty }
+        }
+        return lines
     }
 
     func obscure(_ height: CGFloat) {
@@ -160,36 +182,22 @@ final class FocusingPDFView: PDFView, PDFPageOverlayViewProvider {
             return (page, selection.bounds(for: page))
         }
         guard let match, let page = document?.page(at: match.page) else { return nil }
-        return (page, box?.bounds)
+        return (page, box)
     }
 
-    private func focus() {
+    private func focus(animated: Bool = false) {
+        let moves = animated && laidOut != .zero && !UIAccessibility.isReduceMotionEnabled
         Task { [weak self] in
             guard let self, bounds.height > 0, let target = target() else { return }
-            go(to: target.page)
+            let glides = moves && target.rect != nil && visiblePages.contains(target.page)
+            if !glides { go(to: target.page) }
             guard let rect = target.rect, let scroller else { return }
             layoutIfNeeded()
             let visible = max(1, bounds.height - obscured)
             let shift = convert(rect, from: target.page).minY - min(160, visible / 4)
             let top = -scroller.adjustedContentInset.top
             let end = max(top, scroller.contentSize.height + scroller.adjustedContentInset.bottom - scroller.bounds.height)
-            scroller.setContentOffset(CGPoint(x: scroller.contentOffset.x, y: min(end, max(top, scroller.contentOffset.y + shift))), animated: false)
+            scroller.setContentOffset(CGPoint(x: scroller.contentOffset.x, y: min(end, max(top, scroller.contentOffset.y + shift))), animated: glides)
         }
-    }
-}
-
-nonisolated final class BoxAnnotation: PDFAnnotation {
-    override func draw(with box: PDFDisplayBox, in context: CGContext) {
-        context.saveGState()
-        page?.transform(context, for: box)
-        let path = CGPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), cornerWidth: 7, cornerHeight: 7, transform: nil)
-        context.addPath(path)
-        context.setFillColor(CGColor(gray: 0, alpha: 0.06))
-        context.fillPath()
-        context.addPath(path)
-        context.setStrokeColor(CGColor(gray: 0, alpha: 1))
-        context.setLineWidth(2)
-        context.strokePath()
-        context.restoreGState()
     }
 }

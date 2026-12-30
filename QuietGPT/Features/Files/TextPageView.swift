@@ -10,6 +10,7 @@ struct TextPageView: View {
     var obscured: CGFloat = 0
 
     @Environment(\.palette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct Line: Identifiable {
         let id: Int
@@ -18,6 +19,7 @@ struct TextPageView: View {
     }
 
     @State private var lines: [Line] = []
+    @State private var drawn = 0
 
     private var target: NSRange? {
         found.indices.contains(current) ? found[current].range : match?.range
@@ -42,10 +44,33 @@ struct TextPageView: View {
             .contentMargins(.bottom, obscured, for: .scrollContent)
             .onChange(of: Focus(range: target, reveal: reveal, lines: lines.count), initial: true) {
                 guard let target, let line = lines.first(where: { NSIntersectionRange($0.range, target).length > 0 }) else { return }
-                Task { withAnimation(Motion.soft) { proxy.scrollTo(line.id, anchor: UnitPoint(x: 0.5, y: 0.25)) } }
+                Task { withAnimation(reduceMotion ? nil : Motion.soft) { proxy.scrollTo(line.id, anchor: UnitPoint(x: 0.5, y: 0.25)) } }
             }
         }
         .task { lines = split() }
+        .task(id: marks) { await draw() }
+    }
+
+    private func draw() async {
+        let total = marks.reduce(0) { $0 + $1.range.length }
+        drawn = reduceMotion ? total : 0
+        guard total > 0, !reduceMotion else { return }
+        try? await Task.sleep(for: .milliseconds(300))
+        let steps = 40
+        for step in 1...steps where !Task.isCancelled {
+            let part = Double(step) / Double(steps)
+            drawn = Int((Double(total) * part * part * (3 - 2 * part)).rounded())
+            try? await Task.sleep(for: .milliseconds(16))
+        }
+    }
+
+    private func drawnRanges() -> [NSRange] {
+        var left = drawn
+        return marks.map(\.range).sorted { $0.location < $1.location }.compactMap { range in
+            let length = min(left, range.length)
+            left -= length
+            return length > 0 ? NSRange(location: range.location, length: length) : nil
+        }
     }
 
     private struct Focus: Equatable {
@@ -71,8 +96,8 @@ struct TextPageView: View {
             paint(&result, line, match.range, Palette.light.line)
         }
         if found.isEmpty {
-            for mark in marks {
-                paint(&result, line, mark.range, Palette.dark.blue.opacity(0.45))
+            for range in drawnRanges() {
+                paint(&result, line, range, Palette.dark.blue.opacity(0.45))
             }
         }
         for (position, item) in found.enumerated() {

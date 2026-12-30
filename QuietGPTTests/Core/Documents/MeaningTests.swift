@@ -1,4 +1,5 @@
 import Foundation
+import PDFKit
 import Testing
 @testable import QuietGPT
 
@@ -243,6 +244,16 @@ struct MeaningTests {
     @Test func aPeriodThatContinuesIncludesThisYear() {
         let year = Calendar(identifier: .gregorian).component(.year, from: .now)
         #expect(YearSpans.notes(for: [year], in: ["Northwind, 2022 – now", "Alba, 2018 – 2022"]) == ["The year \(year) is in this period: Northwind, 2022 – now"])
+    }
+
+    @Test(arguments: [(0, CGRect(x: 20, y: 40, width: 200, height: 20)), (90, CGRect(x: 340, y: 20, width: 20, height: 200)), (180, CGRect(x: 180, y: 340, width: 200, height: 20))])
+    func aMarkIsOnTheSameWordsWhenThePageIsTurned(rotation: Int, expected: CGRect) {
+        let page = PDFPage()
+        page.setBounds(CGRect(x: 0, y: 0, width: 200, height: 200), for: .mediaBox)
+        page.setBounds(CGRect(x: 0, y: 0, width: 200, height: 200), for: .cropBox)
+        page.rotation = rotation
+        let placed = PageMarks.place(CGRect(x: 10, y: 170, width: 100, height: 10), on: page, in: CGSize(width: 400, height: 400))
+        #expect(placed.integral == expected)
     }
 
     @Test func marksASentenceOverTwoLinesAndNotTheHeading() throws {

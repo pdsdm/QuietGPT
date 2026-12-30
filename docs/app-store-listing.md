@@ -19,13 +19,13 @@ Ask your files, on your iPhone
 ### Promotional text
 
 ```
-New: ask about your own files and see the exact lines behind each answer. The AI runs on your iPhone, also in Airplane Mode. No account and no tracking.
+New: ask hard questions about your files. Get a clear answer, a chart and the exact lines. The AI runs on your iPhone, also in Airplane Mode. No account.
 ```
 
 ### Keywords
 
 ```
-offline,local,on-device,chat,assistant,chatbot,llm,pdf,documents,keyboard,writing,neural engine
+offline,local,on-device,chat,assistant,chatbot,llm,pdf,documents,chart,budget,keyboard,writing
 ```
 
 ### Description
@@ -45,6 +45,8 @@ LOCAL, NOT CLOUD
 
 ASK YOUR FILES
 - Add PDF and text files. Ask in the chat with your own words, in English, Spanish or Catalan.
+- Compare numbers: "Which job offer is better for me?" or "Why was my August bill so high?"
+- When the answer has numbers to compare, QuietGPT can draw a chart. It uses only numbers that are in your files.
 - The answer shows the file and the page. Tap it to see the exact lines, marked in the document.
 - Search all files by meaning, not only by the same words.
 - Your files and their index stay on your iPhone.
@@ -88,6 +90,7 @@ Privacy policy: https://github.com/pdsdm/QuietGPT/blob/main/PRIVACY.md
 
 ```
 - Ask about your own files in the chat. The answer shows the file and the page.
+- See charts of the numbers in your files: bars, lines and shares.
 - Tap the source to see the exact lines, marked in the document.
 - Search your files by meaning.
 - New chat engine inside the app. It runs on the Apple Neural Engine.
@@ -113,13 +116,13 @@ Pregunta a tus archivos
 ### Promotional text
 
 ```
-Nuevo: pregunta sobre tus archivos y mira las frases exactas de cada respuesta. La IA funciona en tu iPhone, también en modo avión. Sin cuentas ni rastreo.
+Nuevo: haz preguntas difíciles sobre tus archivos. Recibe una respuesta clara, un gráfico y las frases exactas. La IA funciona en tu iPhone. Sin cuentas.
 ```
 
 ### Keywords
 
 ```
-sin conexión,local,offline,chat,asistente,chatbot,llm,pdf,documentos,teclado,escribir
+sin conexión,local,offline,chat,asistente,chatbot,llm,pdf,documentos,gráfico,gastos,teclado
 ```
 
 ### Description
@@ -139,6 +142,8 @@ LOCAL, NO EN LA NUBE
 
 PREGUNTA A TUS ARCHIVOS
 - Añade archivos PDF y de texto. Pregunta en el chat con tus palabras, en español, inglés o catalán.
+- Compara números: "¿Qué oferta de trabajo es mejor para mí?" o "¿Por qué subió la luz en agosto?"
+- Si la respuesta tiene números para comparar, QuietGPT puede dibujar un gráfico. Usa solo números que están en tus archivos.
 - La respuesta muestra el archivo y la página. Tócala para ver las frases exactas, marcadas en el documento.
 - Busca en todos los archivos por significado, no solo por las mismas palabras.
 - Tus archivos y su índice se quedan en tu iPhone.
@@ -182,6 +187,7 @@ Política de privacidad: https://github.com/pdsdm/QuietGPT/blob/main/PRIVACY.md
 
 ```
 - Pregunta sobre tus archivos en el chat. La respuesta muestra el archivo y la página.
+- Mira gráficos con los números de tus archivos: barras, líneas y porcentajes.
 - Toca la fuente para ver las frases exactas, marcadas en el documento.
 - Busca en tus archivos por significado.
 - Nuevo motor de chat dentro de la app. Funciona en el Apple Neural Engine.
@@ -192,13 +198,13 @@ Política de privacidad: https://github.com/pdsdm/QuietGPT/blob/main/PRIVACY.md
 
 ## Screenshots
 
-Upload the files in [screenshots/en](app-store/screenshots/en) and [screenshots/es](app-store/screenshots/es) to the 6.9-inch display slot. Each file is 1320 x 2868 pixels, has no alpha channel, and has a number that gives its order.
+Upload the 8 files in [screenshots/en](app-store/screenshots/en) and the 8 files in [screenshots/es](app-store/screenshots/es) to the 6.9-inch display slot. Each file is 1320 x 2868 pixels, has no alpha channel, and has a number that gives its order. App Store Connect makes the smaller sizes from these files.
 
-The files, people, rules and events are sample data. The simulator shows the answers. Their text is a copy of real answers that the app gave on an iPhone 16 Pro Max. The Spanish answer has only its first two sentences.
+The files, people, rules and events are sample data. The screens come from the simulator and the phones are 3D renders. The answers are copies of real answers that the app gave on an iPhone 16 Pro Max. Some answers are shorter than the original. The original Spanish sales answer also had a wrong average, which is not in the image.
 
 ## App preview
 
-Upload [preview/en.mp4](app-store/preview/en.mp4) and [preview/es.mp4](app-store/preview/es.mp4) to the 6.9-inch display slot, before the screenshots. Each video is 886 x 1920 pixels, 30 frames per second, and has a silent sound track. The answers in it stream faster than on an iPhone.
+Upload [preview/en.mp4](app-store/preview/en.mp4) and [preview/es.mp4](app-store/preview/es.mp4) to the 6.9-inch display slot, before the screenshots. Each video is 886 x 1920 pixels, 24 seconds, 30 frames per second, and has a silent sound track. It shows only screens of the app, because Apple does not accept other film in a preview. The answers in it stream faster than on an iPhone.
 
 ## Other values
 

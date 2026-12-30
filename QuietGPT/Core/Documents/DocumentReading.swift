@@ -40,7 +40,7 @@ nonisolated enum DocumentReading {
     }
 
     static func isPageNumber(_ line: String?) -> Bool {
-        line?.range(of: #"^\W*(p\.|page|p[aá]g(ina|\.)?)?\s*\d{1,4}(\s*(/|of|de)\s*\d{1,4})?\W*$"#, options: [.regularExpression, .caseInsensitive]) != nil
+        line?.range(of: #"^[\s\-–—|]*(p\.|page|p[aá]g(ina|\.)?)?\s*\d{1,4}(\s*(/|of|de)\s*\d{1,4})?[\s\-–—|.]*$"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     static func box(on page: PDFPage, range: NSRange) -> CGRect? {

@@ -42,6 +42,7 @@ struct AskPanel: View {
     let close: () -> Void
 
     @Environment(\.palette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var answerHeight: CGFloat = 0
 
     var body: some View {
@@ -62,6 +63,7 @@ struct AskPanel: View {
                 pages(match)
                     .padding(.horizontal, 12)
                     .padding(.bottom, 8)
+                    .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: .leading)))
             }
             field
         }
@@ -75,6 +77,8 @@ struct AskPanel: View {
                 .allowsHitTesting(false)
         }
         .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
+        .animation(reduceMotion ? nil : Motion.soft, value: reader.asked)
+        .animation(reduceMotion ? nil : Motion.soft, value: reader.match)
         .accessibilityElement(children: .contain)
     }
 
@@ -114,6 +118,7 @@ struct AskPanel: View {
                 point()
             } label: {
                 Text("Page \(match.page + 1)")
+                    .contentTransition(.numericText(value: Double(match.page)))
                     .font(QuietGPTFont.subheadline)
                     .foregroundStyle(palette.text)
                     .padding(.horizontal, 16)
@@ -128,6 +133,7 @@ struct AskPanel: View {
                     Button { reader.step(-1) } label: { Image(systemName: "chevron.up") }
                         .accessibilityLabel("Previous match")
                     Text("\(reader.current + 1)/\(reader.matches.count)")
+                        .contentTransition(.numericText(value: Double(reader.current)))
                         .font(QuietGPTFont.monoSmall)
                         .foregroundStyle(palette.text2)
                     Button { reader.step(1) } label: { Image(systemName: "chevron.down") }

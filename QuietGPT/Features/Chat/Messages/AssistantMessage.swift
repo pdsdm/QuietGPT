@@ -7,6 +7,7 @@ struct AssistantMessage: View {
     var tools: [ToolActivity] = []
     var thoughtOpen = false
     var isLatest = false
+    var isNew = false
     var onRegenerate: (() -> Void)?
     var page: Int?
     var source: String?
@@ -15,7 +16,9 @@ struct AssistantMessage: View {
     var onOpenPDF: (() -> Void)?
 
     @Environment(\.palette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var copied = false
+    @State private var arrived = false
     @State private var expanded: Bool?
 
     var body: some View {
@@ -29,6 +32,14 @@ struct AssistantMessage: View {
             MarkdownView(text: text)
             if let page {
                 pill(source.map { "\($0), p. \(page)" } ?? "Page \(page)", symbol: "doc.text.magnifyingglass", action: onOpenPage)
+                    .opacity(waits ? 0 : 1)
+                    .scaleEffect(waits ? 0.86 : 1, anchor: .leading)
+                    .offset(y: waits ? 8 : 0)
+                    .symbolEffect(.bounce, value: arrived)
+                    .onAppear {
+                        guard isNew, !reduceMotion, !arrived else { return }
+                        withAnimation(Motion.release.delay(0.15)) { arrived = true }
+                    }
             }
             if hasPDF, let onOpenPDF {
                 pill("Open PDF", symbol: "doc.richtext", action: onOpenPDF)
@@ -76,6 +87,8 @@ struct AssistantMessage: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    private var waits: Bool { isNew && !arrived && !reduceMotion }
 
     private func pill(_ title: LocalizedStringKey, symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {

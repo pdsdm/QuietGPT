@@ -6,6 +6,7 @@ struct FileResults: View {
     let open: (SearchHit) -> Void
 
     @Environment(\.palette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScrollView {
@@ -21,8 +22,10 @@ struct FileResults: View {
                 }
                 ForEach(hits) { hit in
                     row(hit)
+                        .transition(.opacity)
                 }
             }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: hits.map(\.id))
         }
     }
 

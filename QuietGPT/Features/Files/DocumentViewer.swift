@@ -115,6 +115,8 @@ struct DocumentViewer: View {
                         .foregroundStyle(palette.text)
                         .lineLimit(1)
                     Text(verbatim: "\(min(page + 1, pageCount)) / \(pageCount)")
+                        .contentTransition(.numericText(value: Double(page)))
+                        .animation(reduceMotion ? nil : Motion.quick, value: page)
                         .font(QuietGPTFont.mono)
                         .foregroundStyle(palette.text2)
                 }

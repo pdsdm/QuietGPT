@@ -249,6 +249,7 @@ struct ChatScreen: View {
                                     tools: message.tools,
                                     thoughtOpen: controller.openThoughts.contains(message.id),
                                     isLatest: message.id == lastAssistant && !controller.isResponding,
+                                    isNew: message.id == lastAssistant && message.createdAt.timeIntervalSinceNow > -2,
                                     onRegenerate: controller.regenerate,
                                     page: page(of: message),
                                     source: source(of: message),

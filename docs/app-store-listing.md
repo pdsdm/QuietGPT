@@ -13,35 +13,47 @@ QuietGPT - Private AI
 ### Subtitle
 
 ```
-Local AI chat, no internet
+Ask your files, on your iPhone
 ```
 
 ### Promotional text
 
 ```
-An AI that runs on your iPhone, not on a server. Chat, write and ask questions in Airplane Mode. No account, no tracking, and the full source code is public.
+New: ask about your own files and see the exact lines behind each answer. The AI runs on your iPhone, also in Airplane Mode. No account and no tracking.
 ```
 
 ### Keywords
 
 ```
-offline,local,on-device,chat,assistant,chatbot,llm,secure,no internet,keyboard,writing,neural engine
+offline,local,on-device,chat,assistant,chatbot,llm,pdf,documents,keyboard,writing,neural engine
 ```
 
 ### Description
 
 ```
-QuietGPT is a private AI that runs on your iPhone. It does not send your words to a server. It works in Airplane Mode.
+QuietGPT is a private AI that runs on your iPhone. The AI is inside the app, so it also works in Airplane Mode.
 
 Ask questions, write, plan and think in a chat that stays on your iPhone. Then use the same AI in any app with the QuietGPT keyboard.
 
 LOCAL, NOT CLOUD
-- The AI runs on your iPhone with Apple Foundation Models.
+- The chat runs on your iPhone. The keyboard uses Apple Foundation Models, also on your iPhone.
 - It works with no internet connection.
-- No account, no server, no analytics and no ads.
+- No account, no server of ours, no analytics and no ads.
 - Your chats stay on your iPhone, and you can search them.
 - Backups do not include your chats, so they do not move to a new iPhone.
 - Face ID lock and Delete all data are built in.
+
+ASK YOUR FILES
+- Add PDF and text files. Ask in the chat with your own words, in English, Spanish or Catalan.
+- The answer shows the file and the page. Tap it to see the exact lines, marked in the document.
+- Search all files by meaning, not only by the same words.
+- Your files and their index stay on your iPhone.
+
+YOUR CALENDAR
+- See your week, your events and your free time in one place.
+
+WEB SEARCH FOR CURRENT FACTS
+For questions about current facts, such as prices or the weather, QuietGPT can search the web automatically. It then sends the text of your question to a search service. It does not send your files. You can turn automatic search off in Settings.
 
 APPLE NEURAL ENGINE
 In our recorded tests on iPhone 16 Pro Max, chat replies ran on the Apple Neural Engine. iOS selects the hardware. The method, the data and the limits of the tests are public in the repository.
@@ -62,7 +74,7 @@ The full source code is public under the MIT License. You do not have to accept 
 https://github.com/pdsdm/QuietGPT
 
 REQUIREMENTS
-iPhone 15 Pro, iPhone 15 Pro Max, iPhone Air, or iPhone 16 or later, with iOS 26 or later. Apple Intelligence must be on and must finish its download. QuietGPT does not include this download.
+iPhone 15 Pro, iPhone 15 Pro Max, iPhone Air, or iPhone 16 or later, with iOS 26 or later. The app is large because the AI is inside it. The first start needs up to about 1 minute of setup. Keyboard rewrites also need Apple Intelligence to be on and downloaded.
 
 SUPPORT
 Questions and bug reports: https://github.com/pdsdm/QuietGPT/issues
@@ -70,6 +82,18 @@ Questions and bug reports: https://github.com/pdsdm/QuietGPT/issues
 NOTE: AI text can contain errors. Read each reply before you use it. QuietGPT does not give medical, legal or financial advice.
 
 Privacy policy: https://github.com/pdsdm/QuietGPT/blob/main/PRIVACY.md
+```
+
+### What's New in 1.1
+
+```
+- Ask about your own files in the chat. The answer shows the file and the page.
+- Tap the source to see the exact lines, marked in the document.
+- Search your files by meaning.
+- New chat engine inside the app. It runs on the Apple Neural Engine.
+- New Calendar tab.
+- Web search for current facts. You can turn it off in Settings.
+- New design and smoother animations.
 ```
 
 ## Spanish (Spain)
@@ -83,35 +107,47 @@ QuietGPT - IA privada
 ### Subtitle
 
 ```
-Chat de IA local, sin internet
+Pregunta a tus archivos
 ```
 
 ### Promotional text
 
 ```
-Una IA que funciona en tu iPhone, no en un servidor. Chatea, escribe y pregunta en modo avión. Sin cuentas ni rastreo, y todo el código fuente es público.
+Nuevo: pregunta sobre tus archivos y mira las frases exactas de cada respuesta. La IA funciona en tu iPhone, también en modo avión. Sin cuentas ni rastreo.
 ```
 
 ### Keywords
 
 ```
-sin conexión,local,offline,chat,asistente,chatbot,llm,seguro,sin internet,teclado,escribir
+sin conexión,local,offline,chat,asistente,chatbot,llm,pdf,documentos,teclado,escribir
 ```
 
 ### Description
 
 ```
-QuietGPT es una IA privada que funciona en tu iPhone. No envía tus palabras a un servidor. Funciona en modo avión.
+QuietGPT es una IA privada que funciona en tu iPhone. La IA está dentro de la app, por eso también funciona en modo avión.
 
 Pregunta, escribe, planifica y piensa en un chat que se queda en tu iPhone. Después usa la misma IA en cualquier app con el teclado de QuietGPT.
 
 LOCAL, NO EN LA NUBE
-- La IA funciona en tu iPhone con Apple Foundation Models.
+- El chat funciona en tu iPhone. El teclado usa Apple Foundation Models, también en tu iPhone.
 - Funciona sin conexión a internet.
-- Sin cuentas, servidores, analíticas ni anuncios.
+- Sin cuentas, servidores nuestros, analíticas ni anuncios.
 - Tus chats se quedan en tu iPhone y puedes buscarlos.
 - Las copias de seguridad no incluyen tus chats, por lo que no pasan a un iPhone nuevo.
 - Incluye bloqueo con Face ID y la opción Eliminar todos los datos.
+
+PREGUNTA A TUS ARCHIVOS
+- Añade archivos PDF y de texto. Pregunta en el chat con tus palabras, en español, inglés o catalán.
+- La respuesta muestra el archivo y la página. Tócala para ver las frases exactas, marcadas en el documento.
+- Busca en todos los archivos por significado, no solo por las mismas palabras.
+- Tus archivos y su índice se quedan en tu iPhone.
+
+TU CALENDARIO
+- Mira tu semana, tus eventos y tu tiempo libre en un solo sitio.
+
+BÚSQUEDA WEB PARA DATOS ACTUALES
+Para preguntas sobre datos actuales, como precios o el tiempo, QuietGPT puede buscar en la web automáticamente. En ese caso envía el texto de tu pregunta a un servicio de búsqueda. No envía tus archivos. Puedes desactivar la búsqueda automática en Ajustes.
 
 APPLE NEURAL ENGINE
 En nuestras pruebas registradas en un iPhone 16 Pro Max, las respuestas del chat se ejecutaron en el Apple Neural Engine. iOS selecciona el hardware. El método, los datos y los límites de las pruebas son públicos en el repositorio.
@@ -132,7 +168,7 @@ Todo el código fuente es público, con licencia MIT. No tienes que aceptar nues
 https://github.com/pdsdm/QuietGPT
 
 REQUISITOS
-iPhone 15 Pro, iPhone 15 Pro Max, iPhone Air, o iPhone 16 o posterior, con iOS 26 o posterior. Apple Intelligence debe estar activado y debe terminar su descarga. QuietGPT no incluye esta descarga.
+iPhone 15 Pro, iPhone 15 Pro Max, iPhone Air, o iPhone 16 o posterior, con iOS 26 o posterior. La app ocupa mucho porque la IA está dentro. El primer inicio necesita hasta 1 minuto de preparación. Para reescribir con el teclado, Apple Intelligence también debe estar activado y descargado.
 
 SOPORTE
 Preguntas e informes de errores: https://github.com/pdsdm/QuietGPT/issues
@@ -142,11 +178,27 @@ NOTA: Los textos de IA pueden contener errores. Lee cada respuesta antes de usar
 Política de privacidad: https://github.com/pdsdm/QuietGPT/blob/main/PRIVACY.md
 ```
 
+### Novedades de la versión 1.1
+
+```
+- Pregunta sobre tus archivos en el chat. La respuesta muestra el archivo y la página.
+- Toca la fuente para ver las frases exactas, marcadas en el documento.
+- Busca en tus archivos por significado.
+- Nuevo motor de chat dentro de la app. Funciona en el Apple Neural Engine.
+- Nueva pestaña Calendario.
+- Búsqueda web para datos actuales. Puedes desactivarla en Ajustes.
+- Nuevo diseño y animaciones más suaves.
+```
+
 ## Screenshots
 
 Upload the files in [screenshots/en](app-store/screenshots/en) and [screenshots/es](app-store/screenshots/es) to the 6.9-inch display slot. Each file is 1320 x 2868 pixels, has no alpha channel, and has a number that gives its order.
 
-The chat image shows a sample reply, because the simulator has no Apple Intelligence. The people and rules are sample data. The "To:" field had a simulator loading shape, which was painted out.
+The files, people, rules and events are sample data. The simulator shows the answers. Their text is a copy of real answers that the app gave on an iPhone 16 Pro Max. The Spanish answer has only its first two sentences.
+
+## App preview
+
+Upload [preview/en.mp4](app-store/preview/en.mp4) and [preview/es.mp4](app-store/preview/es.mp4) to the 6.9-inch display slot, before the screenshots. Each video is 886 x 1920 pixels, 30 frames per second, and has a silent sound track. The answers in it stream faster than on an iPhone.
 
 ## Other values
 
@@ -163,7 +215,7 @@ Answer each question in App Store Connect from the form's own text. These values
 | Category | Answer | Reason |
 |---|---|---|
 | Parental Controls, Age Assurance | No | The app has neither control |
-| Unrestricted Web Access | No | The app has no browser and no network code |
+| Unrestricted Web Access | Check again for 1.1 | The web agent opens web pages, and the chat can search the web |
 | User-Generated Content | No | The app has no public or shared content area |
 | Social Media | No | The app has no social function |
 | Messaging and Chat | No | This category is for people who talk to each other. The chat has no other users |

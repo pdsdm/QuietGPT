@@ -130,7 +130,7 @@ nonisolated struct ChatChart: Equatable {
 
     private static func resolvedSeries(_ wire: Wire) -> [Series]? {
         let entries: [Wire.Entry]
-        if let series = wire.series {
+        if let series = wire.series ?? wire.data {
             entries = series
         } else if let values = wire.values {
             entries = [Wire.Entry(name: nil, values: values)]
@@ -139,7 +139,7 @@ nonisolated struct ChatChart: Equatable {
         }
         var result: [Series] = []
         for entry in entries {
-            let given = entry.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let given = (entry.name ?? entry.category)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let name = given.isEmpty ? (entries.count == 1 ? wire.title : "") : given
             let values = entry.values.compactMap(numberValue)
             guard values.count == entry.values.count else { return nil }
@@ -175,6 +175,7 @@ nonisolated struct ChatChart: Equatable {
 private nonisolated struct Wire: Decodable {
     struct Entry: Decodable {
         let name: String?
+        var category: String?
         let values: [WireCell]
     }
 
@@ -183,6 +184,7 @@ private nonisolated struct Wire: Decodable {
     let unit: String?
     let labels: [String]
     let series: [Entry]?
+    let data: [Entry]?
     let values: [WireCell]?
     let note: String?
 }

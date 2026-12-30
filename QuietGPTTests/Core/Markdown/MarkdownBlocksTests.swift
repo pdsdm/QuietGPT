@@ -125,6 +125,86 @@ struct MarkdownBlocksTests {
         #expect(ChatChart.number("~2 millones") == nil)
     }
 
+    private func chart(in answer: String) -> ChatChart? {
+        MarkdownBlocks.parse(answer).lazy.compactMap { block in
+            if case .chart(let chart) = block.kind { chart } else { nil }
+        }.first
+    }
+
+    @Test func drawsALineForMonthsAndKeepsTheTable() throws {
+        let answer = AnswerCharts.finished("From your bill:\n\n| Month | Cost (€) |\n|---|---|\n| January | 96 |\n| February | 88 |\n| **March** | **71** |\n\nMarch was low.", documents: "January: 96 € February: 88 € March: 71 €")
+        let chart = try #require(chart(in: answer))
+        #expect(chart.type == .line)
+        #expect(chart.title == "Cost")
+        #expect(chart.unit == "€")
+        #expect(chart.series.first?.values == [96, 88, 71])
+        #expect(answer.hasSuffix("| **March** | **71** |"))
+    }
+
+    @Test func drawsAListOfAmounts() throws {
+        let answer = AnswerCharts.finished("Based on the contract, your monthly costs were:\n\n- January: 96 €\n- February: 88 €\n- March: 71 €\n- **April:** **54 €**\n\nApril was low.", documents: "96 88 71 54")
+        let chart = try #require(chart(in: answer))
+        #expect(chart.type == .line)
+        #expect(chart.title == "Your monthly costs")
+        #expect(chart.unit == "€")
+        #expect(chart.labels.last == "April")
+        #expect(answer.contains("- January: 96 €"))
+        let short = "- Rent: 940 €\n- Food: 460 €\n- Bills: 160 €"
+        #expect(AnswerCharts.finished(short, documents: "940 460 160") == short)
+    }
+
+    @Test func shortensTheMonthsOfALongChart() {
+        let months = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio"]
+        let rows = months.enumerated().map { "| \($0.element) | \($0.offset + 10) |" }.joined(separator: "\n")
+        let answer = AnswerCharts.finished("| Mes | Costo |\n|---|---|\n" + rows, documents: "10 11 12 13 14 15 16")
+        #expect(chart(in: answer)?.labels == ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul"])
+        #expect(answer.contains("| Enero | 10 |"))
+    }
+
+    @Test func readsUnitsInCellsAndNames() throws {
+        let runs = AnswerCharts.finished("| Week | Long run |\n|---|---|\n| 1 | 8 km |\n| 2 | 10 km |\n| 3 | 12 km |", documents: "8 10 12")
+        #expect(chart(in: runs)?.unit == "km")
+        let sales = AnswerCharts.finished("**Sales**\n\n| Product | Q1 (€1.000) | Q2 (€1.000) |\n|---|---|---|\n| Machines | 120 | 135 |\n| Subscriptions | 40 | 62 |", documents: "120 135 40 62")
+        #expect(chart(in: sales)?.labels == ["Q1", "Q2"])
+        #expect(chart(in: sales)?.unit == "€1.000")
+    }
+
+    @Test func drawsAPieForShares() throws {
+        let answer = AnswerCharts.finished("**Budget:**\n\n| Category | Amount (€) | Share (%) |\n|---|---|---|\n| Rent | 940 | 67.1% |\n| Food | 460 | 32.9% |\n\nSave on food.", documents: "Rent: 940 € Food: 460 €")
+        let chart = try #require(chart(in: answer))
+        #expect(chart.type == .pie)
+        #expect(chart.title == "Budget")
+        #expect(chart.series.first?.values == [940, 460])
+        #expect(!answer.contains("|"))
+        #expect(!answer.contains("**Budget"))
+    }
+
+    @Test func drawsOneSeriesForEachRow() throws {
+        let table = "| Product | Q1 | Q2 |\n|---|---|---|\n| Machines | 120 | 135 |\n| Subscriptions | 40 | 62 |"
+        let chart = try #require(chart(in: AnswerCharts.finished("**Sales**\n\n" + table, documents: "120 135 40 62")))
+        #expect(chart.labels == ["Q1", "Q2"])
+        #expect(chart.series.map(\.name) == ["Machines", "Subscriptions"])
+        #expect(chart.series.map(\.values) == [[120, 135], [40, 62]])
+    }
+
+    @Test func readsAChartWrittenAsCode() throws {
+        let code = "```json\n{\"type\":\"bar\",\"title\":\"Sales\",\"labels\":[\"Q1\",\"Q2\"],\"data\":[{\"category\":\"Machines\",\"values\":[120,135]}],\"note\":\"Total 999\"}\n```"
+        let answer = AnswerCharts.finished("Sales:\n\n| Product | Q1 | Q2 |\n|---|---|---|\n| Machines | 120 | 135 |\n\n\(code)\n\nMore.", documents: "120 and 135")
+        #expect(chart(in: answer)?.series.first?.name == "Machines")
+        #expect(!answer.contains("999"))
+        #expect(answer.hasSuffix("More."))
+        #expect(AnswerCharts.marked("```json\n{\"type\":\"bar\"") == "```chart\n{\"type\":\"bar\"")
+        #expect(AnswerCharts.marked("```json\n{\"name\":\"bar\"") == "```json\n{\"name\":\"bar\"")
+    }
+
+    @Test func drawsNoChartWithNumbersThatAreNotInTheFiles() {
+        let table = "| Month | Cost |\n|---|---|\n| January | 96 |\n| February | 12 |"
+        #expect(AnswerCharts.finished(table, documents: "January: 96 €") == table)
+        let offers = "| Attribute | Northwind | Alba |\n|---|---|---|\n| Salary | €52,000 / year | €47,000 / year |\n| Holidays | 23 days | 30 days |"
+        #expect(AnswerCharts.finished(offers, documents: "52,000 47,000 23 30") == offers)
+        #expect(AnswerCharts.finished("Just text.", documents: "1") == "Just text.")
+    }
+
     @Test func removesOnlyBrokenCharts() {
         let good = "```chart\n{\"type\":\"bar\",\"title\":\"T\",\"labels\":[\"a\",\"b\"],\"values\":[1,2]}\n```"
         let bad = "```chart\n{\"type\":\"bar\",\"value\":1}\n```"

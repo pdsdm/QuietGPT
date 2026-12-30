@@ -153,6 +153,7 @@ final class CoreMLTextEngine: TextEngine {
         let next = LFMPrompt.next(prompt: prompt, thinking: thinking)
         let maxTokens = thinking ? LFMPrompt.detailedTokens : LFMPrompt.replyTokens
         let turns = history.count
+        let documents = options.readsOneFile ? "" : options.localDocuments
         let cancelled = OSAllocatedUnfairLock(initialState: false)
         running = cancelled
         return AsyncThrowingStream { continuation in
@@ -181,14 +182,16 @@ final class CoreMLTextEngine: TextEngine {
                                 onThought(thought)
                             }
                         }
-                        let clean = LFMPrompt.clean(text, thinking: thinking, final: false, prompt: prompt)
+                        let part = LFMPrompt.clean(text, thinking: thinking, final: false, prompt: prompt)
+                        let clean = documents.isEmpty ? part : AnswerCharts.marked(part)
                         if !clean.isEmpty, clean != shown {
                             shown = clean
                             continuation.yield(clean)
                         }
                     }
                     Self.markLoaded()
-                    let final = LFMPrompt.clean(raw, thinking: thinking, final: true, prompt: prompt)
+                    let whole = LFMPrompt.clean(raw, thinking: thinking, final: true, prompt: prompt)
+                    let final = documents.isEmpty ? whole : AnswerCharts.finished(whole, documents: documents)
                     if final != shown {
                         continuation.yield(final)
                     }

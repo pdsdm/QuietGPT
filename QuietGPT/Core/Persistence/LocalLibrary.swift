@@ -190,6 +190,9 @@ final class LocalLibrary {
             places += found.map { DocumentPlace(fileID: file.id, passage: $0) }
         }
         guard !excerpts.isEmpty else { return nil }
+        for (id, passages) in await periodLines(for: question, in: places) {
+            excerpts[id] = PassageIndex.excerpt(passages, limit: 1150, numbered: true)
+        }
         for (id, notes) in await yearNotes(for: question, in: places) {
             excerpts[id] = notes + "\n" + (excerpts[id] ?? "")
         }
@@ -201,7 +204,7 @@ final class LocalLibrary {
     func recall(_ question: String, asked: Bool) async -> Reading? {
         let floor = asked ? Self.askedFloor : SearchIntent.mayBeInFiles(question) ? Self.personalFloor : Self.generalFloor
         let career = SearchIntent.asksCareer(question)
-        let found = await meaning.search(career ? question + " Experience" : question, in: Set(files.map(\.id)), floor: career ? Self.askedFloor : floor, limit: 6)
+        let found = await meaning.search(career ? question + " Experience" : question, in: Set(files.map(\.id)), floor: career ? floor - Self.nameBonus : floor, limit: 6)
         var hits = focused(found, question: question).filter { $0.score >= floor }
         guard let best = hits.first else { return nil }
         let known = hits.filter { $0.fileID == best.fileID }.map(\.passage)
@@ -211,9 +214,10 @@ final class LocalLibrary {
         for hit in hits where !order.contains(hit.fileID) { order.append(hit.fileID) }
         let places = hits.map { DocumentPlace(fileID: $0.fileID, passage: $0.passage) }
         let notes = await yearNotes(for: question, in: places)
+        let lined = await periodLines(for: question, in: places)
         var parts = order.prefix(3).compactMap { id -> String? in
             guard let file = files.first(where: { $0.id == id }) else { return nil }
-            let passages = hits.filter { $0.fileID == id }.map(\.passage)
+            let passages = lined[id] ?? hits.filter { $0.fileID == id }.map(\.passage)
             let years = notes[id].map { $0 + "\n" } ?? ""
             return "\(file.name):\n\(years)\(PassageIndex.excerpt(passages, limit: 1150, numbered: true))"
         }
@@ -223,9 +227,25 @@ final class LocalLibrary {
         return (ToolHTTP.untrustedText(parts.joined(separator: "\n\n"), limit: 4400), places)
     }
 
+    private func periodLines(for question: String, in places: [DocumentPlace]) async -> [UUID: [Passage]] {
+        guard SearchIntent.asksCareer(question) || !YearSpans.asked(in: question).isEmpty else { return [:] }
+        var passages: [UUID: [Passage]] = [:]
+        for place in places {
+            guard let file = files.first(where: { $0.id == place.fileID }) else { continue }
+            let pages = await PageStore.shared.pages(of: file, original: original(file))
+            guard pages.indices.contains(place.page) else { continue }
+            let page = pages[place.page] as NSString
+            let text = page.substring(with: NSIntersectionRange(place.range, NSRange(location: 0, length: page.length)))
+            let kept = YearSpans.spans(in: text).isEmpty ? PassageIndex.joined(text.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }) : text
+            passages[file.id, default: []].append(Passage(page: place.page, range: place.range, text: kept))
+        }
+        return passages
+    }
+
     private func yearNotes(for question: String, in places: [DocumentPlace]) async -> [UUID: String] {
         let years = YearSpans.asked(in: question)
-        guard !years.isEmpty else { return [:] }
+        let current = years.isEmpty && SearchIntent.asksCurrentJob(question)
+        guard current || !years.isEmpty else { return [:] }
         var notes: [UUID: [String]] = [:]
         for place in places {
             guard let file = files.first(where: { $0.id == place.fileID }) else { continue }
@@ -233,7 +253,8 @@ final class LocalLibrary {
             guard pages.indices.contains(place.page) else { continue }
             let page = pages[place.page] as NSString
             let range = NSIntersectionRange(place.range, NSRange(location: 0, length: page.length))
-            for note in YearSpans.notes(for: years, in: page.substring(with: range).components(separatedBy: .newlines)) where notes[file.id]?.contains(note) != true {
+            let lines = page.substring(with: range).components(separatedBy: .newlines)
+            for note in current ? YearSpans.current(in: lines) : YearSpans.notes(for: years, in: lines) where notes[file.id]?.contains(note) != true {
                 notes[file.id, default: []].append(note)
             }
         }

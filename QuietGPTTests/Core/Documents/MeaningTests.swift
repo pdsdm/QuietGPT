@@ -171,6 +171,8 @@ struct MeaningTests {
         ("Where did I work?", ["CV.pdf"]),
         ("¿Dónde trabajo ahora?", ["CV.pdf"]),
         ("what was my job in 2019", ["CV.pdf"]),
+        ("what is my job", ["CV.pdf"]),
+        ("¿Cuál es mi trabajo?", ["CV.pdf"]),
         ("¿En qué empresa estaba en 2020?", ["CV.pdf"]),
         ("On vaig treballar el 2021?", ["CV.pdf"]),
         ("compare my rental deposit and my hotel deposit", ["Rental contract.pdf", "Lisbon trip.pdf"]),
@@ -195,6 +197,12 @@ struct MeaningTests {
         let found = try #require(await library.recall("¿Dónde trabajé en 2019?", asked: false))
         #expect(found.context.contains("The year 2019 is in this period: Product designer, Alba Studio, 2018 – 2022"))
         #expect(!found.context.contains("in this period: Lead designer"))
+        for question in ["¿Dónde trabajo ahora?", "Where do I work now?", "On treballo?"] {
+            let now = try #require(await library.recall(question, asked: false))
+            #expect(now.context.contains("This period continues today: Lead designer, Northwind"))
+            #expect(!now.context.contains("continues today: Product designer"))
+            #expect(now.context.contains("2022 – now\nProduct designer, Alba Studio, 2018 – 2022\n"))
+        }
         let named = try #require(await library.passages(for: "@CV.pdf ¿dónde trabajé en 2019?", previous: nil))
         #expect(named.context.contains("The year 2019 is in this period: Product designer, Alba Studio"))
     }
@@ -225,6 +233,16 @@ struct MeaningTests {
     ])
     func knowsWhenAQuestionIsAboutTheUsersJob(question: String, career: Bool) {
         #expect(SearchIntent.asksCareer(question) == career)
+    }
+
+    @Test(arguments: [("¿Dónde trabajo ahora?", true), ("Where do I work?", true), ("what is my job", true), ("¿Cuál era mi trabajo?", false), ("Where did I work in 2019?", false), ("who is the king now", false)])
+    func knowsWhenAQuestionIsAboutTheCurrentJob(question: String, current: Bool) {
+        #expect(SearchIntent.asksCurrentJob(question) == current)
+    }
+
+    @Test func aPeriodThatContinuesIncludesThisYear() {
+        let year = Calendar(identifier: .gregorian).component(.year, from: .now)
+        #expect(YearSpans.notes(for: [year], in: ["Northwind, 2022 – now", "Alba, 2018 – 2022"]) == ["The year \(year) is in this period: Northwind, 2022 – now"])
     }
 
     @Test func marksASentenceOverTwoLinesAndNotTheHeading() throws {

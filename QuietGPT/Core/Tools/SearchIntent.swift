@@ -122,6 +122,16 @@ nonisolated enum SearchIntent {
         return !asksAmount(prompt) && [personal, career].allSatisfy { $0.contains { $0.firstMatch(in: text, range: range) != nil } }
     }
 
+    private static let present = compile([
+        #"\b(ahora|actual\w*|hoy|ara|avui|now|current\w*|today|treballo|do i work|am i working|is my|es mi|es la meva)\b|\b(donde|en que \w+) trabajo\b"#,
+    ])
+
+    static func asksCurrentJob(_ prompt: String) -> Bool {
+        let text = ToolRouter.normalized(prompt)
+        let range = NSRange(text.startIndex..., in: text)
+        return asksCareer(prompt) && present.contains { $0.firstMatch(in: text, range: range) != nil }
+    }
+
     private static let money = compile([
         #"\d\s*(€|\$|£|eur\b|euros?\b|usd\b|dollars?\b)|[€$£]\s*\d"#,
     ])

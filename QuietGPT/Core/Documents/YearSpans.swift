@@ -4,6 +4,7 @@ nonisolated enum YearSpans {
     struct Span: Equatable {
         let years: ClosedRange<Int>
         let text: String
+        var continues = false
     }
 
     private static let longest = 60
@@ -28,9 +29,9 @@ nonisolated enum YearSpans {
         let whole = text as NSString
         let range = NSRange(location: 0, length: whole.length)
         var found: [(range: NSRange, span: Span)] = []
-        func add(_ match: NSTextCheckingResult, from start: Int, to end: Int) {
+        func add(_ match: NSTextCheckingResult, from start: Int, to end: Int, continues: Bool) {
             guard start <= end, end - start <= longest else { return }
-            found.append((match.range, Span(years: start...end, text: whole.substring(with: match.range).trimmingCharacters(in: .whitespacesAndNewlines))))
+            found.append((match.range, Span(years: start...end, text: whole.substring(with: match.range).trimmingCharacters(in: .whitespacesAndNewlines), continues: continues)))
         }
         func number(_ match: NSTextCheckingResult, _ group: Int) -> Int? {
             match.range(at: group).location == NSNotFound ? nil : Int(whole.substring(with: match.range(at: group)))
@@ -38,11 +39,11 @@ nonisolated enum YearSpans {
         for match in closed?.matches(in: text, range: range) ?? [] {
             guard let start = number(match, 1) else { continue }
             let end = number(match, 2) ?? number(match, 3).map { start / 100 * 100 + $0 } ?? now
-            add(match, from: start, to: end)
+            add(match, from: start, to: end, continues: match.range(at: 4).location != NSNotFound)
         }
         for match in open?.matches(in: text, range: range) ?? [] {
             guard let start = number(match, 1), !found.contains(where: { NSIntersectionRange($0.range, match.range).length > 0 }) else { continue }
-            add(match, from: start, to: now)
+            add(match, from: start, to: now, continues: true)
         }
         return found.sorted { $0.range.location < $1.range.location }.map(\.span)
     }
@@ -56,9 +57,15 @@ nonisolated enum YearSpans {
     static func notes(for years: [Int], in lines: [String]) -> [String] {
         years.flatMap { year in
             lines.compactMap { line in
-                spans(in: line).contains { $0.years.contains(year) && $0.years.count > 1 && $0.years.lowerBound != year && $0.years.upperBound != year }
+                spans(in: line).contains { $0.years.contains(year) && $0.years.count > 1 && $0.years.lowerBound != year && ($0.continues || $0.years.upperBound != year) }
                     ? "The year \(year) is in this period: \(line.trimmingCharacters(in: .whitespaces).prefix(160))" : nil
             }
+        }
+    }
+
+    static func current(in lines: [String]) -> [String] {
+        lines.compactMap { line in
+            spans(in: line).contains(where: \.continues) ? "This period continues today: \(line.trimmingCharacters(in: .whitespaces).prefix(160))" : nil
         }
     }
 }

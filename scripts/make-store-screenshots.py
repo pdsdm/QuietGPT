@@ -1,4 +1,3 @@
-import importlib.util
 import sys
 from pathlib import Path
 
@@ -8,93 +7,67 @@ ROOT = Path(__file__).resolve().parent.parent
 FONT = ROOT / "Rewrite/Fonts/Geist-SemiBold.ttf"
 
 CANVAS = (1320, 2868)
-PHONE_WIDTH = 1060
-BOTTOM_MARGIN = 96
-CAPTION_TOP = 150
-CAPTION_MAX_WIDTH = 1180
-CAPTION_SIZE = 104
-LINE_GAP = 22
-TOP_COLOR = 26
-BOTTOM_COLOR = 0
+CAPTION_TOP = 170
+CAPTION_MAX_WIDTH = 1200
+CAPTION_SIZE = 124
+LINE_GAP = 20
+GLOW = 46
 
-SHOTS = ["chat", "document", "files", "calendar", "keyboard", "settings"]
+SHOTS = ["sales", "power", "budget", "document", "offers", "calendar", "keyboard", "settings"]
 
 CAPTIONS = {
     "en": {
-        "chat": "Ask your files\non your iPhone",
-        "document": "See the lines\nbehind the answer",
-        "files": "Search by meaning,\nnot only by words",
+        "sales": "Hard questions.\nClear answers.",
+        "power": "A year of bills\nin one chart",
+        "budget": "See where\nyour money goes",
+        "document": "See the exact lines\nin your files",
+        "offers": "Compare before\nyou decide",
         "calendar": "Your week\nat a glance",
-        "keyboard": "Your rules\nin any app",
-        "settings": "You choose what\nthe chat can use",
+        "keyboard": "Your style\nin any app",
+        "settings": "Private.\nOn your iPhone.",
     },
     "es": {
-        "chat": "Pregunta a tus archivos\nen tu iPhone",
-        "document": "Mira las frases\nde cada respuesta",
-        "files": "Busca por significado,\nno solo por palabras",
+        "sales": "Preguntas difíciles.\nRespuestas claras.",
+        "power": "Un año de facturas\nen un gráfico",
+        "budget": "Mira a dónde\nva tu dinero",
+        "document": "Mira las frases\nexactas del archivo",
+        "offers": "Compara antes\nde decidir",
         "calendar": "Tu semana\nde un vistazo",
-        "keyboard": "Tus reglas\nen cualquier app",
-        "settings": "Tú decides qué\npuede usar el chat",
+        "keyboard": "Tu estilo\nen cualquier app",
+        "settings": "Privado.\nEn tu iPhone.",
     },
 }
 
 
-def load_frames():
-    spec = importlib.util.spec_from_file_location("frames", ROOT / "scripts/make-screenshot-frames.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    module.OUTPUT_WIDTH = PHONE_WIDTH
-    return module
-
-
 def background():
-    ramp = Image.linear_gradient("L").resize(CANVAS)
-    top = Image.new("RGB", CANVAS, (TOP_COLOR, TOP_COLOR, TOP_COLOR + 2))
-    bottom = Image.new("RGB", CANVAS, (BOTTOM_COLOR, BOTTOM_COLOR, BOTTOM_COLOR))
-    return Image.composite(bottom, top, ramp)
+    size = (CANVAS[0] * 2, CANVAS[1])
+    ramp = Image.radial_gradient("L").resize(size).crop((CANVAS[0] // 2, 0, CANVAS[0] // 2 + CANVAS[0], CANVAS[1]))
+    shades = ramp.point(lambda v: round(GLOW * max(0, 1 - v / 190) ** 1.4))
+    return Image.merge("RGB", (shades, shades, shades))
 
 
-def caption_font(text):
-    size = CAPTION_SIZE
-    while True:
-        font = ImageFont.truetype(str(FONT), size)
-        widest = max(font.getlength(line) for line in text.split("\n"))
-        if widest <= CAPTION_MAX_WIDTH:
-            return font
-        size -= 2
-
-
-def compose(raw, caption, frames):
+def compose(render, caption):
     canvas = background()
-    phone = frames.framed(raw)
-    left = (CANVAS[0] - phone.width) // 2
-    canvas.paste(phone, (left, CANVAS[1] - phone.height - BOTTOM_MARGIN), phone)
-
+    phone = render.convert("RGBA")
+    if phone.size != CANVAS:
+        phone = phone.resize(CANVAS, Image.LANCZOS)
+    canvas.paste(phone, (0, 0), phone)
     draw = ImageDraw.Draw(canvas)
-    font = caption_font(caption)
-    draw.multiline_text(
-        (CANVAS[0] / 2, CAPTION_TOP),
-        caption,
-        font=font,
-        fill=(255, 255, 255),
-        anchor="ma",
-        align="center",
-        spacing=LINE_GAP,
-    )
+    font = ImageFont.truetype(str(FONT), CAPTION_SIZE)
+    if max(font.getlength(line) for line in caption.split("\n")) > CAPTION_MAX_WIDTH:
+        sys.exit(f"The caption is too wide: {caption}")
+    draw.multiline_text((CANVAS[0] / 2, CAPTION_TOP), caption, font=font, fill=(255, 255, 255), anchor="ma", align="center", spacing=LINE_GAP)
     return canvas
 
 
 def main():
     if len(sys.argv) != 4 or sys.argv[2] not in CAPTIONS:
-        print("Usage: make-store-screenshots.py <raw folder> <en|es> <output folder>")
+        print("Usage: make-store-screenshots.py <folder with 3D renders> <en|es> <output folder>")
         sys.exit(1)
-    source = Path(sys.argv[1])
-    language = sys.argv[2]
-    destination = Path(sys.argv[3])
+    source, language, destination = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
     destination.mkdir(parents=True, exist_ok=True)
-    frames = load_frames()
     for number, name in enumerate(SHOTS, start=1):
-        image = compose(Image.open(source / f"{name}.png"), CAPTIONS[language][name], frames)
+        image = compose(Image.open(source / f"{name}.png"), CAPTIONS[language][name])
         image.save(destination / f"{number:02d}-{name}.png", optimize=True)
 
 

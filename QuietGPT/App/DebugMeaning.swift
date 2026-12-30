@@ -50,7 +50,8 @@ enum DebugMeaning {
         }
         let controller = ChatController(library: library)
         controller.attach(ModelContext(container))
-        for question in questions {
+        let asked = UserDefaults.standard.string(forKey: "QuietGPTMeaningAsk")?.components(separatedBy: "|") ?? questions
+        for question in asked {
             controller.startNew()
             let start = ContinuousClock.now
             controller.send(question)

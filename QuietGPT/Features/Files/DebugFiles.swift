@@ -130,13 +130,66 @@ enum DebugFiles {
         ]),
     ]
 
+    private static let showcase: [(name: String, pages: [[(Style, String)]])] = [
+        ("Electricity 2026.pdf", [[
+            (.title, "Electricity 2026"),
+            (.body, "Contract for 18 Olive Street, 3.45 kW"),
+            (.heading, "Cost of each month"),
+            (.body, "January: 96 €"), (.body, "February: 88 €"), (.body, "March: 71 €"), (.body, "April: 54 €"),
+            (.body, "May: 43 €"), (.body, "June: 58 €"), (.body, "July: 92 €"), (.body, "August: 104 €"),
+            (.body, "September: 67 €"), (.body, "October: 49 €"), (.body, "November: 62 €"), (.body, "December: 90 €"),
+            (.heading, "Notes"),
+            (.body, "The air conditioning was on each day from 1 July to 31 August. The electric heater was on from December to February."),
+        ]]),
+        ("Monthly budget.pdf", [[
+            (.title, "Monthly budget"),
+            (.body, "Net income: 2,400 €"),
+            (.heading, "Where the money goes"),
+            (.body, "Rent: 940 €"), (.body, "Food: 460 €"), (.body, "Savings: 400 €"),
+            (.body, "Leisure: 260 €"), (.body, "Transport: 180 €"), (.body, "Bills: 160 €"),
+        ]]),
+        ("Job offers.pdf", [
+            [
+                (.title, "Two job offers"),
+                (.heading, "Northwind"),
+                (.body, "Salary: 52,000 € each year"), (.body, "Holidays: 23 days"), (.body, "Remote work: 2 days each week"), (.body, "Way to work: 45 minutes"),
+                (.body, "The contract is permanent. The trial period is six months."),
+            ],
+            [
+                (.heading, "Alba Studio"),
+                (.body, "Salary: 47,000 € each year"), (.body, "Holidays: 30 days"), (.body, "Remote work: 4 days each week"), (.body, "Way to work: 15 minutes"),
+                (.body, "The contract is permanent. The trial period is two months."),
+            ],
+        ]),
+        ("Sales report 2026.pdf", [[
+            (.title, "Sales report 2026"),
+            (.body, "Revenue of each product, in thousands of euros"),
+            (.heading, "Coffee machines"),
+            (.body, "Q1: 120. Q2: 135. Q3: 128. Q4: 160."),
+            (.heading, "Coffee subscriptions"),
+            (.body, "Q1: 40. Q2: 62. Q3: 95. Q4: 140."),
+            (.heading, "What happened"),
+            (.body, "The subscription started to sell in hotels in July. A supplier delay stopped the machines for three weeks in August."),
+        ]]),
+        ("Half marathon plan.pdf", [[
+            (.title, "Half marathon plan"),
+            (.body, "Race day: Sunday 21 March, 21.1 km"),
+            (.heading, "Long run of each week"),
+            (.body, "Week 1: 8 km"), (.body, "Week 2: 10 km"), (.body, "Week 3: 12 km"), (.body, "Week 4: 9 km"),
+            (.body, "Week 5: 14 km"), (.body, "Week 6: 16 km"), (.body, "Week 7: 18 km"), (.body, "Week 8: 10 km"),
+            (.heading, "Rest"),
+            (.body, "Weeks 4 and 8 are easy weeks. The body recovers before the next block and before the race."),
+        ]]),
+    ]
+
     static func seed(_ library: LocalLibrary) {
         guard UserDefaults.standard.bool(forKey: "QuietGPTFilesSeed"), library.files.isEmpty else { return }
         fill(library)
     }
 
     static func fill(_ library: LocalLibrary) {
-        for document in documents.reversed() {
+        let shows = UserDefaults.standard.bool(forKey: "QuietGPTShowcase")
+        for document in (shows ? showcase : documents).reversed() {
             let text = document.pages.flatMap { $0.map(\.1) }.joined(separator: "\n")
             guard let file = try? library.add(LibraryImport(name: document.name, data: render(document.pages), text: text)) else { continue }
             if document.name == "CV.pdf" { try? library.toggleProfile(file) }

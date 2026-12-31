@@ -19,7 +19,7 @@ A chat, a calendar and a keyboard that run on the Apple Neural Engine. Rewrite a
 
 **[Download QuietGPT on the App Store](https://apps.apple.com/app/quietgpt-private-ai/id6832662016)**
 
-<img src="docs/media/quietgpt-film.gif" width="300" alt="A question about sales, and its chart that comes out of the iPhone as 3D bars">
+<img src="docs/media/quietgpt-film.gif" width="300" alt="Airplane Mode goes on, QuietGPT still answers, and a sales chart comes out of the iPhone as 3D bars">
 
 **[Watch the film](brand/video/quietgpt-3d-film-wide.mp4)** · [Vertical version](brand/video/quietgpt-3d-film.mp4)
 

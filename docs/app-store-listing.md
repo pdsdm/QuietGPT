@@ -213,6 +213,9 @@ Upload [preview/en.mp4](app-store/preview/en.mp4) and [preview/es.mp4](app-store
 | Primary category | Productivity |
 | Secondary category | Utilities |
 | Copyright | 2026 PEMO Tech Labs |
+| Content rights | Yes, the app shows third-party content, and the developer has the necessary rights |
+| Availability | All countries and regions except China mainland |
+| Age rating | 16+, calculated from the answers below, no override |
 
 ## Age rating answers
 
@@ -225,6 +228,8 @@ Answer each question in App Store Connect from the form's own text. These values
 | User-Generated Content | No | The app has no public or shared content area |
 | Social Media | No | The app has no social function |
 | Messaging and Chat | No | This category is for people who talk to each other. The chat has no other users |
+| Shared Location | No | The app does not read or share the location |
+| Dating and Relationships | No | The app has no dating function and no virtual companion |
 | Advertising | No | The app has no ads |
 | Gambling, Simulated Gambling, Contests, Loot Boxes | No | The app has none of these |
 | Mature Themes, Medical or Wellness, Sexuality or Nudity, Violence | None | The app is not about these topics. Apple's safety filters apply to chat replies |

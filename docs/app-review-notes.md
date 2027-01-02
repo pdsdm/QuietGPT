@@ -42,7 +42,7 @@ DIAGNOSTIC PANEL
 Holding the send button in the chat for 10 seconds opens a small panel with reply speed, CPU, frames, memory, network and thermal state. It shows data only for this iPhone and it does not change how the app works. It sends no data. The public README documents it.
 
 PRIVACY
-The app collects no data. The privacy policy link is in the Settings tab. The source code is public: https://github.com/pdsdm/QuietGPT
+The developer receives no data from the app. Web search sends the question to a search service, and that service can keep it. App Privacy declares this as Search History. The privacy policy link is in the Settings tab. The source code is public: https://github.com/pdsdm/QuietGPT
 ```
 
 ## Other App Store Connect values
@@ -51,7 +51,7 @@ The app collects no data. The privacy policy link is in the Settings tab. The so
 |---|---|
 | Privacy Policy URL | https://github.com/pdsdm/QuietGPT/blob/main/PRIVACY.md |
 | Support URL | https://github.com/pdsdm/QuietGPT/issues |
-| App Privacy | Data Not Collected |
+| App Privacy | Search History: App Functionality and Other Purposes, linked to the user, not used for tracking |
 | Category | Productivity |
 | Price | Free |
 | Version | 1.1 |

@@ -212,7 +212,7 @@ Upload [preview/en.mp4](app-store/preview/en.mp4) and [preview/es.mp4](app-store
 |---|---|
 | Primary category | Productivity |
 | Secondary category | Utilities |
-| Copyright | 2026 pdsdm |
+| Copyright | 2026 PEMO Tech Labs |
 
 ## Age rating answers
 
@@ -221,7 +221,7 @@ Answer each question in App Store Connect from the form's own text. These values
 | Category | Answer | Reason |
 |---|---|---|
 | Parental Controls, Age Assurance | No | The app has neither control |
-| Unrestricted Web Access | Check again for 1.1 | The web agent opens web pages, and the chat can search the web |
+| Unrestricted Web Access | Yes | The Agent opens any web address that the user types, and the page can link to other sites |
 | User-Generated Content | No | The app has no public or shared content area |
 | Social Media | No | The app has no social function |
 | Messaging and Chat | No | This category is for people who talk to each other. The chat has no other users |
